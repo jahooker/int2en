@@ -129,15 +129,25 @@ def bipartite2(q: int, r: int, *,
     return f'{ones_part} and {tens_part}'
 
 
+def syndeton(part1: str, part2: str) -> str:
+    return f'{part1} and {part2}'
+
+
+def asyndeton(part1: str, part2: str) -> str:
+    return f'{part1} {part2}'
+
+
 def digitwise(i: int):
     return ' '.join(_0_to_9[int(digit)] for digit in str(i))
 
+
+do_warn: bool = False
 
 def int2en(i: int, *,
            scale: type = ShortScale,
            two_part_strategy=bipartite1,
            thousands_separator: str =',',
-           do_say_and: bool = True, do_warn: bool = False,
+           join_strategy=asyndeton,
            negative_or_minus: str = 'negative',
            cardinal_or_ordinal: NumType = Cardinal) -> str:
     ''' Return a written-English representation of the integer `i`.
@@ -145,7 +155,8 @@ def int2en(i: int, *,
     `two_part_strategy`: A handler for expressing integers
         in terms of a 'tens' component and a 'ones' component.
 
-    `do_say_and`: e.g. "one hundred and eighteen" vs "one hundred eighteen"
+    `join_strategy`: A handler for joining the parts of an expression.
+        e.g. "one hundred and eighteen" vs "one hundred eighteen"
 
     `thousands_separator`: e.g. "one thousand, five hundred" vs "one thousand five hundred"
 
@@ -159,7 +170,7 @@ def int2en(i: int, *,
         scale=scale,
         two_part_strategy=two_part_strategy,
         thousands_separator=thousands_separator,
-        do_say_and=do_say_and, do_warn=do_warn,
+        join_strategy=join_strategy,
         negative_or_minus=negative_or_minus,
         cardinal_or_ordinal=co)
 
@@ -195,9 +206,7 @@ def int2en(i: int, *,
     part2 = recurse(r, co=cardinal_or_ordinal)
     return f'{part1}{thousands_separator} {part2}' \
         if scale.relevant_vocabulary(r) \
-        else f'{part1} and {part2}' \
-        if do_say_and \
-        else f'{part1} {part2}'
+        else join_strategy(part1, part2)
 
 
 class Suffix:
