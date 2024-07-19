@@ -112,7 +112,7 @@ def tens_first(q: int, r: int, *,
     tens_part = tens[q]
     if not r:
         return (tens_part + th() if cardinal_or_ordinal == Ordinal else tens_part),
-    ones_part = int2en(r, cardinal_or_ordinal=cardinal_or_ordinal)
+    ones_part, = int2en(r, cardinal_or_ordinal=cardinal_or_ordinal)
     return f'{tens_part}{linker}{ones_part}',
 
 
@@ -123,20 +123,43 @@ def tens_last(q: int, r: int, *,
     tens_part = tens[q]
     if not r:
         return (tens_part + th() if cardinal_or_ordinal == Ordinal else tens_part),
-    ones_part = int2en(r)
-    return syndeton(ones_part, tens_part + th() if cardinal_or_ordinal == Ordinal else tens_part)
+    ones_part = ' '.join(int2en(r))
+    return ones_part, tens_part + th() if cardinal_or_ordinal == Ordinal else tens_part
 
 
-def syndeton(part1: str, part2: str) -> tuple[str]:
-    return part1, 'and', part2
+def syndeton(*parts: list[str]) -> tuple[str]:
+    assert all(isinstance(part, str) for part in parts), parts
+    comma = True
+    oxford = False
+    sep = ',' if comma else ''
+    if len(parts) > 2:
+        *init, last = parts
+        if oxford:
+            return tuple((*(part + sep for part in init), 'and', last))
+        *init, erelast = init
+        return tuple((*(part + sep for part in init), erelast, 'and', last))
+    elif len(parts) == 2:
+        *init, last = parts
+        return tuple((*init, 'and', last))
+    return tuple(parts)
 
 
-def asyndeton(part1: str, part2: str) -> tuple[str]:
-    return part1, part2
+def asyndeton(*parts: list[str]) -> tuple[str]:
+    comma = False
+    if comma:
+        *init, last = parts
+        return tuple((*(part + ',' for part in init), last))
+    return tuple(parts)
 
 
-def comma_separate(part1: str, part2: str) -> tuple[str]:
-    return part1 + ',', part2
+def polysyndeton(*parts) -> tuple[str]:
+    head, *tail = parts
+    result = [head]
+    for part in tail:
+        result.append('and')
+        result.append(part)
+    return tuple(result)
+
 
 def digitwise(i: int):
     return ' '.join(_0_to_9[int(digit)] for digit in str(i))
@@ -176,7 +199,6 @@ def int2en(i: int, *,
            scale: type = ShortScale,
            two_part_strategy=tens_first,
            join_strategy=syndeton,
-           thousands_join_strategy=comma_separate,
            negative_strategy=negative,
            cardinal_or_ordinal: NumType = Cardinal) -> str:
     ''' Return a written-English representation of the integer `i`.
@@ -190,10 +212,6 @@ def int2en(i: int, *,
         e.g. "one hundred and eighteen" vs "one hundred eighteen"
         Shall return an iterable of strings.
 
-    `thousands_join_strategy`: A handler for joining the thousands parts of an expression.
-        e.g. "one thousand, five hundred" vs "one thousand five hundred"
-        Shall return an iterable of strings.
-
     `negative_strategy`: How to handle negative numbers.
 
     `cardinal_or_ordinal`: e.g. "one" vs "first"
@@ -204,26 +222,25 @@ def int2en(i: int, *,
         scale=scale,
         two_part_strategy=two_part_strategy,
         join_strategy=join_strategy,
-        thousands_join_strategy=thousands_join_strategy,
         negative_strategy=negative_strategy,
         cardinal_or_ordinal=co)
 
     if i < 0:
-        return negative_strategy(recurse(-i))
+        return negative_strategy(recurse(-i)),
 
     q, r = divmod(i, base)
 
     # 0-9
     if q == 0:
-        return _0_to_9[r][cardinal_or_ordinal]
+        return _0_to_9[r][cardinal_or_ordinal],
 
     # 10-19
     if q == 1:
-        return _10_to_19[r][cardinal_or_ordinal]
+        return _10_to_19[r][cardinal_or_ordinal],
 
     # 20-99
     if q in tens:
-        return ' '.join(two_part_strategy(q, r, cardinal_or_ordinal=cardinal_or_ordinal))
+        return two_part_strategy(q, r, cardinal_or_ordinal=cardinal_or_ordinal)
 
     # 100+
 
@@ -233,13 +250,13 @@ def int2en(i: int, *,
     if do_warn and q >= power_of_ten:
         # We shall then be saying things like "billion billion"
         print(f'Overflow: {i} = {q} × {power_of_ten} + {r}')
-    part1 = f'{recurse(q, co=Cardinal)} {name}'
+    # TODO 
+    join = lambda parts: ' '.join(join_strategy(*parts))
+    head = f'{join(recurse(q, co=Cardinal))} {name}'
     if not r:
-        return part1 + th() if cardinal_or_ordinal == Ordinal else part1
-    part2 = recurse(r, co=cardinal_or_ordinal)
-    return ' '.join(thousands_join_strategy(part1, part2) \
-        if scale.relevant_vocabulary(r) \
-        else join_strategy(part1, part2))
+        return (head + th() if cardinal_or_ordinal == Ordinal else head),
+    tail = recurse(r, co=cardinal_or_ordinal)
+    return tuple((head, *tail))
 
 
 class Suffix:
@@ -373,8 +390,13 @@ tens = {
 def demo(n: int = 10):
 
     xs = np.abs(np.random.randn(n) * 1E3).astype(int)
+
+    join = lambda parts: ' '.join(syndeton(*parts))
+    # join = lambda parts: parts
+
+    xs = [574129394420]
     for x in xs:
-        print(f'{x:,}: {int2en(x, cardinal_or_ordinal=Cardinal, two_part_strategy=tens_first)}', end='\n\n')
+        print(f'{x:,}: {join(int2en(x, cardinal_or_ordinal=Cardinal, two_part_strategy=tens_first))}', end='\n\n')
     # print(tens_first(3, 1, cardinal_or_ordinal=Ordinal))
     # print(tens_last(3, 1, cardinal_or_ordinal=Ordinal))
     exit()
