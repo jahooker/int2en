@@ -101,32 +101,30 @@ def test_scales():
 
 
 
-def bipartite1(q: int, r: int, *,
+def tens_first(q: int, r: int, *,
                cardinal_or_ordinal: NumType = Cardinal,
-               two_digit_linker: str = '-') -> int:
+               linker: str = '-') -> int:
     ''' 21 -> 'twenty one' / 'twenty-one'
 
-    `two_digit_linker`: For cardinals in the 20-100 range,
-        we may choose to write either e.g. "twenty one" or "twenty-one".
-        Therefore, a choice can be made between `' '` and `'-'`.
+    `linker`: We may choose to write either e.g. "twenty one" or "twenty-one".
 
     '''
     part1 = tens[q]
     if not r:
         return part1 + th() if cardinal_or_ordinal == Ordinal else part1
-    part2 = int2en(r)
-    return f'{part1}{two_digit_linker}{part2}'
+    part2 = int2en(r, cardinal_or_ordinal=cardinal_or_ordinal)
+    return f'{part1}{linker}{part2}'
 
 
-def bipartite2(q: int, r: int, *,
-               cardinal_or_ordinal: NumType = Cardinal) -> str:
+def tens_last(q: int, r: int, *,
+              cardinal_or_ordinal: NumType = Cardinal) -> str:
     ''' 21 -> 'one and twenty'
     '''
     tens_part = tens[q]
     if not r:
         return tens_part + th() if cardinal_or_ordinal == Ordinal else tens_part
     ones_part = int2en(r)
-    return f'{ones_part} and {tens_part}'
+    return syndeton(ones_part, tens_part + th() if cardinal_or_ordinal == Ordinal else tens_part)
 
 
 def syndeton(part1: str, part2: str) -> str:
@@ -137,18 +135,33 @@ def asyndeton(part1: str, part2: str) -> str:
     return f'{part1} {part2}'
 
 
+def comma_separate(part1: str, part2: str) -> str:
+    return f'{part1}, {part2}'
+
 def digitwise(i: int):
     return ' '.join(_0_to_9[int(digit)] for digit in str(i))
+
+
+def negative(x: str) -> str:
+    ''' -1 -> 'negative one'
+    '''
+    return f'negative {x}'
+
+
+def minus(x: str) -> str:
+    ''' -1 -> 'minus one'
+    '''
+    return f'minus {x}'
 
 
 do_warn: bool = False
 
 def int2en(i: int, *,
            scale: type = ShortScale,
-           two_part_strategy=bipartite1,
-           thousands_separator: str =',',
-           join_strategy=asyndeton,
-           negative_or_minus: str = 'negative',
+           two_part_strategy=tens_first,
+           join_strategy=syndeton,
+           thousands_join_strategy=comma_separate,
+           negative_strategy=negative,
            cardinal_or_ordinal: NumType = Cardinal) -> str:
     ''' Return a written-English representation of the integer `i`.
 
@@ -158,9 +171,10 @@ def int2en(i: int, *,
     `join_strategy`: A handler for joining the parts of an expression.
         e.g. "one hundred and eighteen" vs "one hundred eighteen"
 
-    `thousands_separator`: e.g. "one thousand, five hundred" vs "one thousand five hundred"
+    `thousands_join_strategy`: A handler for joining the thousands parts of an expression.
+        e.g. "one thousand, five hundred" vs "one thousand five hundred"
 
-    `negative_or_minus`: e.g. "negative one" vs "minus one"
+    `negative_strategy`: How to handle negative numbers.
 
     `cardinal_or_ordinal`: e.g. "one" vs "first"
     '''
@@ -169,14 +183,13 @@ def int2en(i: int, *,
         i,
         scale=scale,
         two_part_strategy=two_part_strategy,
-        thousands_separator=thousands_separator,
         join_strategy=join_strategy,
-        negative_or_minus=negative_or_minus,
+        thousands_join_strategy=thousands_join_strategy,
+        negative_strategy=negative_strategy,
         cardinal_or_ordinal=co)
 
     if i < 0:
-        assert negative_or_minus in ('negative', 'minus')
-        return f'{negative_or_minus} {recurse(-i)}'
+        return negative_strategy(recurse(-i))
 
     q, r = divmod(i, base)
 
@@ -204,7 +217,7 @@ def int2en(i: int, *,
     if not r:
         return part1 + th() if cardinal_or_ordinal == Ordinal else part1
     part2 = recurse(r, co=cardinal_or_ordinal)
-    return f'{part1}{thousands_separator} {part2}' \
+    return thousands_join_strategy(part1, part2) \
         if scale.relevant_vocabulary(r) \
         else join_strategy(part1, part2)
 
@@ -341,8 +354,10 @@ def demo(n: int = 10):
 
     xs = np.abs(np.random.randn(n) * 1E3).astype(int)
     for x in xs:
-        print(f'{x:,}: {int2en(x, cardinal_or_ordinal=Cardinal, two_part_strategy=bipartite1)}', end='\n\n')
-
+        print(f'{x:,}: {int2en(x, cardinal_or_ordinal=Cardinal, two_part_strategy=tens_first)}', end='\n\n')
+    print(tens_first(3, 1, cardinal_or_ordinal=Ordinal))
+    print(tens_last(3, 1, cardinal_or_ordinal=Ordinal))
+    exit()
 
 if __name__ == '__main__':
 
