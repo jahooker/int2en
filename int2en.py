@@ -103,40 +103,40 @@ def test_scales():
 
 def tens_first(q: int, r: int, *,
                cardinal_or_ordinal: NumType = Cardinal,
-               linker: str = '-') -> int:
+               linker: str = '-') -> tuple[str]:
     ''' 21 -> 'twenty one' / 'twenty-one'
 
     `linker`: We may choose to write either e.g. "twenty one" or "twenty-one".
 
     '''
-    part1 = tens[q]
+    tens_part = tens[q]
     if not r:
-        return part1 + th() if cardinal_or_ordinal == Ordinal else part1
-    part2 = int2en(r, cardinal_or_ordinal=cardinal_or_ordinal)
-    return f'{part1}{linker}{part2}'
+        return (tens_part + th() if cardinal_or_ordinal == Ordinal else tens_part),
+    ones_part = int2en(r, cardinal_or_ordinal=cardinal_or_ordinal)
+    return f'{tens_part}{linker}{ones_part}',
 
 
 def tens_last(q: int, r: int, *,
-              cardinal_or_ordinal: NumType = Cardinal) -> str:
+              cardinal_or_ordinal: NumType = Cardinal) -> tuple[str]:
     ''' 21 -> 'one and twenty'
     '''
     tens_part = tens[q]
     if not r:
-        return tens_part + th() if cardinal_or_ordinal == Ordinal else tens_part
+        return (tens_part + th() if cardinal_or_ordinal == Ordinal else tens_part),
     ones_part = int2en(r)
     return syndeton(ones_part, tens_part + th() if cardinal_or_ordinal == Ordinal else tens_part)
 
 
-def syndeton(part1: str, part2: str) -> str:
-    return f'{part1} and {part2}'
+def syndeton(part1: str, part2: str) -> tuple[str]:
+    return part1, 'and', part2
 
 
-def asyndeton(part1: str, part2: str) -> str:
-    return f'{part1} {part2}'
+def asyndeton(part1: str, part2: str) -> tuple[str]:
+    return part1, part2
 
 
-def comma_separate(part1: str, part2: str) -> str:
-    return f'{part1}, {part2}'
+def comma_separate(part1: str, part2: str) -> tuple[str]:
+    return part1 + ',', part2
 
 def digitwise(i: int):
     return ' '.join(_0_to_9[int(digit)] for digit in str(i))
@@ -154,6 +154,22 @@ def minus(x: str) -> str:
     return f'minus {x}'
 
 
+def list_to_str(xs: list[str], *, oxford: bool = True) -> str:
+    if len(xs) > 2:
+        *init, last = xs
+        sep = ', '
+        oxford_comma = ',' if oxford else ''
+        return f'{sep.join(init)}{oxford_comma} and {last}'
+    elif len(xs) == 2:
+        a, b = xs
+        return f'{a} and {b}'
+    elif len(xs) == 1:
+        a, = xs
+        return f'{a}'
+    elif len(xs) == 0:
+        return ''
+
+
 do_warn: bool = False
 
 def int2en(i: int, *,
@@ -167,12 +183,16 @@ def int2en(i: int, *,
 
     `two_part_strategy`: A handler for expressing integers
         in terms of a 'tens' component and a 'ones' component.
+        e.g. "twenty one" vs "one and twenty"
+        Shall return an iterable of strings.
 
     `join_strategy`: A handler for joining the parts of an expression.
         e.g. "one hundred and eighteen" vs "one hundred eighteen"
+        Shall return an iterable of strings.
 
     `thousands_join_strategy`: A handler for joining the thousands parts of an expression.
         e.g. "one thousand, five hundred" vs "one thousand five hundred"
+        Shall return an iterable of strings.
 
     `negative_strategy`: How to handle negative numbers.
 
@@ -203,7 +223,7 @@ def int2en(i: int, *,
 
     # 20-99
     if q in tens:
-        return two_part_strategy(q, r, cardinal_or_ordinal=cardinal_or_ordinal)
+        return ' '.join(two_part_strategy(q, r, cardinal_or_ordinal=cardinal_or_ordinal))
 
     # 100+
 
@@ -217,9 +237,9 @@ def int2en(i: int, *,
     if not r:
         return part1 + th() if cardinal_or_ordinal == Ordinal else part1
     part2 = recurse(r, co=cardinal_or_ordinal)
-    return thousands_join_strategy(part1, part2) \
+    return ' '.join(thousands_join_strategy(part1, part2) \
         if scale.relevant_vocabulary(r) \
-        else join_strategy(part1, part2)
+        else join_strategy(part1, part2))
 
 
 class Suffix:
@@ -355,8 +375,8 @@ def demo(n: int = 10):
     xs = np.abs(np.random.randn(n) * 1E3).astype(int)
     for x in xs:
         print(f'{x:,}: {int2en(x, cardinal_or_ordinal=Cardinal, two_part_strategy=tens_first)}', end='\n\n')
-    print(tens_first(3, 1, cardinal_or_ordinal=Ordinal))
-    print(tens_last(3, 1, cardinal_or_ordinal=Ordinal))
+    # print(tens_first(3, 1, cardinal_or_ordinal=Ordinal))
+    # print(tens_last(3, 1, cardinal_or_ordinal=Ordinal))
     exit()
 
 if __name__ == '__main__':
