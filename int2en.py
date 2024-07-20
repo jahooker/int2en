@@ -1,5 +1,7 @@
 #!python3
 import numpy as np
+from typing import Iterable
+from suffixes import teen, ty, st, th
 
 base = 10
 
@@ -100,39 +102,10 @@ def test_scales():
         == {v: k for k, v in ShortScale.vocabulary().items()}['billion']
 
 
-
-def tens_first(q: int, r: int, *,
-               cardinal_or_ordinal: NumType = Cardinal,
-               linker: str = '-') -> tuple[str]:
-    ''' 21 -> 'twenty one' / 'twenty-one'
-
-    `linker`: We may choose to write either e.g. "twenty one" or "twenty-one".
-
-    '''
-    tens_part = tens[q]
-    if not r:
-        return (tens_part + th() if cardinal_or_ordinal == Ordinal else tens_part),
-    ones_part, = int2en(r, cardinal_or_ordinal=cardinal_or_ordinal)
-    return f'{tens_part}{linker}{ones_part}',
-
-
-def tens_last(q: int, r: int, *,
-              cardinal_or_ordinal: NumType = Cardinal) -> tuple[str]:
-    ''' 21 -> 'one and twenty'
-    '''
-    tens_part = tens[q]
-    if not r:
-        return (tens_part + th() if cardinal_or_ordinal == Ordinal else tens_part),
-    ones_part = ' '.join(int2en(r))
-    return ones_part, tens_part + th() if cardinal_or_ordinal == Ordinal else tens_part
-
-
-def syndeton(*parts: list[str]) -> tuple[str]:
+def syndeton(parts: Iterable[str], *, comma: bool = True, oxford: bool = False) -> tuple[str]:
     assert all(isinstance(part, str) for part in parts), parts
-    comma = True
-    oxford = False
-    sep = ',' if comma else ''
     if len(parts) > 2:
+        sep = ',' if comma else ''
         *init, last = parts
         if oxford:
             return tuple((*(part + sep for part in init), 'and', last))
@@ -144,25 +117,20 @@ def syndeton(*parts: list[str]) -> tuple[str]:
     return tuple(parts)
 
 
-def asyndeton(*parts: list[str]) -> tuple[str]:
-    comma = False
+def asyndeton(parts: Iterable[str], *, comma: bool = False) -> tuple[str]:
     if comma:
         *init, last = parts
         return tuple((*(part + ',' for part in init), last))
     return tuple(parts)
 
 
-def polysyndeton(*parts) -> tuple[str]:
+def polysyndeton(parts: Iterable[str]) -> tuple[str]:
     head, *tail = parts
-    result = [head]
+    result = head,
     for part in tail:
-        result.append('and')
-        result.append(part)
-    return tuple(result)
-
-
-def digitwise(i: int):
-    return ' '.join(_0_to_9[int(digit)] for digit in str(i))
+        result += 'and',
+        result += part,
+    return result
 
 
 def negative(x: str) -> str:
@@ -193,198 +161,156 @@ def list_to_str(xs: list[str], *, oxford: bool = True) -> str:
         return ''
 
 
-do_warn: bool = False
+class Writer:
 
-def int2en(i: int, *,
-           scale: type = ShortScale,
-           two_part_strategy=tens_first,
-           join_strategy=syndeton,
-           negative_strategy=negative,
-           cardinal_or_ordinal: NumType = Cardinal) -> str:
-    ''' Return a written-English representation of the integer `i`.
+    do_warn: bool = True
 
-    `two_part_strategy`: A handler for expressing integers
-        in terms of a 'tens' component and a 'ones' component.
-        e.g. "twenty one" vs "one and twenty"
-        Shall return an iterable of strings.
+    def __init__(self, *,
+                 scale: type = ShortScale,
+                 two_part_strategy,
+                 join_strategy=syndeton,
+                 negative_strategy=negative):
+        '''
+        `two_part_strategy`: How does this `Writer` express integers
+            in terms of a 'tens' component and a 'ones' component?
+            e.g. "twenty one" vs "one and twenty"
+            Shall return an iterable of strings.
 
-    `join_strategy`: A handler for joining the parts of an expression.
-        e.g. "one hundred and eighteen" vs "one hundred eighteen"
-        Shall return an iterable of strings.
+        `join_strategy`: How does this `Writer` join the parts of an expression?
+            e.g. "one hundred and eighteen" vs "one hundred eighteen"
+            Shall return an iterable of strings.
 
-    `negative_strategy`: How to handle negative numbers.
+        `negative_strategy`: How to handle negative numbers.
+        '''
+        self.scale = scale
+        self.two_part_strategy = two_part_strategy
+        self.join_strategy = join_strategy
+        self.negative_strategy = negative_strategy
 
-    `cardinal_or_ordinal`: e.g. "one" vs "first"
-    '''
+    def cardinal(self, i: int):
+        return self.write(i, numtype=Cardinal)
 
-    recurse = lambda i, co=cardinal_or_ordinal: int2en(
-        i,
-        scale=scale,
-        two_part_strategy=two_part_strategy,
-        join_strategy=join_strategy,
-        negative_strategy=negative_strategy,
-        cardinal_or_ordinal=co)
+    def ordinal(self, i: int):
+        return self.write(i, numtype=Ordinal)
+    
+    def digitwise(self, i: int):
+        return ' '.join(self._0_to_9[int(digit)] for digit in str(i))
 
-    if i < 0:
-        return negative_strategy(recurse(-i)),
+    def write(self, i: int, *, numtype: NumType = Cardinal) -> str:
+        ''' Return a written-English representation of the integer `i`.
 
-    q, r = divmod(i, base)
+            `numtype`: e.g. "one" vs "first"
+        '''
+        return ' '.join(self.join_strategy(self.parts(i, numtype=numtype)))
 
-    # 0-9
-    if q == 0:
-        return _0_to_9[r][cardinal_or_ordinal],
+    def parts(self, i: int, *, numtype: NumType = Cardinal) -> tuple[str]:
 
-    # 10-19
-    if q == 1:
-        return _10_to_19[r][cardinal_or_ordinal],
+        if i < 0:
+            return self.negative_strategy(self.write(-i)),
 
-    # 20-99
-    if q in tens:
-        return two_part_strategy(q, r, cardinal_or_ordinal=cardinal_or_ordinal)
+        q, r = self.divmod(i, base)
 
-    # 100+
+        # 0-9
+        if q == 0:
+            return self._0_to_9[r][numtype],
 
-    # Use the greatest relevant vocabulary item first
-    power_of_ten, name = max(scale.relevant_vocabulary(i).items())
-    q, r = divmod(i, power_of_ten)
-    if do_warn and q >= power_of_ten:
-        # We shall then be saying things like "billion billion"
-        print(f'Overflow: {i} = {q} × {power_of_ten} + {r}')
-    # TODO 
-    join = lambda parts: ' '.join(join_strategy(*parts))
-    head = f'{join(recurse(q, co=Cardinal))} {name}'
-    if not r:
-        return (head + th() if cardinal_or_ordinal == Ordinal else head),
-    tail = recurse(r, co=cardinal_or_ordinal)
-    return tuple((head, *tail))
+        # 10-19
+        if q == 1:
+            return self._10_to_19[r][numtype],
 
+        # 20-99
+        if q in self.tens:
+            return self.two_part_strategy(self, q, r, numtype=numtype)
 
-class Suffix:
+        # 100+
 
-    def __str__(self) -> str:
-        raise NotImplementedError()
+        # Use the greatest relevant vocabulary item first
+        power_of_ten, name = max(self.scale.relevant_vocabulary(i).items())
+        q, r = self.divmod(i, power_of_ten)
+        head = f'{self.write(q, numtype=Cardinal)} {name}'
+        if not r:
+            return (head + th() if numtype == Ordinal else head),
+        tail = self.parts(r, numtype=numtype)
+        return tuple((head, *tail))
 
-    def __radd__(self, root) -> str:
-        return f'{root}{self}'
+    def divmod(self, dividend: int, divisor: int) -> int:
+        quotient, remainder = divmod(dividend, divisor)
+        if self.do_warn and quotient >= divisor >= 1000:
+            # We shall then be saying things like "billion billion"
+            print(f'Overflow: {dividend} = {quotient} × {divisor} + {remainder}')
+        return divmod(dividend, divisor)
 
-
-class st(Suffix):
-    ''' The ordinal suffix 'st', which occurs only in 'first'.
-    '''
-
-    def __str__(self) -> str:
-        return 'st'
-
-class th(Suffix):
-    ''' The ordinal suffix 'th'.
-    '''
-
-    def __str__(self) -> str:
-        return 'th'
-
-    def __radd__(th, root) -> str:
-
-        if root.endswith('ve'):
-            # 'five' -> 'fifth'
-            # 'twelve' -> 'twelfth'
-            return f'{root.removesuffix('ve')}f{th}'
-
-        if root.endswith('ne'):
-            # 'nine' -> 'ninth'
-            return f'{root.removesuffix('e')}{th}'
-
-        if root.endswith('ght'):
-            # 'eight' -> 'eighth'
-            return f'{root.removesuffix('t')}{th}'
-
-        if root.endswith('y'):
-            # 'sixty' -> 'sixtieth'
-            return f'{root.removesuffix('y')}ie{th}'
-
-        return super().__radd__(root)
-
-
-class teen(Suffix):
-
-    def __str__(self) -> str:
-        return 'teen'
-
-    def __radd__(teen, root) -> str:
-
-        if root.endswith('ve'):
-            # 'five' -> 'fifteen'
-            return f'{root.removesuffix('ve')}f{teen}'
-
-        if root.endswith('ght'):
-            # 'eight' -> 'eighteen'
-            return f'{root.removesuffix('t')}{teen}'
-
-        return super().__radd__(root)
-
-
-class ty(Suffix):
-
-    def __str__(self) -> str:
-        return 'ty'
-
-    def __radd__(ty, root) -> str:
-
-        if root.endswith('ve'):
-            # 'five' -> 'fifty'
-            return f'{root.removesuffix('ve')}f{ty}'
-
-        if root.endswith('ght'):
-            # 'eight' -> 'eighty'
-            return f'{root.removesuffix('t')}{ty}'
-
-        return super().__radd__(root)
-
-
-_0_to_9 = {
-    # TODO Offer choice of 'zero' vs 'nought'
-    # TODO Offer choice of 'zeroth' vs 'zeroeth'
-    0: {Cardinal: 'zero',  Ordinal: 'zero'  + th()},
-    1: {Cardinal: 'one',   Ordinal: 'fir'   + st()},  # Not 'oneth'
-    2: {Cardinal: 'two',   Ordinal: 'second'      },  # Not 'twoth'
-    3: {Cardinal: 'three', Ordinal: 'third'       },  # Not 'threeth'
-    4: {Cardinal: 'four',  Ordinal: 'four'  + th()},
-    5: {Cardinal: 'five',  Ordinal: 'five'  + th()},
-    6: {Cardinal: 'six',   Ordinal: 'six'   + th()},
-    7: {Cardinal: 'seven', Ordinal: 'seven' + th()},
-    8: {Cardinal: 'eight', Ordinal: 'eight' + th()},
-    9: {Cardinal: 'nine',  Ordinal: 'nine'  + th()},
-}
-
-_10_to_19 = {
-    i: {
-        Cardinal: card,
-        Ordinal:  card + th(),
-    } for i, card in ({
-        # The 'teens'
-        i: root + teen() for i, root in ({
-            i: item[Cardinal] for i, item in _0_to_9.items()
-        } | {
-            3: 'thir',  # Not 'threeteen'
-        }).items()
-    } | {
-        0: 'ten',     # Not 'zeroteen'
-        1: 'eleven',  # Not 'oneteen'
-        2: 'twelve',  # Not 'twoteen'
-    }).items()
-}
-
-tens = {
-    i: root + ty() for i, root in ({
-        i: item[Cardinal] for i, item in _0_to_9.items() if i > 0
-    } | {
-        2: 'twen',  # Not 'twoty'
-        3: 'thir',  # Not 'threety'
-        4: 'for',   # Not 'fourty'
+    _0_to_9 = {
+        # TODO Offer choice of 'zero' vs 'nought'
+        # TODO Offer choice of 'zeroth' vs 'zeroeth'
+        0: {Cardinal: 'zero',  Ordinal: 'zero'  + th()},
+        1: {Cardinal: 'one',   Ordinal: 'fir'   + st()},  # Not 'oneth'
+        2: {Cardinal: 'two',   Ordinal: 'second'      },  # Not 'twoth'
+        3: {Cardinal: 'three', Ordinal: 'third'       },  # Not 'threeth'
+        4: {Cardinal: 'four',  Ordinal: 'four'  + th()},
+        5: {Cardinal: 'five',  Ordinal: 'five'  + th()},
+        6: {Cardinal: 'six',   Ordinal: 'six'   + th()},
+        7: {Cardinal: 'seven', Ordinal: 'seven' + th()},
+        8: {Cardinal: 'eight', Ordinal: 'eight' + th()},
+        9: {Cardinal: 'nine',  Ordinal: 'nine'  + th()},
     }
-).items()} | {
-    1: _10_to_19[0][Cardinal],  # Not 'onety'
-    # 11: _10_to_19[1][Cardinal] + ty(),
-}
+
+    _10_to_19 = {
+        i: {
+            Cardinal: card,
+            Ordinal:  card + th(),
+        } for i, card in ({
+            # The 'teens'
+            i: root + teen() for i, root in ({
+                i: item[Cardinal] for i, item in _0_to_9.items()
+            } | {
+                3: 'thir',  # Not 'threeteen'
+            }).items()
+        } | {
+            0: 'ten',     # Not 'zeroteen'
+            1: 'eleven',  # Not 'oneteen'
+            2: 'twelve',  # Not 'twoteen'
+        }).items()
+    }
+
+    tens = {
+        i: root + ty() for i, root in ({
+            i: item[Cardinal] for i, item in _0_to_9.items() if i > 0
+        } | {
+            2: 'twen',  # Not 'twoty'
+            3: 'thir',  # Not 'threety'
+            4: 'for',   # Not 'fourty'
+        }
+    ).items()} | {
+        1: _10_to_19[0][Cardinal],  # Not 'onety'
+        # 11: _10_to_19[1][Cardinal] + ty(),
+    }
+
+
+def tens_first(writer: Writer, q: int, r: int, *,
+               numtype: NumType = Cardinal,
+               linker: str = '-') -> tuple[str]:
+    ''' 21 -> 'twenty one' / 'twenty-one'
+
+    `linker`: We may choose to write either e.g. "twenty one" or "twenty-one".
+
+    '''
+    tens_part = writer.tens[q]
+    if not r:
+        return (tens_part + th() if numtype == Ordinal else tens_part),
+    ones_part, = writer.parts(r, numtype=numtype)
+    return linker.join(tens_part, ones_part),
+
+
+def tens_last(writer: Writer, q: int, r: int, *,
+              numtype: NumType = Cardinal) -> tuple[str]:
+    ''' 21 -> 'one and twenty'
+    '''
+    tens_part = writer.tens[q]
+    if not r:
+        return (tens_part + th() if numtype == Ordinal else tens_part),
+    ones_part, = writer.parts(r, numtype=Cardinal)
+    return ones_part, tens_part + th() if numtype == Ordinal else tens_part
 
 
 def demo(n: int = 10):
@@ -394,11 +320,18 @@ def demo(n: int = 10):
     join = lambda parts: ' '.join(syndeton(*parts))
     # join = lambda parts: parts
 
-    xs = [574129394420]
+    w = Writer(
+        scale=ShortScale,
+        two_part_strategy=tens_last,
+        join_strategy=lambda xs: syndeton(xs, comma=True),
+        negative_strategy=negative,
+    )
+
+    # xs = [574129394420]
     for x in xs:
-        print(f'{x:,}: {join(int2en(x, cardinal_or_ordinal=Cardinal, two_part_strategy=tens_first))}', end='\n\n')
-    # print(tens_first(3, 1, cardinal_or_ordinal=Ordinal))
-    # print(tens_last(3, 1, cardinal_or_ordinal=Ordinal))
+        print(f'{x:,}: {w.cardinal(x)}', end='\n\n')
+    # print(tens_first(3, 1, numtype=Ordinal))
+    # print(tens_last(3, 1, numtype=Ordinal))
     exit()
 
 if __name__ == '__main__':
