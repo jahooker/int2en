@@ -1,7 +1,8 @@
 #!python3
 import numpy as np
 from typing import Optional, Iterable, Generator
-from suffixes import teen, ty, st, th
+from suffixes import teen, ty
+from clitics import Ordinal as Ord, th
 
 NumType = int
 
@@ -188,45 +189,44 @@ class Writer:
         self.negative_strategy = negative_strategy
 
     def cardinal(self, i: int):
-        return self.write(i, numtype=Cardinal)
+        ''' Return a written-English representation of the cardinal numeral
+            corresponding to the integer `i`.
+        '''
+        pts = tuple(self.parts(i))
+        return ' '.join(self.join_strategy(pts))
 
     def ordinal(self, i: int):
-        return self.write(i, numtype=Ordinal)
+        ''' Return a written-English representation of the ordinal numeral
+            corresponding to the integer `i`.
+        '''
+        pts = tuple(self.parts(i))
+        return ' '.join(self.join_strategy(pts + Ord()))
 
     def digitwise(self, i: int):
         return ' '.join(self._0_to_9[int(digit)] for digit in str(i))
 
-    def write(self, i: int, *, numtype: NumType = Cardinal) -> str:
-        ''' Return a written-English representation of the integer `i`.
-
-            `numtype`: e.g. "one" vs "first"
-        '''
-        return ' '.join(self.join_strategy(self.parts(i, numtype=numtype)))
-
-    def parts(self, i: int, *, numtype: NumType = Cardinal) -> Generator[str, None, None]:
+    def parts(self, i: int) -> Generator[str, None, None]:
 
         if i < 0:
-            yield self.negative_strategy(self.write(-i))
+            yield from self.negative_strategy(self.cardinal(abs(i)))
             return
 
         q, r = self.divmod(i, self.scale.base)
 
         # 0-9
         if q == 0:
-            yield self._0_to_9[r][numtype]
+            yield self._0_to_9[r][Cardinal]
             return
 
         # 10-19
         if q == 1:
-            yield self._10_to_19[r][numtype]
+            yield self._10_to_19[r][Cardinal]
             return
 
         if q in self.tens:
             tens_part = self.tens[q]
             ones_part = self._0_to_9[r][Cardinal] if r else None
-            *init, last = self.two_part_strategy(tens_part, ones_part)
-            yield from init
-            yield last + th() if numtype == Ordinal else last
+            yield from self.two_part_strategy(tens_part, ones_part)
             return
 
         # 100+
@@ -234,13 +234,9 @@ class Writer:
         # Use the greatest relevant vocabulary item first
         power_of_ten, name = max(self.scale.relevant_vocabulary(i).items())
         q, r = self.divmod(i, power_of_ten)
-        head = f'{self.write(q, numtype=Cardinal)} {name}'
-        if not r:
-            yield head + th() if numtype == Ordinal else head
-            return
-        tail = self.parts(r, numtype=numtype)
-        yield head
-        yield from tail
+        yield f'{self.cardinal(q)} {name}'
+        if not r: return
+        yield from self.parts(r)
 
     def divmod(self, dividend: int, divisor: int) -> int:
         quotient, remainder = divmod(dividend, divisor)
@@ -297,23 +293,24 @@ class Writer:
 
 
 def tens_first(tens_part: str, ones_part: Optional[str], *,
-               linker: str = '-') -> tuple[str]:
+               linker: str = '-') -> Generator[str, None, None]:
     ''' 21 -> 'twenty one' / 'twenty-one'
 
     `linker`: We may choose to write either e.g. "twenty one" or "twenty-one".
 
     '''
     if ones_part is None:
-        return tens_part,
-    return linker.join((tens_part, ones_part)),
+        yield tens_part
+        return
+    yield linker.join((tens_part, ones_part))
 
 
-def tens_last(tens_part: str, ones_part: Optional[str]) -> tuple[str]:
+def tens_last(tens_part: str, ones_part: Optional[str]) -> Generator[str, None, None]:
     ''' 21 -> 'one and twenty'
     '''
-    if ones_part is None:
-        return tens_part,
-    return ones_part, tens_part
+    if ones_part is not None:
+        yield ones_part
+    yield tens_part
 
 
 def demo(n: int = 10):
