@@ -1,9 +1,7 @@
 #!python3
 import numpy as np
-from typing import Iterable
+from typing import Optional, Iterable, Generator
 from suffixes import teen, ty, st, th
-
-base = 10
 
 NumType = int
 
@@ -13,6 +11,7 @@ Cardinal, Ordinal = 0, 1
 class Scale:
     # https://en.wikipedia.org/wiki/Long_and_short_scales
 
+    base = 10
     grouping = 3
 
     @classmethod
@@ -103,6 +102,7 @@ def test_scales():
 
 
 def syndeton(parts: Iterable[str], *, comma: bool = True, oxford: bool = False) -> tuple[str]:
+    parts = list(parts)
     assert all(isinstance(part, str) for part in parts), parts
     if len(parts) > 2:
         sep = ',' if comma else ''
@@ -192,7 +192,7 @@ class Writer:
 
     def ordinal(self, i: int):
         return self.write(i, numtype=Ordinal)
-    
+
     def digitwise(self, i: int):
         return ' '.join(self._0_to_9[int(digit)] for digit in str(i))
 
@@ -203,24 +203,31 @@ class Writer:
         '''
         return ' '.join(self.join_strategy(self.parts(i, numtype=numtype)))
 
-    def parts(self, i: int, *, numtype: NumType = Cardinal) -> tuple[str]:
+    def parts(self, i: int, *, numtype: NumType = Cardinal) -> Generator[str, None, None]:
 
         if i < 0:
-            return self.negative_strategy(self.write(-i)),
+            yield self.negative_strategy(self.write(-i))
+            return
 
-        q, r = self.divmod(i, base)
+        q, r = self.divmod(i, self.scale.base)
 
         # 0-9
         if q == 0:
-            return self._0_to_9[r][numtype],
+            yield self._0_to_9[r][numtype]
+            return
 
         # 10-19
         if q == 1:
-            return self._10_to_19[r][numtype],
+            yield self._10_to_19[r][numtype]
+            return
 
-        # 20-99
         if q in self.tens:
-            return self.two_part_strategy(self, q, r, numtype=numtype)
+            tens_part = self.tens[q]
+            ones_part = self._0_to_9[r][Cardinal] if r else None
+            *init, last = self.two_part_strategy(tens_part, ones_part)
+            yield from init
+            yield last + th() if numtype == Ordinal else last
+            return
 
         # 100+
 
@@ -229,22 +236,24 @@ class Writer:
         q, r = self.divmod(i, power_of_ten)
         head = f'{self.write(q, numtype=Cardinal)} {name}'
         if not r:
-            return (head + th() if numtype == Ordinal else head),
+            yield head + th() if numtype == Ordinal else head
+            return
         tail = self.parts(r, numtype=numtype)
-        return tuple((head, *tail))
+        yield head
+        yield from tail
 
     def divmod(self, dividend: int, divisor: int) -> int:
         quotient, remainder = divmod(dividend, divisor)
         if self.do_warn and quotient >= divisor >= 1000:
             # We shall then be saying things like "billion billion"
             print(f'Overflow: {dividend} = {quotient} × {divisor} + {remainder}')
-        return divmod(dividend, divisor)
+        return quotient, remainder
 
     _0_to_9 = {
         # TODO Offer choice of 'zero' vs 'nought'
         # TODO Offer choice of 'zeroth' vs 'zeroeth'
         0: {Cardinal: 'zero',  Ordinal: 'zero'  + th()},
-        1: {Cardinal: 'one',   Ordinal: 'fir'   + st()},  # Not 'oneth'
+        1: {Cardinal: 'one',   Ordinal: 'first'       },  # Not 'oneth'
         2: {Cardinal: 'two',   Ordinal: 'second'      },  # Not 'twoth'
         3: {Cardinal: 'three', Ordinal: 'third'       },  # Not 'threeth'
         4: {Cardinal: 'four',  Ordinal: 'four'  + th()},
@@ -287,51 +296,41 @@ class Writer:
     }
 
 
-def tens_first(writer: Writer, q: int, r: int, *,
-               numtype: NumType = Cardinal,
+def tens_first(tens_part: str, ones_part: Optional[str], *,
                linker: str = '-') -> tuple[str]:
     ''' 21 -> 'twenty one' / 'twenty-one'
 
     `linker`: We may choose to write either e.g. "twenty one" or "twenty-one".
 
     '''
-    tens_part = writer.tens[q]
-    if not r:
-        return (tens_part + th() if numtype == Ordinal else tens_part),
-    ones_part, = writer.parts(r, numtype=numtype)
-    return linker.join(tens_part, ones_part),
+    if ones_part is None:
+        return tens_part,
+    return linker.join((tens_part, ones_part)),
 
 
-def tens_last(writer: Writer, q: int, r: int, *,
-              numtype: NumType = Cardinal) -> tuple[str]:
+def tens_last(tens_part: str, ones_part: Optional[str]) -> tuple[str]:
     ''' 21 -> 'one and twenty'
     '''
-    tens_part = writer.tens[q]
-    if not r:
-        return (tens_part + th() if numtype == Ordinal else tens_part),
-    ones_part, = writer.parts(r, numtype=Cardinal)
-    return ones_part, tens_part + th() if numtype == Ordinal else tens_part
+    if ones_part is None:
+        return tens_part,
+    return ones_part, tens_part
 
 
 def demo(n: int = 10):
 
     xs = np.abs(np.random.randn(n) * 1E3).astype(int)
 
-    join = lambda parts: ' '.join(syndeton(*parts))
-    # join = lambda parts: parts
-
     w = Writer(
         scale=ShortScale,
-        two_part_strategy=tens_last,
+        two_part_strategy=tens_first,
         join_strategy=lambda xs: syndeton(xs, comma=True),
         negative_strategy=negative,
     )
 
-    # xs = [574129394420]
     for x in xs:
-        print(f'{x:,}: {w.cardinal(x)}', end='\n\n')
-    # print(tens_first(3, 1, numtype=Ordinal))
-    # print(tens_last(3, 1, numtype=Ordinal))
+        print(f'{x:,}:   {w.cardinal(x)}\n'
+              f'{x:,}th: {w.ordinal(x)}', end='\n\n')
+
     exit()
 
 if __name__ == '__main__':
