@@ -58,6 +58,7 @@ class th:
 
         if root.endswith('ght'):
             # 'eight' -> 'eighth'
+            # 'nought' -> 'noughth'
             return f'{root.removesuffix('t')}{self}'
 
         if root.endswith('y'):

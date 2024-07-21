@@ -246,18 +246,18 @@ class Writer:
         return quotient, remainder
 
     _0_to_9 = {
-        # TODO Offer choice of 'zero' vs 'nought'
         # TODO Offer choice of 'zeroth' vs 'zeroeth'
-        0: {Cardinal: 'zero',  Ordinal: 'zero'  + th()},
-        1: {Cardinal: 'one',   Ordinal: 'first'       },  # Not 'oneth'
-        2: {Cardinal: 'two',   Ordinal: 'second'      },  # Not 'twoth'
-        3: {Cardinal: 'three', Ordinal: 'third'       },  # Not 'threeth'
-        4: {Cardinal: 'four',  Ordinal: 'four'  + th()},
-        5: {Cardinal: 'five',  Ordinal: 'five'  + th()},
-        6: {Cardinal: 'six',   Ordinal: 'six'   + th()},
-        7: {Cardinal: 'seven', Ordinal: 'seven' + th()},
-        8: {Cardinal: 'eight', Ordinal: 'eight' + th()},
-        9: {Cardinal: 'nine',  Ordinal: 'nine'  + th()},
+        0: {Cardinal: 'zero',   Ordinal: 'zero'   + th()},
+        # 0: {Cardinal: 'nought', Ordinal: 'nought' + th()},
+        1: {Cardinal: 'one',    Ordinal: 'first'       },  # Not 'oneth'
+        2: {Cardinal: 'two',    Ordinal: 'second'      },  # Not 'twoth'
+        3: {Cardinal: 'three',  Ordinal: 'third'       },  # Not 'threeth'
+        4: {Cardinal: 'four',   Ordinal: 'four'   + th()},
+        5: {Cardinal: 'five',   Ordinal: 'five'   + th()},
+        6: {Cardinal: 'six',    Ordinal: 'six'    + th()},
+        7: {Cardinal: 'seven',  Ordinal: 'seven'  + th()},
+        8: {Cardinal: 'eight',  Ordinal: 'eight'  + th()},
+        9: {Cardinal: 'nine',   Ordinal: 'nine'   + th()},
     }
 
     _10_to_19 = {
