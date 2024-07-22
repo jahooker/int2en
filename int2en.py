@@ -163,6 +163,9 @@ def list_to_str(xs: list[str], *, oxford: bool = True) -> str:
 
 
 class Writer:
+    ''' A `Writer` is a user of a written language.
+        Different `Writer`s may have different ways of writing a number.
+    '''
 
     do_warn: bool = True
 
@@ -188,24 +191,29 @@ class Writer:
         self.join_strategy = join_strategy
         self.negative_strategy = negative_strategy
 
-    def cardinal(self, i: int):
+    def cardinal(self, i: int, *, omit_initial_one: bool = False):
         ''' Return a written-English representation of the cardinal numeral
             corresponding to the integer `i`.
+
+            `omit_initial_one`: Whether to omit 'one' in e.g. '[one] hundred'.
         '''
-        pts = tuple(self.parts(i))
+        pts = tuple(self.parts(i, omit_initial_one=omit_initial_one))
         return ' '.join(self.join_strategy(pts))
 
-    def ordinal(self, i: int):
+    def ordinal(self, i: int, *, omit_initial_one: bool = False):
         ''' Return a written-English representation of the ordinal numeral
             corresponding to the integer `i`.
+
+            `omit_initial_one`: Whether to omit 'one' in e.g. '[one] hundredth'.
         '''
-        pts = tuple(self.parts(i))
+        pts = tuple(self.parts(i, omit_initial_one=omit_initial_one))
         return ' '.join(self.join_strategy(pts + Ord()))
 
     def digitwise(self, i: int):
         return ' '.join(self._0_to_9[int(digit)] for digit in str(i))
 
-    def parts(self, i: int) -> Generator[str, None, None]:
+    def parts(self, i: int, *,
+              omit_initial_one: bool = False) -> Generator[str, None, None]:
 
         if i < 0:
             yield from self.negative_strategy(self.cardinal(abs(i)))
@@ -234,7 +242,8 @@ class Writer:
         # Use the greatest relevant vocabulary item first
         power_of_ten, name = max(self.scale.relevant_vocabulary(i).items())
         q, r = self.divmod(i, power_of_ten)
-        yield f'{self.cardinal(q)} {name}'
+        cardq = None if q == 1 and omit_initial_one else self.cardinal(q)
+        yield name if cardq is None else ' '.join((cardq, name))
         if not r: return
         yield from self.parts(r)
 
@@ -246,7 +255,6 @@ class Writer:
         return quotient, remainder
 
     _0_to_9 = {
-        # TODO Offer choice of 'zeroth' vs 'zeroeth'
         0: {Cardinal: 'zero',   Ordinal: 'zero'   + th()},
         # 0: {Cardinal: 'nought', Ordinal: 'nought' + th()},
         1: {Cardinal: 'one',    Ordinal: 'first'       },  # Not 'oneth'
@@ -324,7 +332,7 @@ def demo(n: int = 10):
         negative_strategy=negative,
     )
 
-    for x in xs:
+    for x in list(xs) + [100, 0]:
         print(f'{x:,}:   {w.cardinal(x)}\n'
               f'{x:,}th: {w.ordinal(x)}', end='\n\n')
 
