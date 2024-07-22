@@ -259,10 +259,18 @@ class Writer:
 
     def divmod(self, dividend: int, divisor: int) -> int:
         quotient, remainder = divmod(dividend, divisor)
-        if self.do_warn and quotient >= divisor >= 1000:
+        if self.do_warn and quotient >= divisor >= 100:
             # We shall then be saying things like "billion billion"
             print(f'Overflow: {dividend} = {quotient} × {divisor} + {remainder}')
         return quotient, remainder
+
+    def ordinal_indicator(self, i: int):
+        last_digit = str(i)[-1]
+        match last_digit:
+            case '1': return 'st'
+            case '2': return 'nd'
+            case '3': return 'rd'
+        return 'th'
 
     _0_to_9 = {
         0: {Cardinal: 'zero',   Ordinal: 'zero'   + th()},
@@ -296,6 +304,35 @@ class Writer:
         }).items()
     }
 
+    def tens_first(tens_part: str, ones_part: Optional[str], *,
+                linker: str = '-') -> Generator[str, None, None]:
+        ''' Given an integer `i = 10 * q + r`,
+            and with `tens_part` and `ones_part` the written forms of `q` and `r`, respectively,
+            represent `i` with `tens_part` last.
+            e.g. 21 -> 'twenty one' / 'twenty-one'
+            Returns an iterable of strings.
+
+            `linker`: We may choose to write either e.g. "twenty one" or "twenty-one".
+
+        https://proofed.co.uk/writing-tips/when-to-hyphenate-numbers/
+
+        '''
+        if ones_part is None:
+            yield tens_part
+            return
+        yield linker.join((tens_part, ones_part))
+
+    def tens_last(tens_part: str, ones_part: Optional[str]) -> Generator[str, None, None]:
+        ''' Given an integer `i = 10 * q + r`,
+            and with `tens_part` and `ones_part` the written forms of `q` and `r`, respectively,
+            represent `i` with `tens_part` last.
+            e.g. 21 -> 'one and twenty'
+            Returns an iterable of strings.
+        '''
+        if ones_part is not None:
+            yield ones_part
+        yield tens_part
+
     tens = {
         i: root + ty() for i, root in ({
             i: item[Cardinal] for i, item in _0_to_9.items() if i > 0
@@ -310,53 +347,22 @@ class Writer:
     }
 
 
-def tens_first(tens_part: str, ones_part: Optional[str], *,
-               linker: str = '-') -> Generator[str, None, None]:
-    ''' Given an integer `i = 10 * q + r`,
-        and with `tens_part` and `ones_part` the written forms of `q` and `r`, respectively,
-        represent `i` with `tens_part` last.
-        e.g. 21 -> 'twenty one' / 'twenty-one'
-        Returns an iterable of strings.
-
-        `linker`: We may choose to write either e.g. "twenty one" or "twenty-one".
-
-    https://proofed.co.uk/writing-tips/when-to-hyphenate-numbers/
-
-    '''
-    if ones_part is None:
-        yield tens_part
-        return
-    yield linker.join((tens_part, ones_part))
-
-
-def tens_last(tens_part: str, ones_part: Optional[str]) -> Generator[str, None, None]:
-    ''' Given an integer `i = 10 * q + r`,
-        and with `tens_part` and `ones_part` the written forms of `q` and `r`, respectively,
-        represent `i` with `tens_part` last.
-        e.g. 21 -> 'one and twenty'
-        Returns an iterable of strings.
-    '''
-    if ones_part is not None:
-        yield ones_part
-    yield tens_part
-
-
 def demo(n: int = 10):
 
     xs = np.abs(np.random.randn(n) * 1E3).astype(int)
 
     w = Writer(
         scale=ShortScale,
-        two_part_strategy=tens_first,
+        two_part_strategy=Writer.tens_first,
         join_strategy=lambda xs: syndeton(xs, comma=True),
         negative_strategy=negative,
     )
 
-    for x in list(xs) + [100, 0, 123456]:
+    for x in list(xs) + [100, 0, 5052109822446]:
         print(f'{x:,}:   {w.cardinal(x)}\n'
               f'{x:,}:   {' '.join(w.parts(x, vocabulary_item_choice_function=Writer.prefer_hundreds))}\n'
-              f'{x:,}:   {w.digitwise(x, step=2)}\n'
-              f'{x:,}th: {w.ordinal(x)}', end='\n\n')
+              f'{x  }:   {w.digitwise(x, step=2)}\n'
+              f'{x:,}{w.ordinal_indicator(x)}: {w.ordinal(x)}', end='\n\n')
 
     exit()
 
