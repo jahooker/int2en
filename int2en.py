@@ -195,8 +195,9 @@ class Writer:
         return ' '.join(self.join_strategy(pts + Ord()))
 
     def digitwise(self, i: int, step: int = 1):
-        # TODO
-        return ' '.join(self._0_to_9[int(digit)] for digit in str(i))
+        digits = str(i)
+        bunches = (digits[i:i+step] for i in range(len(digits))[::step])
+        return ' '.join(self.cardinal(int(bunch)) for bunch in bunches)
 
     @staticmethod
     def default_choice_function(scale: Scale, i: int):
@@ -354,6 +355,7 @@ def demo(n: int = 10):
     for x in list(xs) + [100, 0, 123456]:
         print(f'{x:,}:   {w.cardinal(x)}\n'
               f'{x:,}:   {' '.join(w.parts(x, vocabulary_item_choice_function=Writer.prefer_hundreds))}\n'
+              f'{x:,}:   {w.digitwise(x, step=2)}\n'
               f'{x:,}th: {w.ordinal(x)}', end='\n\n')
 
     exit()
