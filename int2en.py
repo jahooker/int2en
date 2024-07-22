@@ -102,7 +102,8 @@ def test_scales():
         == {v: k for k, v in ShortScale.vocabulary().items()}['billion']
 
 
-def syndeton(parts: Iterable[str], *, comma: bool = True, oxford: bool = False) -> tuple[str]:
+def syndeton(parts: Iterable[str], *,
+             comma: bool = True, oxford: bool = False) -> tuple[str]:
     parts = list(parts)
     assert all(isinstance(part, str) for part in parts), parts
     if len(parts) > 2:
@@ -144,22 +145,6 @@ def minus(x: str) -> str:
     ''' -1 -> 'minus one'
     '''
     return f'minus {x}'
-
-
-def list_to_str(xs: list[str], *, oxford: bool = True) -> str:
-    if len(xs) > 2:
-        *init, last = xs
-        sep = ', '
-        oxford_comma = ',' if oxford else ''
-        return f'{sep.join(init)}{oxford_comma} and {last}'
-    elif len(xs) == 2:
-        a, b = xs
-        return f'{a} and {b}'
-    elif len(xs) == 1:
-        a, = xs
-        return f'{a}'
-    elif len(xs) == 0:
-        return ''
 
 
 class Writer:
@@ -209,11 +194,35 @@ class Writer:
         pts = tuple(self.parts(i, omit_initial_one=omit_initial_one))
         return ' '.join(self.join_strategy(pts + Ord()))
 
-    def digitwise(self, i: int):
+    def digitwise(self, i: int, step: int = 1):
+        # TODO
         return ' '.join(self._0_to_9[int(digit)] for digit in str(i))
 
+    @staticmethod
+    def default_choice_function(scale: Scale, i: int):
+        ''' Use the greatest relevant vocabulary item first.
+        '''
+        return max(scale.relevant_vocabulary(i).items())
+
+    @staticmethod
+    def prefer_hundreds(scale: Scale, i: int):
+        '''
+        On occasion, one may choose to write
+        e.g. 'fifteen hundred' rather than 'one thousand five hundred'.
+        '''
+        k = 100
+        return k, scale.vocabulary()[k]
+
     def parts(self, i: int, *,
-              omit_initial_one: bool = False) -> Generator[str, None, None]:
+              omit_initial_one: bool = False,
+              vocabulary_item_choice_function = default_choice_function,
+              ) -> Generator[str, None, None]:
+        '''
+        `omit_initial_one`:
+
+        `vocabulary_item_choice_function`:
+
+        '''
 
         if i < 0:
             yield from self.negative_strategy(self.cardinal(abs(i)))
@@ -239,8 +248,8 @@ class Writer:
 
         # 100+
 
-        # Use the greatest relevant vocabulary item first
-        power_of_ten, name = max(self.scale.relevant_vocabulary(i).items())
+        # Pick a vocabulary item
+        power_of_ten, name = vocabulary_item_choice_function(self.scale, i)
         q, r = self.divmod(i, power_of_ten)
         cardq = None if q == 1 and omit_initial_one else self.cardinal(q)
         yield name if cardq is None else ' '.join((cardq, name))
@@ -302,9 +311,15 @@ class Writer:
 
 def tens_first(tens_part: str, ones_part: Optional[str], *,
                linker: str = '-') -> Generator[str, None, None]:
-    ''' 21 -> 'twenty one' / 'twenty-one'
+    ''' Given an integer `i = 10 * q + r`,
+        and with `tens_part` and `ones_part` the written forms of `q` and `r`, respectively,
+        represent `i` with `tens_part` last.
+        e.g. 21 -> 'twenty one' / 'twenty-one'
+        Returns an iterable of strings.
 
-    `linker`: We may choose to write either e.g. "twenty one" or "twenty-one".
+        `linker`: We may choose to write either e.g. "twenty one" or "twenty-one".
+
+    https://proofed.co.uk/writing-tips/when-to-hyphenate-numbers/
 
     '''
     if ones_part is None:
@@ -314,7 +329,11 @@ def tens_first(tens_part: str, ones_part: Optional[str], *,
 
 
 def tens_last(tens_part: str, ones_part: Optional[str]) -> Generator[str, None, None]:
-    ''' 21 -> 'one and twenty'
+    ''' Given an integer `i = 10 * q + r`,
+        and with `tens_part` and `ones_part` the written forms of `q` and `r`, respectively,
+        represent `i` with `tens_part` last.
+        e.g. 21 -> 'one and twenty'
+        Returns an iterable of strings.
     '''
     if ones_part is not None:
         yield ones_part
@@ -332,8 +351,9 @@ def demo(n: int = 10):
         negative_strategy=negative,
     )
 
-    for x in list(xs) + [100, 0]:
+    for x in list(xs) + [100, 0, 123456]:
         print(f'{x:,}:   {w.cardinal(x)}\n'
+              f'{x:,}:   {' '.join(w.parts(x, vocabulary_item_choice_function=Writer.prefer_hundreds))}\n'
               f'{x:,}th: {w.ordinal(x)}', end='\n\n')
 
     exit()
