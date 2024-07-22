@@ -1,3 +1,5 @@
+from suffixes import Suffix
+
 
 class Clitic:
 
@@ -7,7 +9,7 @@ class Clitic:
 
 class Enclitic(Clitic):
 
-    def __radd__(self, phrase: tuple) -> tuple:
+    def __radd__(self, phrase: tuple[str]) -> tuple[str]:
         *init, last = phrase
         return tuple((*init, f'{last}{self}'))
 
@@ -26,24 +28,28 @@ class Ordinal(Enclitic):
         assert all(isinstance(x, str) for x in phrase), phrase
         *init, last = phrase
 
-        if last.endswith('one'):
-            return tuple((*init, f'{last.removesuffix('one')}first'))
+        special_cases = {
+            'one':  f'fir{st()}',
+            'two':   'second',
+            'three': 'third',
+        }
 
-        if last.endswith('two'):
-            return tuple((*init, f'{last.removesuffix('two')}second'))
-
-        if last.endswith('three'):
-            return tuple((*init, f'{last.removesuffix('three')}third'))
+        for cardinal, ordinal in special_cases.items():
+            if last.endswith(cardinal):
+                return tuple((*init, last.removesuffix(cardinal) + ordinal))
 
         return tuple((*init, last + th()))
 
 
-class th:
+class th(Suffix):
     ''' The usual surface form of the ordinal clitic.
     '''
-    
+
     def __str__(self) -> str:
         return 'th'
+    
+    def epenthetic(self) -> str:
+        return f'e{self}'
 
     def __radd__(self, root: str) -> str:
 
@@ -63,6 +69,21 @@ class th:
 
         if root.endswith('y'):
             # 'sixty' -> 'sixtieth'
-            return f'{root.removesuffix('y')}ie{self}'
+            return f'{root.removesuffix('y')}i{self.epenthetic()}'
 
-        return f'{root}{self}'
+        if root.endswith('o'):
+            # NOTE This is a customisation point
+            # https://en.wiktionary.org/wiki/zeroth#English
+            # https://en.wiktionary.org/wiki/zeroeth#English
+            # 'zero' -> 'zeroth'
+            return f'{root}{self.epenthetic()}'
+
+        return super().__radd__(root)
+
+
+class st(Suffix):
+    ''' The form that the ordinal clitic adopts in 'first'.
+    '''
+
+    def __str__(self) -> str:
+        return 'st'
