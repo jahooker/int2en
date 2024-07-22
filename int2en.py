@@ -261,23 +261,21 @@ class Writer:
         ''' e.g. 1028 -> 'ten twenty-eight'
                  1901 -> 'nineteen oh one'
         '''
-        assert i >= 0 and len(str(i)) <= 4
         digits = str(i)
-        writeslice = lambda digitpair: \
-            f'oh {self.cardinal(int(digitpair[1]))}' if digitpair[0] == '0' else self.cardinal(int(digitpair))
+        assert i >= 0 and len(digits) <= 4
+        writeslice = lambda digitslice: \
+            f'oh {self.cardinal(int(digitslice[1]))}' if len(digitslice) == 2 and digitslice[0] == '0' \
+            else self.cardinal(int(digitslice))
+        pairwise_from_last = lambda xs: \
+            (xs[::-1][j:j+2][::-1] for j in range(0, len(xs), 2)[::-1])
         if i < 100:
             return self.cardinal(i)
         if i % 1_000 == 0:
             return self.cardinal(i)
         if i % 100 == 0:
             return ' '.join(self.parts(i, vocabulary_item_choice_function=self.prefer_hundreds))
-        if len(digits) == 3:
-            bunches = (digits[slice(a, b)] for a, b in ((0, 1), (1, 3)))
-            return ' '.join(writeslice(bunch) for bunch in bunches)
-        if len(digits) == 4:
-            bunches = (digits[slice(a, b)] for a, b in ((0, 2), (2, 4)))
-            return ' '.join(writeslice(bunch) for bunch in bunches)
-        raise ValueError(i)
+        bunches = pairwise_from_last(digits)
+        return ' '.join(writeslice(bunch) for bunch in bunches)
 
     def divmod(self, dividend: int, divisor: int) -> int:
         quotient, remainder = divmod(dividend, divisor)
