@@ -257,6 +257,28 @@ class Writer:
         if not r: return
         yield from self.parts(r)
 
+    def yearlike(self, i: int) -> str:
+        ''' e.g. 1028 -> 'ten twenty-eight'
+                 1901 -> 'nineteen oh one'
+        '''
+        assert i >= 0 and len(str(i)) <= 4
+        digits = str(i)
+        writeslice = lambda digitpair: \
+            f'oh {self.cardinal(int(digitpair[1]))}' if digitpair[0] == '0' else self.cardinal(int(digitpair))
+        if i < 100:
+            return self.cardinal(i)
+        if i % 1_000 == 0:
+            return self.cardinal(i)
+        if i % 100 == 0:
+            return ' '.join(self.parts(i, vocabulary_item_choice_function=self.prefer_hundreds))
+        if len(digits) == 3:
+            bunches = (digits[slice(a, b)] for a, b in ((0, 1), (1, 3)))
+            return ' '.join(writeslice(bunch) for bunch in bunches)
+        if len(digits) == 4:
+            bunches = (digits[slice(a, b)] for a, b in ((0, 2), (2, 4)))
+            return ' '.join(writeslice(bunch) for bunch in bunches)
+        raise ValueError(i)
+
     def divmod(self, dividend: int, divisor: int) -> int:
         quotient, remainder = divmod(dividend, divisor)
         if self.do_warn and quotient >= divisor >= 100:
@@ -264,7 +286,7 @@ class Writer:
             print(f'Overflow: {dividend} = {quotient} × {divisor} + {remainder}')
         return quotient, remainder
 
-    def ordinal_indicator(self, i: int):
+    def ordinal_indicator(self, i: int) -> str:
         last_digit = str(i)[-1]
         match last_digit:
             case '1': return 'st'
@@ -362,7 +384,12 @@ def demo(n: int = 10):
         print(f'{x:,}:   {w.cardinal(x)}\n'
               f'{x:,}:   {' '.join(w.parts(x, vocabulary_item_choice_function=Writer.prefer_hundreds))}\n'
               f'{x  }:   {w.digitwise(x, step=2)}\n'
-              f'{x:,}{w.ordinal_indicator(x)}: {w.ordinal(x)}', end='\n\n')
+              f'{x:,}{w.ordinal_indicator(x)}: {w.ordinal(x)}\n', end='')
+        try:
+            print('As a year:', w.yearlike(x))
+        except (ValueError, AssertionError):
+            pass
+        print()
 
     exit()
 
