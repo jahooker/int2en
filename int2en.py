@@ -272,8 +272,7 @@ class Writer:
         yield from self.parts(r)
 
     def write_digit(self, digit: str) -> str:
-        if digit not in '0123456789': raise ValueError(digit)
-        return 'oh' if digit == '0' else self._0_to_9[int(digit)][Cardinal]
+        return self.digit_names[digit]
 
     def phonenumberlike(self, digits: str) -> str:
         return ' '.join(map(self.write_digit, digits))
@@ -348,6 +347,9 @@ class Writer:
             2: 'twelve',  # Not 'twoteen'
         }).items()
     }
+
+    digit_names = {str(i): item[Cardinal] for i, item in _0_to_9.items()} \
+        | {'0': 'oh'}
 
     def tens_first(tens_part: str, ones_part: Optional[str], *,
                 linker: str = '-') -> Generator[str, None, None]:
