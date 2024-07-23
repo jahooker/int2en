@@ -103,36 +103,41 @@ def test_scales():
 
 
 def syndeton(parts: Iterable[str], *,
-             comma: bool = True, oxford: bool = False) -> tuple[str]:
+             comma: bool = True, oxford: bool = False) -> Generator[str, None, None]:
     parts = list(parts)
     assert all(isinstance(part, str) for part in parts), parts
+
     if len(parts) > 2:
         sep = ',' if comma else ''
         *init, last = parts
         if oxford:
-            return tuple((*(part + sep for part in init), 'and', last))
+            yield from (*(part + sep for part in init), 'and', last)
+            return
         *init, erelast = init
-        return tuple((*(part + sep for part in init), erelast, 'and', last))
-    elif len(parts) == 2:
+        yield from (*(part + sep for part in init), erelast, 'and', last)
+        return
+
+    if len(parts) == 2:
         *init, last = parts
-        return tuple((*init, 'and', last))
-    return tuple(parts)
+        yield from (*init, 'and', last)
+        return
+
+    yield from parts
 
 
-def asyndeton(parts: Iterable[str], *, comma: bool = False) -> tuple[str]:
+def asyndeton(parts: Iterable[str], *, comma: bool = False) -> Generator[str, None, None]:
     if comma:
         *init, last = parts
-        return tuple((*(part + ',' for part in init), last))
-    return tuple(parts)
+        yield from (*(part + ',' for part in init), last)
+    yield from parts
 
 
-def polysyndeton(parts: Iterable[str]) -> tuple[str]:
+def polysyndeton(parts: Iterable[str]) -> Generator[str, None, None]:
     head, *tail = parts
-    result = head,
+    yield head,
     for part in tail:
-        result += 'and',
-        result += part,
-    return result
+        yield 'and',
+        yield part,
 
 
 def negative(x: str) -> str:
@@ -145,6 +150,15 @@ def minus(x: str) -> str:
     ''' -1 -> 'minus one'
     '''
     return f'minus {x}'
+
+
+def nwise_from_back(xs: list[str], *, step: int):
+    stop = len(xs)
+    start = stop % step
+    if start:
+        yield xs[:start]
+    for i in range(start, stop, step):
+        yield xs[i:i+step]
 
 
 class Writer:
@@ -196,7 +210,7 @@ class Writer:
 
     def digitwise(self, i: int, step: int = 1):
         digits = str(i)
-        bunches = (digits[i:i+step] for i in range(len(digits))[::step])
+        bunches = (digits[i:i+step] for i in range(0, len(digits), step))
         return ' '.join(self.cardinal(int(bunch)) for bunch in bunches)
 
     @staticmethod
@@ -257,24 +271,35 @@ class Writer:
         if not r: return
         yield from self.parts(r)
 
+    def write_digit(self, digit: str) -> str:
+        if digit not in '0123456789': raise ValueError(digit)
+        return 'oh' if digit == '0' else self._0_to_9[int(digit)][Cardinal]
+
+    def phonenumberlike(self, digits: str) -> str:
+        return ' '.join(map(self.write_digit, digits))
+
     def yearlike(self, i: int) -> str:
         ''' e.g. 1028 -> 'ten twenty-eight'
                  1901 -> 'nineteen oh one'
         '''
         digits = str(i)
         assert i >= 0 and len(digits) <= 4
-        writeslice = lambda digitslice: \
-            f'oh {self.cardinal(int(digitslice[1]))}' if len(digitslice) == 2 and digitslice[0] == '0' \
-            else self.cardinal(int(digitslice))
-        pairwise_from_last = lambda xs: \
-            (xs[::-1][j:j+2][::-1] for j in range(0, len(xs), 2)[::-1])
+
+        def writeslice(digits: str):
+            assert len(digits) <= 2, ValueError(digits)
+            head, *_ = digits
+            if head == '0':
+                return ' '.join(map(self.write_digit, digits))
+            return self.cardinal(int(digits))
+
         if i < 100:
             return self.cardinal(i)
         if i % 1_000 == 0:
             return self.cardinal(i)
         if i % 100 == 0:
-            return ' '.join(self.parts(i, vocabulary_item_choice_function=self.prefer_hundreds))
-        bunches = pairwise_from_last(digits)
+            return ' '.join(self.parts(i,
+                                       vocabulary_item_choice_function=self.prefer_hundreds))
+        bunches = nwise_from_back(digits, step=2)
         return ' '.join(writeslice(bunch) for bunch in bunches)
 
     def divmod(self, dividend: int, divisor: int) -> int:
@@ -378,7 +403,7 @@ def demo(n: int = 10):
         negative_strategy=negative,
     )
 
-    for x in list(xs) + [100, 0, 5052109822446]:
+    for x in list(xs) + [100, 0, 1904]:
         print(f'{x:,}:   {w.cardinal(x)}\n'
               f'{x:,}:   {' '.join(w.parts(x, vocabulary_item_choice_function=Writer.prefer_hundreds))}\n'
               f'{x  }:   {w.digitwise(x, step=2)}\n'
@@ -388,6 +413,8 @@ def demo(n: int = 10):
         except (ValueError, AssertionError):
             pass
         print()
+
+    print(w.phonenumberlike('07478448148'))
 
     exit()
 
