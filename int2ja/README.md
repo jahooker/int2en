@@ -1,6 +1,13 @@
 # int2ja
 
-Read a Japanese integer or inspect how it was formed. The converter and tests use only the Python standard library (3.10 or newer). Run these commands in the extracted `int2ja` directory.
+Read a Japanese integer or inspect how it was formed. The converter and tests use only the Python standard library (3.10 or newer). From the repository root, run
+
+```sh
+python3 -m int2ja --both -1_000 1_2345_6789
+python3 -m unittest -v
+```
+
+Inside the `int2ja` directory, run
 
 ```sh
 python3 int2ja.py 12 20 22
@@ -70,7 +77,9 @@ In 四時 and 四月 the context selects a reading of 四. In 四分, 四 keeps 
 - `hour` means a clock hour from 1 to 12. `minute` covers the minute component from 1 to 59. Omit this component for an exact hour.
 - `month` means a calendar month from 1 to 12. `day` means a day of the month from 1 to 31. The two are independent. 一日 here is ついたち, the first of the month.
 
-Each context gives one conventional reading. For instance, 七人 is ななにん here, though しちにん is also common. Kanji mode includes kana where the ordinary spelling needs it, as in 四つ. Fractions, decimals, digit strings, arbitrary counters, pitch accent and phonetic transcription are outside this converter's scope. Invalid types, including booleans, raise `TypeError`. Out-of-range values and unknown contexts raise `ValueError`.
+Each context gives one conventional reading. For instance, 七人 is ななにん here, though しちにん is also common. Kanji mode includes kana where the ordinary spelling needs it, as in 四つ. Fractions, decimals, digit strings, arbitrary counters, pitch accent and phonetic transcription are outside this converter's scope.
+
+The Python API requires an integer for `n` (excluding booleans), a boolean for `kanji` and a string for `context`. Passing the wrong type raises `TypeError`. Out-of-range values and unknown context names raise `ValueError`.
 
 ## How the three stages work
 
@@ -132,6 +141,6 @@ For a counter with sound changes, test a productive form, a compound ending in t
 
 ## Verification and reading
 
-Run `python3 -m unittest -v` for the test suite and `python3 -m doctest int2ja.py` for the module examples. The tests compare 0–9,999 with an independent grid of place readings. A separate left-to-right kanji reader checks numerical round trips, including 1,000 reproducible random signed integers. Selected examples check the exact spelling and pronunciation of the higher units.
+Run `python3 -m unittest -v` from either directory. To test the module examples, run `python3 -m doctest int2ja.py` inside the `int2ja` directory. The tests compare 0–9,999 with an independent grid of place readings. A separate left-to-right kanji reader checks numerical round trips, including 1,000 reproducible random signed integers. Selected examples check the exact spelling and pronunciation of the higher units.
 
 The examples follow sets 1–4 and 12 of *Japanese numbers · Numerals, counters and dates*. Further references include the [University of Duisburg-Essen lesson on large numbers](https://www.uni-due.de/imperia/md/content/japan/grammar_9.pdf#page=15) for the two readings of ten million and the [Japanese–Lao dictionary numeral list](https://tetchan.net/home/lao/dic/ver2.0-web.pdf#page=321) for multiples of 兆.

@@ -11,6 +11,8 @@
 from __future__ import annotations
 
 import argparse
+import re
+import sys
 from dataclasses import dataclass
 from typing import Iterator, Sequence
 
@@ -149,6 +151,8 @@ class Selection:
 
 def lexicalise(tree: Composition, *, context: str = "number") -> Selection:
     """Choose the expressed units, context-specific readings and any suffix."""
+    if not isinstance(context, str):
+        raise TypeError("context must be a string")
     n = tree.value
     words = tuple(_words(tree.magnitude))
     if context == "number":
@@ -278,6 +282,8 @@ def analyse(n: int, *, context: str = "number") -> Analysis:
 
 def int2ja(n: int, *, kanji: bool = False, context: str = "number") -> str:
     """Return hiragana by default, or the conventional spelling with kanji=True."""
+    if not isinstance(kanji, bool):
+        raise TypeError("kanji must be a boolean")
     tree = compose(n)
     selection = lexicalise(tree, context=context)
     return selection.kanji if kanji else realise(selection).hiragana
@@ -291,7 +297,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     mode.add_argument("-k", "--kanji", action="store_true", help="show only the spelling")
     mode.add_argument("-b", "--both", action="store_true", help="show spelling and reading")
     mode.add_argument("-e", "--explain", action="store_true", help="show each derivation")
-    args = parser.parse_args(argv)
+    # Older argparse versions mistake -1_000 for an option. Strip only valid
+    # separators so malformed numbers still fail argument validation.
+    if argv is None:
+        argv = sys.argv[1:]
+    args = parser.parse_args([
+        arg.replace("_", "") if re.fullmatch(r"-\d+(?:_\d+)+", arg) else arg
+        for arg in argv
+    ])
     for n in args.numbers:
         try:
             result = analyse(n, context=args.context)

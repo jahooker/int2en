@@ -100,6 +100,11 @@ class Cardinals(unittest.TestCase):
             with self.assertRaises(ValueError):
                 int2ja(n)
 
+    def test_kanji_requires_bool(self):
+        for flag in ("False", 0, 1, None):
+            with self.subTest(flag=flag), self.assertRaises(TypeError):
+                int2ja(24, kanji=flag)
+
 
 class Stages(unittest.TestCase):
     def test_implicit_one_is_still_in_the_tree(self):
@@ -170,6 +175,11 @@ class Contexts(unittest.TestCase):
             with self.assertRaises(ValueError):
                 int2ja(n, context=context)
 
+    def test_context_requires_string(self):
+        for context in (None, 1, []):
+            with self.subTest(context=context), self.assertRaises(TypeError):
+                analyse(4, context=context)
+
 
 class CommandLine(unittest.TestCase):
     def cli(self, *args):
@@ -188,8 +198,14 @@ class CommandLine(unittest.TestCase):
             self.assertEqual(proc.stdout.strip(), expected)
         self.assertIn("ろく + ひゃく → ろっぴゃく", self.cli("--explain", "600").stdout)
 
+    def test_signed_digit_separators(self):
+        proc = self.cli("--kanji", "-1_000", "0", "1_000", "-1_000_000")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), ["−千", "零", "千", "−百万"])
+
     def test_invalid_number(self):
-        for args in (["1.5"], ["--context", "month", "13"], [str(LIMIT)]):
+        for args in (["1.5"], ["-1__000"], ["-1_"], ["-_1"],
+                     ["--context", "month", "13"], [str(LIMIT)]):
             proc = self.cli(*args)
             self.assertEqual(proc.returncode, 2)
             self.assertNotIn("Traceback", proc.stderr)
