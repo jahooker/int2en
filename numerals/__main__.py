@@ -6,12 +6,15 @@ import sys
 
 from int2ja import CONTEXTS
 
-from . import EN, analyse, as_hundreds, compose
+from . import EN, analyse, as_hundreds, compose, evaluate, formula, parse_all
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("numbers", type=int, metavar="N", nargs="+")
+    parser.add_argument("numbers", metavar="N", nargs="+",
+                        help="integers, or quoted numeral expressions with --parse")
+    parser.add_argument("--parse", action="store_true",
+                        help="recover values and trees in the selected language")
     parser.add_argument("-l", "--language", choices=("en", "es", "ja"))
     parser.add_argument("-e", "--explain", action="store_true")
     en = parser.add_argument_group("English (-l en)")
@@ -19,7 +22,7 @@ def main():
     en.add_argument("--inverted", action="store_true", help="one and twenty")
     en.add_argument("--hundreds", action="store_true", help="fifteen hundred")
     es = parser.add_argument_group("Spanish (-l es)")
-    es.add_argument("--gender", choices=("masculine", "feminine"))
+    es.add_argument("--gender", choices=("standalone", "masculine", "feminine"))
     es.add_argument("--millardo", action="store_true", help="use millardo for 10⁹")
     ja = parser.add_argument_group("Japanese (-l ja)")
     ja.add_argument("--kanji", action="store_true")
@@ -37,8 +40,34 @@ def main():
     for lang, settings in options.items():
         if args.language != lang and (any(settings.values()) or (lang == "en" and args.hundreds)):
             parser.error(f"select -l {lang} to use its language-specific options")
+    if args.parse:
+        if not args.language:
+            parser.error("--parse requires -l en, -l es or -l ja")
+        if args.hundreds:
+            parser.error("--hundreds is for generation only")
+        # An absent switch must leave the corresponding reading available.
+        filters = {k: v for k, v in options[args.language].items() if v}
+        for text in args.numbers:
+            try:
+                matches = parse_all(text, args.language, **filters)
+            except ValueError as error:
+                parser.error(str(error))
+            if not matches:
+                parser.error(f"invalid {args.language} numeral: {text!r}")
+            if args.explain:
+                for result in matches:
+                    print(f"{args.language}  {result.explain()}\n")
+            else:
+                for tree in dict.fromkeys(a.tree for a in matches):
+                    print(f"{evaluate(tree)} = {formula(tree)}")
+        return
+
     languages = [args.language] if args.language else list(options)
-    for n in args.numbers:
+    try:
+        numbers = [int(raw) for raw in args.numbers]
+    except ValueError as error:
+        parser.error(str(error))
+    for n in numbers:
         try:
             source = as_hundreds(compose(n, EN)) if args.hundreds else n
             results = {}

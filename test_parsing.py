@@ -1,0 +1,199 @@
+"""Test both directions, including forms that share only a value or a spelling."""
+
+import random
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from int2ja import CONTEXTS, LIMIT
+from numerals import (EN, ES, ES_MILLARDO, JA, Add, AmbiguousNumeralError, Atom,
+                      Mul, Neg, ParseError, analyse, as_hundreds, compose,
+                      evaluate, parse, parse_all)
+
+
+class Structures(unittest.TestCase):
+    def test_english_hundreds(self):
+        a = parse("fifteen hundred", "en")
+        b = parse("one thousand five hundred", "en")
+        self.assertEqual(a, Mul(Add(Mul(Atom(1), Atom(10)), Atom(5)), Atom(100)))
+        self.assertEqual(b, Add(Mul(Atom(1), Atom(1000)), Mul(Atom(5), Atom(100))))
+        self.assertEqual(evaluate(a), evaluate(b))
+        self.assertNotEqual(a, b)
+        self.assertEqual(parse("negative fifteen hundred and fifth", "en"),
+                         Neg(Add(a, Atom(5))))
+
+    def test_english_word_order_and_scope(self):
+        self.assertEqual(parse("one hundred and one and twenty", "en"),
+                         compose(121, EN))
+        self.assertEqual(parse("one and twenty hundred", "en"),
+                         Mul(compose(21, EN), Atom(100)))
+        self.assertEqual(parse("twenty-one thousandth", "en"), compose(21_000, EN))
+        self.assertEqual(parse("  NEGATIVE  Twenty-First\n", "en"), Neg(compose(21, EN)))
+
+    def test_spanish_scale_nouns(self):
+        a = parse("mil millones", "es")
+        b = parse("un millardo", "es")
+        self.assertEqual(a, Mul(Mul(Atom(1), Atom(1000)), Atom(10**6)))
+        self.assertEqual(b, Mul(Atom(1), Atom(10**9)))
+        self.assertEqual(evaluate(a), evaluate(b))
+        self.assertEqual(parse("un billón", "es"), compose(10**12, ES))
+        self.assertEqual(parse("veintiu\u0301n millones una", "es"), compose(21_000_001, ES))
+        self.assertEqual(parse("doscientas veintiuna mil quinientas veintiuna", "es"),
+                         compose(221_521, ES))
+
+    def test_shared_and_language_specific_structure(self):
+        eleven = Add(Mul(Atom(1), Atom(10)), Atom(1))
+        for lang, text in [("en", "eleven"), ("es", "once"), ("ja", "十一")]:
+            self.assertEqual(parse(text, lang), eleven)
+        x = parse("twenty-one thousand and twenty-one", "en")
+        y = parse("二万千二十一", "ja")
+        self.assertEqual(x, parse("veintiún mil veintiuno", "es"))
+        self.assertEqual(y, parse("にまんせんにじゅういち", "ja"))
+        self.assertEqual(evaluate(x), evaluate(y))
+        self.assertNotEqual(x, y)
+
+    def test_japanese_boundaries(self):
+        a, = parse_all("さんぜんろっぴゃくはち", "ja")
+        self.assertEqual(a.tree, compose(3608, JA))
+        self.assertEqual(a.lexemes, ("さん", "せん", "ろく", "ひゃく", "はち"))
+        self.assertEqual(a.kanji, "三千六百八")
+        self.assertEqual(len(a.changes), 2)
+        self.assertEqual(parse("いっせんまん", "ja"), compose(10**7, JA))
+        self.assertEqual(parse("じゅっちょう", "ja"), compose(10**13, JA))
+        self.assertEqual(parse("にじゅういっさい", "ja"), compose(21, JA))
+        self.assertEqual(parse("はたち", "ja"), compose(20, JA))
+
+    def test_reading_ambiguity_and_redundant_options(self):
+        readings = parse_all("十", "ja")
+        self.assertEqual({a.hiragana for a in readings}, {"じゅう", "とお"})
+        self.assertEqual(parse("十", "ja"), Mul(Atom(1), Atom(10)))
+        for context, kana in [("number", "じゅう"), ("things", "とお")]:
+            a, = parse_all("十", "ja", context=context)
+            self.assertEqual(a.hiragana, kana)
+        # Agreement and word order can be unmarked.
+        self.assertEqual(len(parse_all("dos", "es")), 1)
+        self.assertEqual(len(parse_all("two", "en")), 1)
+
+    def test_equal_values_do_not_resolve_structural_ambiguity(self):
+        # The current grammars spell these trees differently. Simulate a
+        # grammar that returns both for one input to test the selection rule.
+        alternatives = (analyse(1500, "en"), analyse(as_hundreds(compose(1500, EN)), "en"))
+        with patch("numerals.parsing.parse_all", return_value=alternatives):
+            with self.assertRaises(AmbiguousNumeralError) as caught:
+                parse("ambiguous", "en")
+        self.assertEqual(caught.exception.analyses, alternatives)
+
+
+class RoundTrips(unittest.TestCase):
+    def check(self, tree, lang, **options):
+        expected = analyse(tree, lang, **options)
+        self.assertEqual(parse(expected.text, lang, **options), tree, expected.text)
+        self.assertIn(expected, parse_all(expected.text, lang))
+
+    def test_small_cardinals(self):
+        for lang, units in [("en", EN), ("es", ES), ("ja", JA)]:
+            for n in range(1000):
+                self.check(compose(n, units), lang)
+
+    def test_scales_and_limits(self):
+        rng = random.Random(2026)
+        for lang, units, limit, options in [
+            ("en", EN, max(EN) * 1000, {"ordinal": True}),
+            ("en", EN, max(EN) * 1000, {"inverted": True}),
+            ("es", ES, max(ES) * 10**6, {"gender": "masculine"}),
+            ("es", ES_MILLARDO, max(ES) * 10**6, {"gender": "feminine", "millardo": True}),
+            ("ja", JA, LIMIT, {"kanji": True}),
+            ("ja", JA, LIMIT, {}),
+        ]:
+            samples = [0, -1, limit - 1, 1 - limit]
+            samples.extend(unit + d for unit in units for d in (-1, 0, 1))
+            samples.extend(rng.randrange(1 - limit, limit) for _ in range(10))
+            for n in samples:
+                self.check(compose(n, units), lang, **options)
+
+    def test_four_digit_hundreds(self):
+        for n in (1000, -1101, 1500, 1905, 2121, -9999):
+            for options in ({}, {"inverted": True}, {"ordinal": True}):
+                self.check(as_hundreds(compose(n, EN)), "en", **options)
+
+    def test_counters(self):
+        for name, spec in CONTEXTS.items():
+            values = set(range(1, min(100, spec.maximum) + 1))
+            values.add(spec.maximum)
+            for n in sorted(values):
+                for kanji in (False, True):
+                    self.check(compose(n, JA), "ja", context=name, kanji=kanji)
+
+
+class Rejection(unittest.TestCase):
+    def test_not_in_grammar(self):
+        for lang, bad in [
+            ("en", ["hundred", "and", "one and", "one hundred one", "first hundred",
+                    "one thousand and five hundred", "one hundred hundred",
+                    "fifteen hundred thousand", "one two", "twenty--one",
+                    "zero hundred", "negative zero", "negative negative one",
+                    "one million one million", "seven cats", "one " * 5000]),
+            ("es", ["ciento", "cien uno", "un mil", "uno millón", "dos millón",
+                    "un millones", "veintiuno mil", "treinta uno", "veintiun mil",
+                    "doscientas veintiún", "mil mil", "menos cero", "menos menos uno"]),
+            ("ja", ["一十", "万", "百百", "十百", "千万円", "一万万", "まいなすれい",
+                    "さんせん", "ろくひゃく", "よんびゃく", "じゅうさい歳", "いちにん",
+                    "にじゅっさい", "いちふん", "十三月", "零人", "−三歳", "一" * 5000]),
+        ]:
+            for text in ["", "  ", "0", "123", *bad]:
+                with self.subTest(lang=lang, text=text[:40]):
+                    self.assertEqual(parse_all(text, lang), ())
+                    with self.assertRaises(ParseError):
+                        parse(text, lang)
+
+    def test_explicit_constraints(self):
+        for lang, text, constraints in [
+            ("en", "first", {"ordinal": False}), ("en", "one", {"ordinal": True}),
+            ("en", "one and twenty", {"inverted": False}),
+            ("es", "una", {"gender": "standalone"}), ("es", "un", {"gender": "feminine"}),
+            ("es", "mil millones", {"millardo": True}),
+            ("es", "un millardo", {"millardo": False}),
+            ("ja", "よっか", {"context": "number"}), ("ja", "十", {"context": "age"}),
+            ("ja", "三", {"kanji": False}), ("ja", "さん", {"kanji": True}),
+        ]:
+            with self.assertRaises(ParseError):
+                parse(text, lang, **constraints)
+
+    def test_bad_api_calls(self):
+        with self.assertRaises(ValueError):
+            parse("one", "fr")
+        for value in (1, None, b"one", False):
+            with self.assertRaises(TypeError):
+                parse(value, "en")
+        for lang, options in [("en", {"gender": "feminine"}), ("en", {"ordinal": 1}),
+                              ("ja", {"kanji": 0}), ("es", {"millardo": "yes"})]:
+            with self.assertRaises(TypeError):
+                parse_all("", lang, **options)
+        for lang, options in [("en", {"ordinal": True, "inverted": True}),
+                              ("es", {"gender": "other"}), ("ja", {"context": "other"})]:
+            with self.assertRaises(ValueError):
+                parse_all("", lang, **options)
+
+
+class CommandLine(unittest.TestCase):
+    def cli(self, *args):
+        return subprocess.run([sys.executable, "-m", "numerals", "--parse", *args],
+                              cwd=Path(__file__).parent, text=True, capture_output=True)
+
+    def test_parsing(self):
+        proc = self.cli("-l", "en", "fifteen hundred", "one thousand five hundred")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), [
+            "1500 = ((1 × 10) + 5) × 100", "1500 = (1 × 1000) + (5 × 100)"])
+        proc = self.cli("-l", "ja", "--explain", "十")
+        self.assertIn("じゅう", proc.stdout)
+        self.assertIn("とお", proc.stdout)
+
+    def test_cli_errors(self):
+        for args in [("one",), ("-l", "en", "--hundreds", "one"),
+                     ("-l", "es", "uno mil"), ("-l", "ja", "--context", "hour", "十")]:
+            proc = self.cli(*args)
+            self.assertEqual(proc.returncode, 2)
+            self.assertNotIn("Traceback", proc.stderr)

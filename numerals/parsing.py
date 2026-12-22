@@ -1,0 +1,200 @@
+"""Recover trees from complete numeral expressions in the three grammars."""
+
+from __future__ import annotations
+
+from typing import Iterator, cast
+from unicodedata import normalize
+
+from int2ja import CONTEXTS
+
+from . import english, japanese, spanish
+from ._japanese_forms import readings
+from .analysis import Analysis
+from .expressions import Add, Atom, Expr, Mul, Neg
+
+
+class ParseError(ValueError):
+    """The requested grammar did not yield a unique arithmetic tree."""
+
+
+class AmbiguousNumeralError(ParseError):
+    """The analyses disagree about the arithmetic structure."""
+
+    def __init__(self, analyses: tuple[Analysis, ...]):
+        self.analyses = analyses
+        super().__init__("multiple numeral trees, use parse_all() or specify the context")
+
+
+# A lexical item denotes either a complete subtree (eleven, quinientas)
+# or a scale still waiting for its coefficient (hundred, mil, 万).
+Token = Expr | int
+
+
+def _build(tokens: list[Token], *, implicit: tuple[int, ...] = (),
+           inverted: bool = False) -> Expr | None:
+    """Split at the largest overt scale, recursively, without losing its scope."""
+    if not tokens:
+        return None
+    unit = max((t for t in tokens if isinstance(t, int)), default=None)
+    if unit is None:
+        # At most hundreds + tens + ones. The forward grammar checks which
+        # combinations are licensed, including forms that fuse several places.
+        if len(tokens) > 3:
+            return None
+        parts = cast(list[Expr], tokens)  # no integer scales left
+        if inverted and len(parts) == 2 and isinstance(parts[0], Atom):
+            return Add(parts[1], parts[0])
+        tree = parts[-1]
+        for part in reversed(parts[:-1]):
+            tree = Add(part, tree)
+        return tree
+
+    if tokens.count(unit) != 1:
+        return None
+    i = tokens.index(unit)
+    if i == 0 and unit in implicit:
+        coefficient = Atom(1)
+    else:
+        coefficient = _build(tokens[:i], implicit=implicit, inverted=inverted)
+    if coefficient is None:
+        return None
+    product = Mul(coefficient, Atom(unit))
+    if i + 1 == len(tokens):
+        return product
+    rest = _build(tokens[i + 1:], implicit=implicit, inverted=inverted)
+    return Add(product, rest) if rest is not None else None
+
+
+def _match(text: str, grammar, tree: Expr, **options) -> Iterator[Analysis]:
+    # prepare() checks shape and range. Spelling checks all the information
+    # lost in tokenisation, from conjunctions to context-sensitive sound rules.
+    try:
+        result = grammar.analyse(tree, **options)
+    except ValueError:
+        return
+    if result.text == text:
+        yield result
+
+
+def _flags(value: bool | None, name: str) -> tuple[bool, ...]:
+    if value is None:
+        return False, True
+    if not isinstance(value, bool):
+        raise TypeError(f"{name} must be a boolean")
+    return (value,)
+
+
+_EN: dict[str, Token] = {word: t for t, word in english.LEXICON.items()}
+_EN.update({word: unit for unit, word in english.SCALE.items()})
+_ORDINALS = {english.ordinal_form(word): word for word in _EN}
+
+
+def _english(text: str, *, ordinal: bool | None = None,
+             inverted: bool | None = None) -> Iterator[Analysis]:
+    ordinals = _flags(ordinal, "ordinal")
+    orders = _flags(inverted, "inverted")
+    if ordinal and inverted:
+        raise ValueError("inverted order is supported for cardinals only")
+    negative = text.startswith(english.MINUS + " ")
+    words = text.removeprefix(english.MINUS + " ").replace("-", " ").split()
+    if not words:
+        return
+    is_ordinal = words[-1] in _ORDINALS
+    if is_ordinal not in ordinals:
+        return
+    if is_ordinal:
+        words[-1] = _ORDINALS[words[-1]]
+    try:
+        tokens = [_EN[w] for w in words if w != "and"]
+    except KeyError:
+        return
+    for order in orders:
+        if order and is_ordinal:
+            continue
+        tree = _build(tokens, inverted=order)
+        if tree is not None:
+            yield from _match(text, english, Neg(tree) if negative else tree,
+                              ordinal=is_ordinal, inverted=order)
+
+
+def _spanish_forms() -> dict[str, Token]:
+    forms: dict[str, Token] = {}
+    for tree, lemma in spanish.LEXICON.items():
+        for gender in spanish.GENDERS:
+            for continuing in (False, True):
+                form, _ = spanish.inflect(spanish.Word(lemma, gender, continuing))
+                forms[form] = tree
+    for unit, names in spanish.SCALE.items():
+        if unit > 100:  # cien and ciento already denote 1 × 100
+            forms.update({word: unit for word in names.values()})
+    return forms
+
+
+_ES = _spanish_forms()
+
+
+def _spanish(text: str, *, gender: str | None = None,
+             millardo: bool | None = None) -> Iterator[Analysis]:
+    if gender is not None and gender not in spanish.GENDERS:
+        raise ValueError("gender must be standalone, masculine or feminine")
+    if millardo is not None and not isinstance(millardo, bool):
+        raise TypeError("millardo must be a boolean")
+    negative = text.startswith(spanish.MINUS + " ")
+    words = text.removeprefix(spanish.MINUS + " ").split()
+    try:
+        tokens = [_ES[w] for w in words if w != "y"]
+    except KeyError:
+        return
+    tree = _build(tokens, implicit=(1000,))
+    if tree is None:
+        return
+    # Where the inventories differ, the choice of unit is overt.
+    use_millardo = 10**9 in tokens if millardo is None else millardo
+    agreements = spanish.GENDERS if gender is None else (gender,)
+    for agreement in agreements:
+        yield from _match(text, spanish, Neg(tree) if negative else tree,
+                          gender=agreement, millardo=use_millardo)
+
+
+def _japanese(text: str, *, context: str | None = None,
+              kanji: bool | None = None) -> Iterator[Analysis]:
+    contexts = ("number", *CONTEXTS)
+    if context is not None:
+        if not isinstance(context, str):
+            raise TypeError("context must be a string")
+        if context not in contexts:
+            raise ValueError(f"unknown context {context!r}")
+        contexts = (context,)
+    for written in _flags(kanji, "kanji"):
+        for name, negative, tokens in readings(text, contexts, written):
+            tree = _build(tokens, implicit=(10, 100, 1000))
+            if tree is not None:
+                yield from _match(text, japanese, Neg(tree) if negative else tree,
+                                  context=name, kanji=written)
+
+
+_PARSERS = {"en": _english, "es": _spanish, "ja": _japanese}
+
+
+def parse_all(text: str, language: str, **options) -> tuple[Analysis, ...]:
+    """Return all distinct complete analyses, or () for an invalid numeral.
+
+    Omitted grammatical options are inferred. Explicit ones restrict the search.
+    """
+    if not isinstance(text, str):
+        raise TypeError("expected a numeral string")
+    if language not in _PARSERS:
+        raise ValueError("language must be en, es or ja")
+    text = " ".join(normalize("NFC", text.lower()).split())
+    return tuple(dict.fromkeys(_PARSERS[language](text, **options)))
+
+
+def parse(text: str, language: str, **options) -> Expr:
+    """Require one distinct tree. Different readings can share a tree."""
+    analyses = parse_all(text, language, **options)
+    if not analyses:
+        raise ParseError(f"invalid {language} numeral for the requested grammar: {text!r}")
+    tree = analyses[0].tree
+    if any(a.tree != tree for a in analyses):
+        raise AmbiguousNumeralError(analyses)
+    return tree

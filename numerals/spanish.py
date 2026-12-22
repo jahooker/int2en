@@ -11,6 +11,8 @@ from int2es import (PL, SG, Scale, _0_to_9, _10_to_19, _20_to_29,
 from .analysis import Analysis, prepare
 from .expressions import Add, Atom, Expr, Mul, Neg, compose, evaluate
 
+MINUS = "menos"
+GENDERS = ("standalone", "masculine", "feminine")
 SCALE = Scale.vocabulary()
 # Default to mil millones. The alternative makes millardo a lexical unit.
 ES = (10, *sorted(u for u in SCALE if u != 10**9))
@@ -44,7 +46,7 @@ def lexicalise(tree: Expr, *, gender: str = "standalone",
         return
     match tree:
         case Neg(x):
-            yield Word("menos")
+            yield Word(MINUS)
             yield from lexicalise(x, gender=gender)
         case Add(product, rest):
             yield from lexicalise(product, gender=gender, continuing=True)
@@ -85,7 +87,7 @@ def inflect(word: Word) -> tuple[str, str]:
 
 def analyse(source: int | Expr, *, gender: str = "standalone",
             millardo: bool = False) -> Analysis:
-    if gender not in ("standalone", "masculine", "feminine"):
+    if gender not in GENDERS:
         raise ValueError("gender must be standalone, masculine or feminine")
     if not isinstance(millardo, bool):
         raise TypeError("millardo must be a boolean")

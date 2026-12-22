@@ -11,6 +11,7 @@ from int2en import Cardinal, ShortScale, Writer
 from .analysis import Analysis, prepare
 from .expressions import Add, Atom, Expr, Mul, Neg, compose, evaluate
 
+MINUS = "negative"
 SCALE = ShortScale.vocabulary()
 EN = (10, *sorted(SCALE))
 
@@ -36,7 +37,7 @@ def lexicalise(tree: Expr, *, inverted: bool = False) -> Iterator[Word]:
         return
     match tree:
         case Neg(x):
-            yield Word("negative")
+            yield Word(MINUS)
             yield from lexicalise(x, inverted=inverted)
         case Add(Mul(_, Atom(10)) as tens, ones):
             if inverted:
@@ -58,6 +59,10 @@ def lexicalise(tree: Expr, *, inverted: bool = False) -> Iterator[Word]:
             raise ValueError("unrecognised English constituent")
 
 
+def ordinal_form(lemma: str) -> str:
+    return "zeroth" if lemma == "zero" else ((lemma,) + Ordinal())[0]
+
+
 def analyse(source: int | Expr, *, ordinal: bool = False,
             inverted: bool = False) -> Analysis:
     if not isinstance(ordinal, bool) or not isinstance(inverted, bool):
@@ -71,7 +76,7 @@ def analyse(source: int | Expr, *, ordinal: bool = False,
     if ordinal:
         # Attach the existing ordinal clitic to the last lexical head only.
         last = words[-1]
-        form = "zeroth" if last.lemma == "zero" else ((last.lemma,) + Ordinal())[0]
+        form = ordinal_form(last.lemma)
         changes = (f"{last.lemma} → {form} (ordinal)",)
         words = (*words[:-1], replace(last, lemma=form))
     text = "".join(word.separator + word.lemma for word in words).lstrip()

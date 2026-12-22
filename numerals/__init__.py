@@ -1,4 +1,4 @@
-"""Compose, inspect and realise English, Spanish and Japanese numerals."""
+"""Compose, parse, inspect and realise English, Spanish and Japanese numerals."""
 
 from . import english, japanese, spanish
 from .analysis import Analysis
@@ -6,12 +6,13 @@ from .english import EN
 from .expressions import (Add, Atom, Expr, Mul, Neg, as_hundreds, compose,
                           evaluate, formula, regroup)
 from .japanese import JA
+from .parsing import AmbiguousNumeralError, ParseError, parse, parse_all
 from .spanish import ES, ES_MILLARDO
 
 __all__ = [
     "EN", "ES", "ES_MILLARDO", "JA", "Add", "Atom", "Expr", "Mul", "Neg",
     "Analysis", "analyse", "as_hundreds", "compose", "evaluate", "formula",
-    "regroup", "spell",
+    "regroup", "spell", "parse", "parse_all", "ParseError", "AmbiguousNumeralError",
 ]
 
 _LANGUAGES = {"en": english, "es": spanish, "ja": japanese}

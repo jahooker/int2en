@@ -74,6 +74,7 @@ class Lexeme:
     kana: str
 
 
+MINUS = Lexeme("−", "まいなす")
 LEXICON = {
     0: Lexeme("零", "れい"),
     1: Lexeme("一", "いち"),
@@ -157,7 +158,7 @@ def lexicalise(tree: Composition, *, context: str = "number") -> Selection:
     words = tuple(_words(tree.magnitude))
     if context == "number":
         if n < 0:
-            words = (Lexeme("−", "まいなす"),) + words
+            words = (MINUS,) + words
         return Selection(words)
     if context not in CONTEXTS:
         raise ValueError(f"unknown context {context!r}")
