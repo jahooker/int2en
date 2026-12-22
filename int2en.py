@@ -1,5 +1,4 @@
 #!python3
-import numpy as np
 from typing import Optional, Iterable, Generator
 from suffixes import teen, ty
 from clitics import Ordinal as Ord, th
@@ -152,13 +151,19 @@ def minus(x: str) -> str:
     return f'minus {x}'
 
 
-def nwise_from_back(xs: list[str], *, step: int):
-    stop = len(xs)
-    start = stop % step
+def _bunches(xs: str | list[str], *, step: int, start: int = 0):
+    if step <= 0 or start < 0:
+        raise ValueError('step must be positive and start must be nonnegative')
     if start:
         yield xs[:start]
-    for i in range(start, stop, step):
+    for i in range(start, len(xs), step):
         yield xs[i:i+step]
+
+
+def nwise_from_back(xs: str | list[str], *, step: int):
+    if step <= 0:
+        raise ValueError('step must be positive')
+    yield from _bunches(xs, step=step, start=len(xs) % step)
 
 
 class Writer:
@@ -166,6 +171,7 @@ class Writer:
         Different `Writer`s may have different ways of writing a number.
     '''
 
+    # Whether to issue a warning when trying to say things like "thousand thousand"
     do_warn: bool = True
 
     def __init__(self, *,
@@ -208,10 +214,26 @@ class Writer:
         pts = tuple(self.parts(i, omit_initial_one=omit_initial_one))
         return ' '.join(self.join_strategy(pts + Ord()))
 
-    def digitwise(self, i: int, step: int = 1):
-        digits = str(i)
-        bunches = (digits[i:i+step] for i in range(0, len(digits), step))
-        return ' '.join(self.cardinal(int(bunch)) for bunch in bunches)
+    def bunched(self, i: int | str, *, start: int = 0, step: int = 1) -> str:
+        ''' Read an integer or digit string in groups, preserving leading zeros.
+
+            A positive `start` sets the size of the first group. Subsequent
+            groups have up to `step` digits. To align from the right, use
+            `start = len(digits) % step`, excluding the sign.
+        '''
+        text = str(i)
+        digits = text.removeprefix('-')
+        if not digits.isascii() or not digits.isdecimal():
+            raise ValueError('expected decimal digits with an optional minus sign')
+        groups = _bunches(digits, start=start, step=step)
+        reading = ' '.join(map(self.writeslice, groups))
+        return self.negative_strategy(reading) if text.startswith('-') else reading
+
+    def digitwise(self, i: int, step: int = 1) -> str:
+        ''' Retain the original positional step and cardinal readings of groups. '''
+        groups = _bunches(str(abs(i)), step=step)
+        reading = ' '.join(self.cardinal(int(group)) for group in groups)
+        return self.negative_strategy(reading) if i < 0 else reading
 
     @staticmethod
     def default_choice_function(scale: Scale, i: int):
@@ -240,7 +262,7 @@ class Writer:
         '''
 
         if i < 0:
-            yield from self.negative_strategy(self.cardinal(abs(i)))
+            yield self.negative_strategy(self.cardinal(abs(i)))
             return
 
         q, r = self.divmod(i, self.scale.base)
@@ -277,19 +299,20 @@ class Writer:
     def phonenumberlike(self, digits: str) -> str:
         return ' '.join(map(self.write_digit, digits))
 
+    def writeslice(self, digits: str) -> str:
+        ''' Read leading zeros individually, then the remaining cardinal. '''
+        rest = digits.lstrip('0')
+        words = [self.write_digit('0')] * (len(digits) - len(rest))
+        if rest:
+            words.append(self.cardinal(int(rest)))
+        return ' '.join(words)
+
     def yearlike(self, i: int) -> str:
         ''' e.g. 1028 -> 'ten twenty-eight'
                  1901 -> 'nineteen oh one'
         '''
         digits = str(i)
         assert i >= 0 and len(digits) <= 4
-
-        def writeslice(digits: str):
-            assert len(digits) <= 2, ValueError(digits)
-            head, *_ = digits
-            if head == '0':
-                return ' '.join(map(self.write_digit, digits))
-            return self.cardinal(int(digits))
 
         if i < 100:
             return self.cardinal(i)
@@ -298,22 +321,35 @@ class Writer:
         if i % 100 == 0:
             return ' '.join(self.parts(i,
                                        vocabulary_item_choice_function=self.prefer_hundreds))
-        bunches = nwise_from_back(digits, step=2)
-        return ' '.join(writeslice(bunch) for bunch in bunches)
+        return ' '.join(map(self.writeslice, nwise_from_back(digits, step=2)))
 
     def divmod(self, dividend: int, divisor: int) -> int:
         quotient, remainder = divmod(dividend, divisor)
         if self.do_warn and quotient >= divisor >= 100:
-            # We shall then be saying things like "billion billion"
+            # We shall then be saying things like "thousand thousand"
             print(f'Overflow: {dividend} = {quotient} × {divisor} + {remainder}')
         return quotient, remainder
 
     def ordinal_indicator(self, i: int) -> str:
-        last_digit = str(i)[-1]
-        match last_digit:
-            case '1': return 'st'
-            case '2': return 'nd'
-            case '3': return 'rd'
+        ''' Given an ordinal numeral `i`, return its ordinal indicator —
+            a suffix that indicates that the numeral is to be read as ordinal.
+            Numbers ending in 11, 12 or 13 always take `th` (e.g. 112th).
+            Otherwise the last digit determines the indicator.
+
+            - `'st'` for numerals whose last digit is `1` (e.g. `'1st'`)
+            - `'nd'` for numerals whose last digit is `2` (e.g. `'2nd'`)
+            - `'rd'` for numerals whose last digit is `3` (e.g. `'3rd'`)
+            - `'th'` for everything else (e.g. `'4th'`)
+
+            https://en.wikipedia.org/wiki/Ordinal_indicator
+        '''
+        ending = abs(i) % 100
+        if 11 <= ending <= 13:
+            return 'th'
+        match ending % 10:
+            case 1: return 'st'
+            case 2: return 'nd'
+            case 3: return 'rd'
         return 'th'
 
     _0_to_9 = {
@@ -348,14 +384,16 @@ class Writer:
         }).items()
     }
 
+    # NOTE Digits are not the same as integers.
+    # Digits are a typographical concept, integers a mathematical one.
     digit_names = {str(i): item[Cardinal] for i, item in _0_to_9.items()} \
         | {'0': 'oh'}
 
     def tens_first(tens_part: str, ones_part: Optional[str], *,
                 linker: str = '-') -> Generator[str, None, None]:
         ''' Given an integer `i = 10 * q + r`,
-            and with `tens_part` and `ones_part` the written forms of `q` and `r`, respectively,
-            represent `i` with `tens_part` last.
+            and with `tens_part` and `ones_part` the written forms of `q` and `r` respectively,
+            represent `i` with `tens_part` first.
             e.g. 21 -> 'twenty one' / 'twenty-one'
             Returns an iterable of strings.
 
@@ -395,6 +433,7 @@ class Writer:
 
 
 def demo(n: int = 10):
+    import numpy as np
 
     xs = np.abs(np.random.randn(n) * 1E3).astype(int)
 
@@ -407,16 +446,17 @@ def demo(n: int = 10):
 
     for x in list(xs) + [100, 0, 1904]:
         print(f'{x:,}:   {w.cardinal(x)}\n'
-              f'{x:,}:   {' '.join(w.parts(x, vocabulary_item_choice_function=Writer.prefer_hundreds))}\n'
-              f'{x  }:   {w.digitwise(x, step=2)}\n'
+              f'{x:,}:   {" ".join(w.parts(x, vocabulary_item_choice_function=Writer.prefer_hundreds))}\n'
+              f'{x  }:   {w.bunched(x, start=1, step=2)}\n'
               f'{x:,}{w.ordinal_indicator(x)}: {w.ordinal(x)}\n', end='')
         try:
             print('As a year:', w.yearlike(x))
-        except (ValueError, AssertionError):
-            pass
+        except (ValueError, AssertionError) as err:
+            print(err, err.args)
         print()
 
     print(w.phonenumberlike('07478448148'))
+    print(w.bunched('004405'))
 
     exit()
 

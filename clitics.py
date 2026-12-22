@@ -56,20 +56,20 @@ class th(Suffix):
         if root.endswith('ve'):
             # 'five' -> 'fifth'
             # 'twelve' -> 'twelfth'
-            return f'{root.removesuffix('ve')}f{self}'
+            return f'{root.removesuffix("ve")}f{self}'
 
         if root.endswith('ne'):
             # 'nine' -> 'ninth'
-            return f'{root.removesuffix('e')}{self}'
+            return f'{root.removesuffix("e")}{self}'
 
         if root.endswith('ght'):
             # 'eight' -> 'eighth'
             # 'nought' -> 'noughth'
-            return f'{root.removesuffix('t')}{self}'
+            return f'{root.removesuffix("t")}{self}'
 
         if root.endswith('y'):
             # 'sixty' -> 'sixtieth'
-            return f'{root.removesuffix('y')}i{self.epenthetic()}'
+            return f'{root.removesuffix("y")}i{self.epenthetic()}'
 
         if root.endswith('o'):
             # NOTE This is a customisation point
