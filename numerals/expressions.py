@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Iterable
+from typing import Iterable, Iterator
 
 
 def _integer(n: int) -> None:
@@ -21,62 +21,134 @@ class Atom:
             raise ValueError("use Neg for a negative expression")
 
 
-@dataclass(frozen=True)
-class Add:
+class _Operator:
+    """Compare structure without recursively comparing or hashing children."""
+
+    def __eq__(self, other):
+        if type(self) is not type(other):
+            return NotImplemented
+        pending = [(self, other)]
+        seen = set()
+        while pending:
+            a, b = pending.pop()
+            pair = (id(a), id(b))
+            if a is b or pair in seen:
+                continue
+            if type(a) is not type(b):
+                return False
+            seen.add(pair)
+            if isinstance(a, Neg):
+                pending.append((a.operand, b.operand))
+            elif isinstance(a, (Add, Mul)):
+                pending.extend(((a.right, b.right), (a.left, b.left)))
+            elif a != b:
+                return False
+        return True
+
+    def __hash__(self) -> int:
+        hashes: dict[int, int] = {}
+        for node in _postorder(self):
+            match node:
+                case Atom():
+                    value = hash(node)
+                case Neg(x):
+                    value = hash((Neg, hashes[id(x)]))
+                case Add(a, b) | Mul(a, b):
+                    value = hash((type(node), hashes[id(a)], hashes[id(b)]))
+            hashes[id(node)] = value
+        return hashes[id(self)]
+
+
+@dataclass(frozen=True, eq=False)
+class Add(_Operator):
     left: Expr
     right: Expr
 
 
-@dataclass(frozen=True)
-class Mul:
+@dataclass(frozen=True, eq=False)
+class Mul(_Operator):
     left: Expr
     right: Expr
 
 
-@dataclass(frozen=True)
-class Neg:
+@dataclass(frozen=True, eq=False)
+class Neg(_Operator):
     operand: Expr
 
 
 Expr = Atom | Add | Mul | Neg
 
 
+def _postorder(expr: Expr) -> Iterator[Expr]:
+    """Visit each object once, after its children. The root keeps IDs live."""
+    seen: set[int] = set()
+    pending = [(expr, False)]
+    while pending:
+        node, expanded = pending.pop()
+        if id(node) in seen:
+            continue
+        if expanded or isinstance(node, Atom):
+            seen.add(id(node))
+            yield node
+            continue
+        pending.append((node, True))
+        match node:
+            case Neg(x):
+                pending.append((x, False))
+            case Add(a, b) | Mul(a, b):
+                pending.extend(((b, False), (a, False)))
+            case _:
+                raise TypeError("expected an expression")
+
+
 def evaluate(expr: Expr) -> int:
-    """Interpret any arithmetic tree, including non-canonical ones."""
-    match expr:
-        case Atom(n):
-            return n
-        case Add(a, b):
-            return evaluate(a) + evaluate(b)
-        case Mul(a, b):
-            return evaluate(a) * evaluate(b)
-        case Neg(x):
-            return -evaluate(x)
-        case _:
-            raise TypeError("expected an expression")
+    """Evaluate each distinct node once, including in non-canonical trees."""
+    values: dict[int, int] = {}
+    for node in _postorder(expr):
+        match node:
+            case Atom(n):
+                value = n
+            case Neg(x):
+                value = -values[id(x)]
+            case Add(a, b):
+                value = values[id(a)] + values[id(b)]
+            case Mul(a, b):
+                value = values[id(a)] * values[id(b)]
+        values[id(node)] = value
+    return values[id(expr)]
 
 
 def formula(expr: Expr) -> str:
     """Display the actual bracketing of a tree."""
-    def show(x: Expr) -> str:
-        match x:
+    # Emit fragments in reading order. Only the outermost binary expression
+    # omits its parentheses. Shared subexpressions appear at every occurrence.
+    parts: list[str] = []
+    pending: list[str | tuple[Expr, bool]] = [(expr, False)]
+    while pending:
+        item = pending.pop()
+        if isinstance(item, str):
+            parts.append(item)
+            continue
+        node, nested = item
+        match node:
             case Atom(n):
-                return str(n)
-            case Add(a, b):
-                return f"({show(a)} + {show(b)})"
-            case Mul(a, b):
-                return f"({show(a)} × {show(b)})"
+                parts.append(str(n))
             case Neg(child):
-                return f"−{show(child)}"
+                parts.append("−")
+                pending.append((child, True))
+            case Add(a, b) | Mul(a, b):
+                if nested:
+                    parts.append("(")
+                    pending.append(")")
+                operator = " + " if isinstance(node, Add) else " × "
+                pending.extend(((b, True), operator, (a, True)))
             case _:
                 raise TypeError("expected an expression")
-
-    result = show(expr)
-    return result[1:-1] if isinstance(expr, (Add, Mul)) else result
+    return "".join(parts)
 
 
 def compose(n: int, units: Iterable[int]) -> Expr:
-    """Build a tree by recursively taking the greatest available decimal unit."""
+    """Build a tree by splitting each magnitude at its greatest available unit."""
     _integer(n)
     inventory = tuple(units)
     for unit in inventory:
@@ -87,15 +159,28 @@ def compose(n: int, units: Iterable[int]) -> Expr:
         raise ValueError("units must include 10")
     descending = sorted(set(inventory), reverse=True)
 
-    def build(value: int) -> Expr:
-        if value < 10:
-            return Atom(value)
-        unit = next(u for u in descending if u <= value)
-        q, r = divmod(value, unit)
-        product = Mul(build(q), Atom(unit))
-        return Add(product, build(r)) if r else product
-
-    return Neg(build(-n)) if n < 0 else build(n)
+    # An integer requests a subtree. A (unit, has_remainder) pair combines
+    # the completed quotient and optional remainder in their original order.
+    pending: list[int | tuple[int, bool]] = [abs(n)]
+    built: list[Expr] = []
+    while pending:
+        task = pending.pop()
+        if isinstance(task, tuple):
+            unit, has_remainder = task
+            rest = built.pop() if has_remainder else None
+            product = Mul(built.pop(), Atom(unit))
+            built.append(Add(product, rest) if rest is not None else product)
+        elif task < 10:
+            built.append(Atom(task))
+        else:
+            unit = next(u for u in descending if u <= task)
+            q, r = divmod(task, unit)
+            pending.append((unit, bool(r)))
+            if r:
+                pending.append(r)
+            pending.append(q)
+    tree = built.pop()
+    return Neg(tree) if n < 0 else tree
 
 
 def regroup(expr: Expr, units: Iterable[int]) -> Expr:
@@ -105,6 +190,7 @@ def regroup(expr: Expr, units: Iterable[int]) -> Expr:
 
 def as_hundreds(expr: Expr) -> Expr:
     """Rephrase a four-digit magnitude in hundreds, e.g. 1500 as 15 × 100."""
-    if not 1000 <= abs(evaluate(expr)) < 10_000:
+    n = evaluate(expr)
+    if not 1000 <= abs(n) < 10_000:
         raise ValueError("the hundreds alternative requires a four-digit magnitude")
-    return regroup(expr, (10, 100))
+    return compose(n, (10, 100))

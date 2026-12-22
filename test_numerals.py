@@ -14,6 +14,65 @@ from numerals import (EN, ES, ES_MILLARDO, JA, Add, Atom, Mul, Neg, analyse,
 
 
 class Arithmetic(unittest.TestCase):
+    def test_shared_subtrees_are_evaluated_once_per_call(self):
+        class CountedInt(int):
+            additions = 0
+
+            def __add__(self, other):
+                CountedInt.additions += 1
+                return CountedInt(int(self) + int(other))
+
+            def __hash__(self):
+                raise AssertionError("evaluation must not hash the tree")
+
+        tree = Atom(CountedInt(1))
+        for _ in range(12):
+            tree = Add(tree, tree)
+        for call in (1, 2):
+            self.assertEqual(evaluate(tree), 2**12)
+            self.assertEqual(CountedInt.additions, 12 * call)
+
+    def test_deep_composition_and_regrouping(self):
+        depth = sys.getrecursionlimit() + 100
+        n = -(10**depth + 7)
+        tree = compose(n, (10,))
+        self.assertEqual(evaluate(tree), n)
+        self.assertEqual(evaluate(regroup(tree, EN)), n)
+        self.assertEqual(evaluate(regroup(compose(n, EN), (10,))), n)
+
+    def test_deep_explicit_tree(self):
+        depth = sys.getrecursionlimit() + 100
+        tree = Atom(1)
+        for _ in range(depth):
+            tree = Add(tree, Atom(1))
+        self.assertEqual(evaluate(tree), depth + 1)
+        self.assertEqual(spell(regroup(tree, EN), "en"), spell(depth + 1, "en"))
+        with self.assertRaisesRegex(ValueError, "regroup"):
+            spell(tree, "en")
+
+    def test_deep_formula(self):
+        depth = sys.getrecursionlimit() + 100
+        tree = Atom(2)
+        for _ in range(depth):
+            tree = Mul(Atom(1), tree)
+        self.assertEqual(formula(Neg(tree)), "−" + "(1 × " * depth + "2" + ")" * depth)
+
+    def test_deep_tree_as_dictionary_key(self):
+        depth = sys.getrecursionlimit() + 100
+        n = -(10**depth + 7)
+        tree = compose(n, (10,))
+        copy = regroup(tree, (10,))
+        self.assertEqual({tree: n}[copy], n)
+        self.assertNotEqual(tree, compose(n - 1, (10,)))
+
+    def test_structural_equality_ignores_sharing(self):
+        pair = Mul(Atom(2), Atom(3))
+        shared = Add(pair, pair)
+        separate = Add(Mul(Atom(2), Atom(3)), Mul(Atom(2), Atom(3)))
+        self.assertEqual({shared: 12}[separate], 12)
+        self.assertNotEqual(shared, Mul(pair, pair))
+        self.assertEqual(formula(shared), "(2 × 3) + (2 × 3)")
+
     def test_zero_one_and_sign(self):
         self.assertEqual(compose(0, EN), Atom(0))
         self.assertEqual(compose(10, JA), Mul(Atom(1), Atom(10)))

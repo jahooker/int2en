@@ -238,7 +238,7 @@ context and explains how to inspect the derivation in Python.
 
 ## Implementation and scope
 
-- [Expressions](numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. `Neg` scopes over the whole magnitude. Zero remainders are omitted. The coefficient one survives until lexicalisation.
+- [Expressions](numerals/expressions.py) defines immutable, hashable nodes. Composition, evaluation, regrouping and formula rendering use explicit stacks. Each call to `evaluate()` computes a shared subtree once. The formula still shows every occurrence. `Neg` scopes over the whole magnitude. Zero remainders are omitted. The coefficient one survives until lexicalisation.
 - [Analysis](numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. Only Japanese provides both a spelling and a pronunciation.
 - [English](numerals/english.py) reuses the vocabulary of [Writer](int2en.py) and its [ordinal clitic](clitics.py). The new grammar uses the short scale and inserts *and* before an additive remainder below 100. It uses *zeroth* for 0. Inverted order is a cardinal option.
 - [Spanish](numerals/spanish.py) reuses the [Spanish lexicon](int2es.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` with `millardo=True` for explicit trees using that unit.
