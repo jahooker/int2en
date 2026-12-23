@@ -178,7 +178,13 @@ python3 -m numerals --parse -l ja --context age はたち 二十一歳
 
 - **English** recovers the cardinal lemma of a final ordinal using the same clitic as the generator. In *one and twenty* the units come first in speech but occupy the right branch of the addition. The parser tries both orders where appropriate.
 - **Spanish** indexes the outputs of the existing inflection rules. *Cien* and *ciento* supply the same subtree. Bare *mil* supplies an implicit coefficient of one. In *mil millones* that whole thousand is the coefficient of *millones*.
-- **Japanese** uses [a segmenter](numerals/_japanese_forms.py) built from the kanji, the surface parts produced by the existing sound rules and the counter lexicon. In ろっぴゃく, ろっ contributes six and ぴゃく contributes the scale hundred. Whole-word readings such as はたち have their own lexical entries. The segmenter tries all matching prefixes and bounds the search by the four available four-digit groups.
+- **Japanese** uses [a segmenter](numerals/_japanese_forms.py) built from the kanji and the surface parts produced by the existing sound rules. In ろっぴゃく, ろっ contributes six and ぴゃく contributes the scale hundred. The segmenter tries all matching prefixes and bounds the search by the four available four-digit groups.
+
+The Japanese parser reads the current counter definitions on each call. You can
+[add a counter](int2ja/README.md#inspect-or-extend-the-model) after importing
+`numerals`. If a whole word such as はたち shares a reading with another entry
+or with a regular counter construction, `parse_all()` returns every matching
+analysis. Use `parse()` when you expect a single tree.
 
 Each candidate must pass the forward grammar's structural and range checks **and** reproduce the complete input. This final check enforces *and*, hyphens, agreement, counter limits and phonological environments without duplicating those rules. Input is lowercased, normalised to Unicode NFC and stripped of excess whitespace. Accents, punctuation and word boundaries still matter. For example, the British grammar accepts *one hundred and five* and rejects *one hundred five*.
 
@@ -350,7 +356,10 @@ python3 -m doctest int2ja/int2ja.py
 
 [The shared tests](test_numerals.py) check structural equality, meaning-preserving transformations, context-sensitive realisation and CLI behaviour. They also compare the new readings with the original converters across the first thousand integers.
 
-[The parsing tests](test_parsing.py) check hand-built structures, invalid forms and both directions of the mapping. For a generated analysis `a`, parsing `a.text` with its grammatical options must recover `a.tree`, and parsing without those hints must include `a` among the alternatives.
+[The parsing tests](test_parsing.py) check hand-built structures, invalid forms,
+counter extensions and ambiguity. For a generated analysis `a`, the results of
+`parse_all(a.text, language)` must include `a`. When the reading determines a
+unique tree, `parse(a.text, language)` must recover `a.tree`.
 
 To run just one suite, choose the corresponding command.
 

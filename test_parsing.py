@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from int2ja import CONTEXTS, LIMIT
+from int2ja import CONTEXTS, LIMIT, Context, Lexeme
 from numerals import (EN, ES, ES_MILLARDO, JA, Add, AmbiguousNumeralError, Atom,
                       Mul, Neg, ParseError, analyse, as_hundreds, compose,
                       evaluate, parse, parse_all)
@@ -84,6 +84,59 @@ class Structures(unittest.TestCase):
             with self.assertRaises(AmbiguousNumeralError) as caught:
                 parse("ambiguous", "en")
         self.assertEqual(caught.exception.analyses, alternatives)
+
+
+class JapaneseExtensions(unittest.TestCase):
+    def test_register_and_remove_counter_after_import(self):
+        sheets = Context(LIMIT - 1, Lexeme("枚", "まい"), {}, {})
+        with patch.dict(CONTEXTS, sheets=sheets):
+            self.assertEqual(parse("四", "ja"), Atom(4))
+            for text, n in [("よんまい", 4), ("四枚", 4), ("ろっぴゃくまい", 600), ("六百枚", 600)]:
+                with self.subTest(text=text):
+                    self.assertEqual(parse(text, "ja"), compose(n, JA))
+                    self.assertEqual(parse(text, "ja", context="sheets"), compose(n, JA))
+        self.assertEqual(parse_all("よんまい", "ja"), ())
+
+    def test_whole_reading_changes_after_first_parse(self):
+        twenty = parse("はたち", "ja", context="age")
+        with patch.dict(CONTEXTS["age"].whole, {20: "はたちあ"}):
+            self.assertEqual(parse("はたちあ", "ja", context="age"), twenty)
+            self.assertEqual(parse_all("はたち", "ja", context="age"), ())
+        self.assertEqual(parse("はたち", "ja", context="age"), twenty)
+
+    def test_in_place_changes_and_replacement(self):
+        spec = Context(10, Lexeme("枚", "まい"), {1: "ひとつ"}, {4: "よ"})
+        with patch.dict(CONTEXTS, sample=spec):
+            self.assertEqual(parse("ひとつ", "ja", context="sample"), Atom(1))
+            self.assertEqual(parse("よまい", "ja", context="sample"), Atom(4))
+            spec.whole[1] = "ひとまい"
+            spec.final[4] = "よっ"
+            self.assertEqual(parse("ひとまい", "ja", context="sample"), Atom(1))
+            self.assertEqual(parse("よっまい", "ja", context="sample"), Atom(4))
+            self.assertEqual(parse_all("ひとつ", "ja", context="sample"), ())
+            CONTEXTS["sample"] = Context(10, Lexeme("冊", "さつ"), {}, {})
+            self.assertEqual(parse("にさつ", "ja", context="sample"), Atom(2))
+            self.assertEqual(parse_all("ひとまい", "ja", context="sample"), ())
+
+    def test_ambiguous_whole_words(self):
+        # Two synthetic whole words sound alike but have different spellings.
+        spec = Context(2, Lexeme("枚", "まい"), {1: "おなじ", 2: "おなじ"}, {})
+        with patch.dict(CONTEXTS, sample=spec):
+            matches = parse_all("おなじ", "ja", context="sample")
+            self.assertEqual({a.kanji for a in matches}, {"一枚", "二枚"})
+            with self.assertRaises(AmbiguousNumeralError) as error:
+                parse("おなじ", "ja")
+            self.assertEqual(error.exception.analyses, matches)
+            self.assertEqual(parse("二枚", "ja", context="sample"), Atom(2))
+
+    def test_whole_word_and_productive_reading_can_coincide(self):
+        spec = Context(3, Lexeme("枚", "まい"), {1: "にまい"}, {3: "に"})
+        with patch.dict(CONTEXTS, sample=spec):
+            matches = parse_all("にまい", "ja", context="sample")
+            self.assertEqual({a.value for a in matches}, {1, 2, 3})
+            with self.assertRaises(AmbiguousNumeralError):
+                parse("にまい", "ja", context="sample")
+            self.assertEqual(parse("に", "ja"), Atom(2))
 
 
 class RoundTrips(unittest.TestCase):
