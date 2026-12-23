@@ -29,6 +29,43 @@ from numerals import (
 
 
 class Arithmetic(unittest.TestCase):
+    def test_bracketing_changes_the_value(self):
+        a, b, c = Atom(2), Atom(3), Atom(4)
+        first = Neg(Mul(Add(a, b), c))
+        second = Neg(Add(a, Mul(b, c)))
+        self.assertEqual(formula(first), "−((2 + 3) × 4)")
+        self.assertEqual(formula(second), "−(2 + (3 × 4))")
+        self.assertEqual(evaluate(first), -20)
+        self.assertEqual(evaluate(second), -14)
+
+    def test_regroup_preserves_negative_value_and_omits_zero_remainders(self):
+        tree = compose(-10_000, EN)
+        self.assertEqual(tree, Neg(Mul(Mul(Atom(1), Atom(10)), Atom(1000))))
+        japanese = regroup(tree, JA)
+        self.assertEqual(japanese, Neg(Mul(Atom(1), Atom(10_000))))
+        self.assertEqual(evaluate(japanese), -10_000)
+        self.assertEqual(regroup(japanese, EN), tree)
+
+    def test_largest_supported_cardinals(self):
+        for lang, units, limit in (("en", EN, 10**42), ("es", ES, 10**78),
+                                   ("ja", JA, 10**16)):
+            for sign in (-1, 1):
+                with self.subTest(lang=lang, sign=sign):
+                    n = sign * (limit - 1)
+                    self.assertEqual(analyse(compose(n, units), lang).value, n)
+                    with self.assertRaises(ValueError):
+                        spell(sign * limit, lang)
+
+    def test_structural_equality_ignores_sharing(self):
+        pair = Mul(Atom(2), Atom(3))
+        shared = Add(pair, pair)
+        separate = Add(Mul(Atom(2), Atom(3)), Mul(Atom(2), Atom(3)))
+        self.assertEqual(evaluate(shared), 12)
+        self.assertEqual(evaluate(separate), 12)
+        self.assertEqual({shared: 12}[separate], 12)
+        self.assertNotEqual(shared, Mul(pair, pair))
+        self.assertEqual(formula(shared), "(2 × 3) + (2 × 3)")
+
     def test_zero_one_and_sign(self):
         self.assertEqual(compose(0, EN), Atom(0))
         self.assertEqual(compose(10, JA), Mul(Atom(1), Atom(10)))
