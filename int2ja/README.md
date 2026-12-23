@@ -1,6 +1,6 @@
 # int2ja
 
-Read a Japanese integer or inspect how it was formed. The converter and tests use only the Python standard library (3.10 or newer). From the repository root, run
+Read a Japanese integer or inspect how it was formed. The converter and tests use only the standard library on [Python 3.10 or newer](../README.md#python-version-support). From the repository root, run
 
 ```sh
 python3 -m int2ja --both -1_000 1_2345_6789

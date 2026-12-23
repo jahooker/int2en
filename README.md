@@ -14,7 +14,7 @@ English years, Spanish cardinals and Japanese counters.
 
 ## Quick start
 
-Use **Python 3.10 or newer** from the repository root. The converters and
+Use [**Python 3.10 or newer**](#python-version-support) from the repository root. The converters and
 tests use only the standard library. Only the random demos in `int2en.py`
 and `int2es.py` require NumPy.
 
@@ -585,6 +585,16 @@ The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the J
 
 The design note [Should `LexicalTree` be `Tree[Lexeme]`?](lexical-trees.md)
 explores a possible way to preserve grammatical roles through inflection.
+
+## Python version support
+
+We support all stable Python versions that still receive
+[security updates from CPython](https://devguide.python.org/versions/).
+We review support each October and announce increases to the minimum
+version here in advance.
+
+**Python 3.11 will be the next minimum.** We still test Python 3.10 to
+give users time to upgrade, although CPython has ended support for it.
 
 ## Running the tests
 
