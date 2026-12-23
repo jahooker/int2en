@@ -21,6 +21,7 @@ from numerals import (
     analyse,
     as_hundreds,
     compose,
+    english,
     evaluate,
     formula,
     regroup,
@@ -133,6 +134,61 @@ class Arithmetic(unittest.TestCase):
         for n in (10**16, -10**16):
             with self.assertRaises(ValueError):
                 spell(n, "ja")
+
+
+class EnglishLexicalisation(unittest.TestCase):
+    def test_select_whole_lexemes_before_their_parts(self):
+        for n, lemma in [(0, "zero"), (11, "eleven"), (15, "fifteen"), (20, "twenty")]:
+            self.assertEqual(english.lexicalise(compose(n, EN)), english.Lexeme(lemma))
+
+    def test_phrase_structure_and_sign(self):
+        lex = english.Lexeme
+        expected = english.NegativePhrase(
+            lex("negative"),
+            english.NumeralPhrase(
+                coefficient=lex("one"),
+                head=lex("thousand"),
+                tail=english.NumeralPhrase(
+                    coefficient=lex("five"),
+                    head=lex("hundred"),
+                    tail=english.TensCompound(lex("twenty"), lex("one")),
+                ),
+            ),
+        )
+        result = analyse(-1521, "en", ordinal=True)
+        self.assertEqual(result.lexical_tree, expected)
+        self.assertEqual(result.tree, compose(-1521, EN))
+        self.assertEqual(result.text, "negative one thousand five hundred and twenty-first")
+
+    def test_factorisation_changes_the_head(self):
+        tree = compose(1500, EN)
+        thousands = english.lexicalise(tree)
+        hundreds = english.lexicalise(as_hundreds(tree))
+        self.assertEqual(thousands.head, english.Lexeme("thousand"))
+        self.assertEqual(thousands.tail.head, english.Lexeme("hundred"))
+        self.assertEqual(hundreds, english.NumeralPhrase(
+            english.Lexeme("fifteen"), english.Lexeme("hundred")))
+
+    def test_one_tree_supports_both_orders_and_the_ordinal(self):
+        tree = english.lexicalise(compose(21, EN))
+        twenty, one = english.Lexeme("twenty"), english.Lexeme("one")
+        self.assertEqual(tree, english.TensCompound(twenty, one))
+        self.assertEqual(english.linearise(tree), (twenty, one))
+        self.assertEqual(english.linearise(tree, inverted=True),
+                         (one, english.Lexeme("and"), twenty))
+        for options in ({}, {"inverted": True}, {"ordinal": True}):
+            self.assertEqual(analyse(21, "en", **options).lexical_tree, tree)
+
+    def test_inflection_precedes_orthography(self):
+        tree = english.lexicalise(compose(21_021, EN))
+        lexemes = english.linearise(tree)
+        forms = english.inflect(lexemes, ordinal=True)
+        self.assertEqual(tuple(w.lexeme for w in forms), lexemes)
+        self.assertEqual(tuple(w.form for w in forms),
+                         ("twenty", "one", "thousand", "and", "twenty", "first"))
+        self.assertEqual(english.orthography(forms), "twenty-one thousand and twenty-first")
+        self.assertEqual(english.orthography(english.inflect(lexemes)),
+                         "twenty-one thousand and twenty-one")
 
 
 class English(unittest.TestCase):

@@ -1,10 +1,16 @@
-# Numerals in English, Spanish and Japanese
+# Numerals in natural language
 
-Convert integers to words or inspect how each language builds a numeral.
+The code herein supplies a means to convert integers to words and to inspect how certain languages construct numerals.
 Use the [shared interface](#experiment-with-the-trees) to compare readings,
 [parse words back into trees](#parse-words-back-into-trees) to recover their
 structure, or use the [individual converters](#individual-converters) for
 English years, Spanish cardinals and Japanese counters.
+
+# Currently supported languages:
+
+- English
+- Spanish
+- Japanese
 
 ## Quick start
 
@@ -91,6 +97,49 @@ True
 ```
 
 `evaluate` interprets arbitrary trees. Each grammar accepts its own canonical trees, plus the English four-digit hundreds alternative. An incompatible tree raises `ValueError`. Use `regroup(tree, JA)` to request a new Japanese factorisation explicitly. This keeps the choice of structure visible to the caller.
+
+### Inspect an English numeral phrase
+
+English analyses expose two trees. `.tree` records the arithmetic.
+`.lexical_tree` records the English constituents, with a `Lexeme` at each
+leaf. A single lexeme can cover an entire arithmetic expression, as in
+*eleven*. A scale word such as *hundred* heads a `NumeralPhrase`.
+
+```pycon
+>>> from numerals import EN, analyse, compose, english
+>>> english.lexicalise(compose(11, EN))
+Lexeme(lemma='eleven')
+>>> phrase = analyse(121, "en").lexical_tree
+>>> phrase.coefficient, phrase.head
+(Lexeme(lemma='one'), Lexeme(lemma='hundred'))
+>>> phrase.tail
+TensCompound(tens=Lexeme(lemma='twenty'), units=Lexeme(lemma='one'))
+
+```
+
+The same tens compound can give *twenty-one*, *one and twenty* or
+*twenty-first*. Linearisation chooses the order and supplies *and*.
+Inflection selects the final word form. Orthography supplies spaces and
+hyphens.
+
+```pycon
+>>> compound = phrase.tail
+>>> lexemes = english.linearise(compound)
+>>> lexemes
+(Lexeme(lemma='twenty'), Lexeme(lemma='one'))
+>>> english.linearise(compound, inverted=True)
+(Lexeme(lemma='one'), Lexeme(lemma='and'), Lexeme(lemma='twenty'))
+>>> forms = english.inflect(lexemes, ordinal=True)
+>>> forms[-1]
+WordForm(lexeme=Lexeme(lemma='one'), form='first')
+>>> english.orthography(forms)
+'twenty-first'
+
+```
+
+For the complete reading, use `spell(121, "en", ordinal=True)`. The
+`.lexemes` attribute of an analysis still gives the ordered lemmas as
+strings. Use `.lexical_tree` to inspect their roles before ordering.
 
 ## Parse words back into trees
 

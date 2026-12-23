@@ -85,8 +85,8 @@ def _flags(value: bool | None, name: str) -> tuple[bool, ...]:
     return (value,)
 
 
-_EN: dict[str, Token] = {word: t for t, word in english.LEXICON.items()}
-_EN.update({word: unit for unit, word in english.SCALE.items()})
+_EN: dict[str, Token] = {lexeme.lemma: t for t, lexeme in english.LEXICON.items()}
+_EN.update({head.lemma: unit for unit, head in english.SCALE.items()})
 _ORDINALS = {english.ordinal_form(word): word for word in _EN}
 
 
@@ -96,8 +96,9 @@ def _english(text: str, *, ordinal: bool | None = None,
     orders = _flags(inverted, "inverted")
     if ordinal and inverted:
         raise ValueError("inverted order is supported for cardinals only")
-    negative = text.startswith(english.MINUS + " ")
-    words = text.removeprefix(english.MINUS + " ").replace("-", " ").split()
+    prefix = english.MINUS.lemma + " "
+    negative = text.startswith(prefix)
+    words = text.removeprefix(prefix).replace("-", " ").split()
     if not words:
         return
     is_ordinal = words[-1] in _ORDINALS
@@ -106,7 +107,7 @@ def _english(text: str, *, ordinal: bool | None = None,
     if is_ordinal:
         words[-1] = _ORDINALS[words[-1]]
     try:
-        tokens = [_EN[w] for w in words if w != "and"]
+        tokens = [_EN[w] for w in words if w != english.AND.lemma]
     except KeyError:
         return
     for order in orders:

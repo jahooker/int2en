@@ -47,6 +47,13 @@ class Structures(unittest.TestCase):
         self.assertEqual(parse("twenty-one thousandth", "en"), compose(21_000, EN))
         self.assertEqual(parse("  NEGATIVE  Twenty-First\n", "en"), Neg(compose(21, EN)))
 
+    def test_english_parses_share_a_lexical_tree(self):
+        expected = analyse(21, "en").lexical_tree
+        for text in ("twenty-one", "one and twenty", "twenty-first"):
+            result, = parse_all(text, "en")
+            self.assertEqual(result.lexical_tree, expected)
+            self.assertEqual(result.text, text)
+
     def test_spanish_scale_nouns(self):
         a = parse("mil millones", "es")
         b = parse("un millardo", "es")
