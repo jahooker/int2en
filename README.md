@@ -117,7 +117,11 @@ the grammar accepts, starting with its usual reading.
 ```
 
 English offers the hundreds alternative for a whole four-digit magnitude,
-including negative numbers. Spanish offers both scale inventories when
+including negative numbers. For 2,000 the grammar licenses both *two
+thousand* and *twenty hundred*. The first is the default. A speaker can
+avoid the second without excluding it from the grammar.
+
+Spanish offers both scale inventories when
 using *millardo* changes the tree. An explicit `millardo=True` or
 `millardo=False` restricts generation and parsing to that inventory.
 Japanese has one decomposition per integer. Counter readings are chosen
@@ -484,13 +488,24 @@ oh oh forty-four oh five
 
 Pass a preference to `Writer` to reuse it across calls. An explicit
 `vocabulary_item_choice_function` on `parts()` or `lexicalise()` takes
-precedence over that preference.
+precedence over that preference. It receives the magnitude even for a
+negative number. The writer applies the sign to the resulting phrase.
+
+A custom scale can restrict the available units for a particular magnitude
+through `relevant_vocabulary()`. For example, a scale could allow *hundred*
+for 500 but exclude it as the leading unit for 1,500. The writer ranks
+only the available alternatives and uses its own scale when counting
+lexemes with `prefer_fewest_lexemes("en")`.
 
 ```pycon
 >>> from numerals import prefer_hundreds
 >>> writer = Writer(two_part_strategy=Writer.tens_first, preference=prefer_hundreds)
 >>> writer.cardinal(1500), writer.ordinal(1500)
 ('fifteen hundred', 'fifteen hundredth')
+>>> writer.cardinal(2000)
+'twenty hundred'
+>>> tuple(writer.parts(-2000, vocabulary_item_choice_function=Writer.default_choice_function))
+('negative two thousand',)
 
 ```
 

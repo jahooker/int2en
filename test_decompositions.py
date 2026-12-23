@@ -2,7 +2,7 @@
 
 import unittest
 
-from int2en import LongScale, Scale, Writer
+from int2en import LongScale, Scale, Writer, minus
 from numerals import (
     EN,
     ES,
@@ -141,6 +141,58 @@ class Selection(unittest.TestCase):
 
 
 class WriterPreferences(unittest.TestCase):
+    def test_twenty_hundred_is_available_but_not_the_default(self):
+        ordinary, hundreds = decompositions(2000, "en")
+        self.assertEqual(spell(2000, "en"), "two thousand")
+        self.assertEqual(spell(2000, "en", preference=prefer_hundreds), "twenty hundred")
+        self.assertEqual(parse("two thousand", "en"), ordinary)
+        self.assertEqual(parse("twenty hundred", "en"), hundreds)
+        writer = Writer(two_part_strategy=Writer.tens_first, preference=prefer_hundreds)
+        self.assertEqual(writer.cardinal(2000), "twenty hundred")
+
+    def test_explicit_head_precedes_preference_on_negative_numbers(self):
+        writer = Writer(two_part_strategy=Writer.tens_first, negative_strategy=minus,
+                        preference=unexpected_score)
+        seen = []
+
+        def choose(scale, magnitude):
+            seen.append(magnitude)
+            return 1000, "grand"
+
+        parts = writer.parts(-1501, vocabulary_item_choice_function=choose)
+        self.assertEqual(tuple(parts), ("minus one grand, five hundred and one",))
+        self.assertEqual(seen, [1501])
+        negative = writer.lexicalise(-2000, vocabulary_item_choice_function=Writer.prefer_hundreds)
+        self.assertEqual(negative.complement.head.lemma, "hundred")
+        self.assertEqual(negative.complement.coefficient.lemma, "twenty")
+
+    def test_hundreds_must_be_available_for_the_current_magnitude(self):
+        class Restricted(Scale):
+            @classmethod
+            def relevant_vocabulary(cls, x):
+                if 1000 <= x < 3000:
+                    return {1000: "thousand"}
+                return super().relevant_vocabulary(x)
+
+        writer = Writer(scale=Restricted, two_part_strategy=Writer.tens_first,
+                        preference=prefer_hundreds)
+        self.assertEqual(writer.cardinal(2000), "two thousand")
+        self.assertEqual(writer.cardinal(-1500), "negative one thousand and five hundred")
+        self.assertEqual(writer.cardinal(3000), "thirty hundred")
+
+    def test_fewest_lexemes_uses_the_writers_scale(self):
+        class Blocks(Scale):
+            @classmethod
+            def vocabulary(cls):
+                return {100: "hundred", 500: "block", 1000: "thousand", 2000: "pair"}
+
+        score = prefer_fewest_lexemes("en")
+        writer = Writer(scale=Blocks, two_part_strategy=Writer.tens_first, preference=score)
+        self.assertEqual(writer.cardinal(1500), "fifteen hundred")
+        self.assertEqual(writer.cardinal(-1501), "negative fifteen hundred and one")
+        self.assertEqual(writer.cardinal(2000), "one pair")
+        self.assertEqual(spell(1500, "en", preference=score), "fifteen hundred")
+
     def test_preference_persists_and_explicit_head_wins(self):
         writer = Writer(two_part_strategy=Writer.tens_first, preference=prefer_hundreds)
         self.assertEqual(writer.cardinal(1500), "fifteen hundred")

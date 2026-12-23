@@ -70,6 +70,8 @@ def decompositions(n: int, language: str) -> Iterator[Expr]:
 def prefer_fewest_lexemes(language: str) -> Preference:
     """Count the ordered lexemes in the language's ordinary cardinal reading."""
     grammar = _grammar(language)
+    if grammar is english:
+        return english.FewestLexemes()
 
     def score(tree: Expr) -> int:
         return -len(grammar.linearise(grammar.lexicalise(tree)))

@@ -6,7 +6,7 @@ from collections.abc import Generator, Iterable
 from operator import index
 from typing import ClassVar, Optional
 
-from numerals import Preference, english, select
+from numerals import Expr, Preference, english, select
 from numerals.expressions import compose_by
 from scales import LongScale, Scale, ShortScale
 
@@ -201,23 +201,33 @@ class Writer:
             q, r = self.divmod(value, unit)
             return q, unit, r
 
-        if i >= 100 and vocabulary_item_choice_function is not None:
+        magnitude = abs(i)
+        if magnitude >= 100 and vocabulary_item_choice_function is not None:
             # An explicit initial unit takes precedence over speaker preferences.
-            unit, name = vocabulary_item_choice_function(self.scale, i)
-            q, r = self.divmod(i, unit)
+            unit, name = vocabulary_item_choice_function(self.scale, magnitude)
+            q, r = self.divmod(magnitude, unit)
             coefficient = english.lexicalise(compose_by(q, split), scale=scale)
             tail = english.lexicalise(compose_by(r, split), scale=scale) if r else None
-            return english.NumeralPhrase(coefficient, english.Lexeme(name), tail)
+            phrase = english.NumeralPhrase(coefficient, english.Lexeme(name), tail)
+            return english.NegativePhrase(english.MINUS, phrase) if i < 0 else phrase
 
-        tree = compose_by(i, split)
-        if self.preference is not None:
-            # A custom scale may omit or rename the hundred, even when the
-            # ordinary decomposition never visited that unit (e.g. 2000).
-            hundred = self.scale.vocabulary().get(100)
-            if hundred is not None:
-                scale.setdefault(100, english.Lexeme(hundred))
-                tree = select(english.alternatives(tree), self.preference)
-        return english.lexicalise(tree, scale=scale)
+        ordinary = compose_by(i, split)
+        preference = self.preference
+        if preference is None:
+            return english.lexicalise(ordinary, scale=scale)
+
+        # A hundred may be available inside the remainder but excluded as head.
+        hundred = self.scale.relevant_vocabulary(magnitude).get(100)
+        if hundred is None:
+            return english.lexicalise(ordinary, scale=scale)
+
+        def read(candidate: Expr) -> english.LexicalTree:
+            vocabulary = scale if candidate == ordinary else scale | {100: english.Lexeme(hundred)}
+            return english.lexicalise(candidate, scale=vocabulary)
+
+        if isinstance(preference, english.FewestLexemes):
+            preference = english.FewestLexemes(read)
+        return read(select(english.alternatives(ordinary), preference))
 
     def parts(self, i: int, *,
               omit_initial_one: bool = False,

@@ -167,6 +167,16 @@ def linearise(tree: LexicalTree, *, inverted: bool = False) -> tuple[Lexeme, ...
     return order(tree)
 
 
+@dataclass(frozen=True)
+class FewestLexemes:
+    """Count ordinary English lexemes using the vocabulary of the caller."""
+
+    read: Callable[[Expr], LexicalTree] = lexicalise
+
+    def __call__(self, tree: Expr) -> int:
+        return -len(linearise(self.read(tree)))
+
+
 def ordinal_form(lemma: str, *, zero: str = "zeroth") -> str:
     return zero if lemma == "zero" else ((lemma,) + Ordinal())[0]
 
