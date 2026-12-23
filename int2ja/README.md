@@ -23,7 +23,7 @@ Use plain integers or underscores as digit separators, e.g. `1_2345_6789`. The d
 ## From Python
 
 ```python
-from int2ja import analyse, compose, int2ja, lexicalise, realise
+from int2ja import analyse, int2ja
 
 assert int2ja(305) == "さんびゃくご"
 assert int2ja(305, kanji=True) == "三百五"
@@ -48,12 +48,13 @@ A zero in the tens place contributes no word. The two changes affect the reading
 Try varying a single feature while keeping the arithmetic fixed.
 
 ```python
-from int2ja import compose, lexicalise, realise
+from int2ja import compose, lexicalise, linearise, orthography, realise
 
 four = compose(4)
 for context in ("number", "things", "people", "age", "hour", "minute", "month", "day"):
-    lexemes = lexicalise(four, context=context)
-    print(lexemes.kanji, realise(lexemes).hiragana)
+    phrase = lexicalise(four, context=context)
+    words = linearise(phrase)
+    print(orthography(words), realise(words).hiragana)
 ```
 
 ```text
@@ -81,7 +82,7 @@ Each context gives one conventional reading. For instance, 七人 is ななに�
 
 The Python API requires an integer for `n` (excluding booleans), a boolean for `kanji` and a string for `context`. Passing the wrong type raises `TypeError`. Out-of-range values and unknown context names raise `ValueError`.
 
-## How the three stages work
+## How the four stages work
 
 ### 1. Compose the value
 
@@ -97,13 +98,35 @@ The large units are 万 (10⁴), 億 (10⁸) and 兆 (10¹²). Read 123,456,789 
 
 An empty block disappears. Thus 100,000,003 is 一億三 (いちおくさん).
 
-### 2. Choose the lexical forms
+### 2. Build the lexical tree
+
+`lexicalise()` returns an immutable lexical tree. A `Lexeme` pairs a spelling with an underlying reading. A `NumeralPhrase` has an optional coefficient, a head and an optional tail. A `CounterPhrase` combines a numeral and its counter. A `NegativePhrase` places the minus marker over the entire unsigned numeral.
 
 The arithmetic contains a coefficient of one even when it goes unspoken. The lexicon produces 十, 百 and 千 for 10, 100 and 1,000, but 一万, 一億 and 一兆 for the large units. In a higher block the converter spells out an initial 一千. This gives 一千万 (いっせんまん) for ten million, as in the revision notes. 千万 (せんまん) is also possible.
 
 A whole-word reading has priority over a final-digit choice. 一人 is ひとり, but 十一人 is じゅういちにん. By contrast, the よ of 四人 also appears in 十四人 (じゅうよにん). The `whole` and `final` mappings in each `Context` encode the difference.
 
-### 3. Realise the boundaries
+### 3. Order the lexemes and spell the numeral
+
+`linearise()` visits the coefficient, head and tail in order, placing a sign before its complement and a counter after its numeral. `orthography()` joins the spellings. Compare how the two age readings are built.
+
+```python
+from int2ja import Lexeme, compose, lexicalise, linearise, orthography, realise
+
+twenty = lexicalise(compose(20), context="age")
+assert twenty == Lexeme("二十歳", "はたち")
+phrase = lexicalise(compose(21), context="age")
+assert phrase.numeral.tail == Lexeme("一", "いち")
+assert phrase.counter == Lexeme("歳", "さい")
+words = linearise(phrase)
+assert tuple(w.kana for w in words) == ("に", "じゅう", "いち", "さい")
+assert orthography(words) == "二十一歳"
+assert realise(words).hiragana == "にじゅういっさい"
+```
+
+Use `analyse(n).lexical_tree` to inspect the structure and `analyse(n).selection` for the ordered lexemes and selection note. Code that previously inspected `.words`, `.kanji` or `.note` on the result of `lexicalise()` can still do so.
+
+### 4. Realise the boundaries
 
 The sound rules inspect neighbouring lexemes. They operate on kana as a compact representation of the alternations. The plus signs below separate dictionary forms.
 
@@ -118,9 +141,10 @@ These are rules for the specified numeral constructions. They do not attempt to 
 ## Inspect or extend the model
 
 ```python
-from int2ja import analyse
+from int2ja import Lexeme, analyse
 
 a = analyse(8_600)
+assert a.lexical_tree.head == Lexeme("千", "せん")
 assert [w.kana for w in a.selection.words] == ["はち", "せん", "ろく", "ひゃく"]
 assert a.surface.parts == ("はっ", "せん", "ろっ", "ぴゃく")
 assert [change.index for change in a.surface.changes] == [0, 2]

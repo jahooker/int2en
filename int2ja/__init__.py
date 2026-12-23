@@ -7,7 +7,11 @@ from .int2ja import (
     Change,
     Composition,
     Context,
+    CounterPhrase,
     Lexeme,
+    LexicalTree,
+    NegativePhrase,
+    NumeralPhrase,
     Place,
     Selection,
     Surface,
@@ -15,11 +19,14 @@ from .int2ja import (
     compose,
     int2ja,
     lexicalise,
+    linearise,
+    orthography,
     realise,
 )
 
 __all__ = [
     "CONTEXTS", "LIMIT", "Analysis", "Change", "Composition", "Context",
-    "Lexeme", "Place", "Selection", "Surface", "analyse", "compose", "int2ja",
-    "lexicalise", "realise",
+    "CounterPhrase", "Lexeme", "LexicalTree", "NegativePhrase", "NumeralPhrase",
+    "Place", "Selection", "Surface", "analyse", "compose", "int2ja",
+    "lexicalise", "linearise", "orthography", "realise",
 ]

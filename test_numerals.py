@@ -8,6 +8,7 @@ from pathlib import Path
 
 from int2en import Writer
 from int2es import int2es
+from int2ja import analyse as analyse_japanese
 from int2ja import int2ja
 from numerals import (
     EN,
@@ -24,6 +25,7 @@ from numerals import (
     english,
     evaluate,
     formula,
+    japanese,
     regroup,
     spanish,
     spell,
@@ -321,6 +323,20 @@ class Spanish(unittest.TestCase):
 
 
 class Japanese(unittest.TestCase):
+    def test_shared_and_standalone_lexical_trees(self):
+        for n, context in [(-3608, "number"), (10_001_000, "number"),
+                           (20, "age"), (21, "age"), (14, "people")]:
+            arithmetic = compose(n, JA)
+            tree = japanese.lexicalise(arithmetic, context=context)
+            standalone = analyse_japanese(n, context=context)
+            self.assertEqual(tree, standalone.lexical_tree)
+            self.assertEqual(japanese.linearise(tree), standalone.selection.words)
+            for kanji in (False, True):
+                result = analyse(arithmetic, "ja", context=context, kanji=kanji)
+                self.assertIs(result.tree, arithmetic)
+                self.assertEqual(result.lexical_tree, tree)
+                self.assertEqual(result.text, standalone.kanji if kanji else standalone.hiragana)
+
     def test_underlying_and_surface_forms(self):
         a = analyse(3608, "ja")
         self.assertEqual(a.lexemes, ("さん", "せん", "ろく", "ひゃく", "はち"))

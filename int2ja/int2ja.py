@@ -14,8 +14,8 @@ import argparse
 import itertools
 import re
 import sys
-from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from collections.abc import Sequence
+from dataclasses import dataclass, field
 
 # 1. Composition. No spellings or pronunciation decisions here.
 
@@ -69,9 +69,53 @@ def compose(n: int) -> Composition:
 # 2. Lexical selection. Store the ordinary reading alongside its spelling.
 
 @dataclass(frozen=True)
-class Lexeme:
+class _LexicalNode:
+    # Selection notes explain a choice without changing lexical identity.
+    note: str = field(default="", kw_only=True, compare=False, repr=False)
+
+    @property
+    def words(self) -> tuple[Lexeme, ...]:
+        """The ordered lexemes, for callers inspecting the original selection."""
+        return linearise(self)
+
+
+@dataclass(frozen=True)
+class Lexeme(_LexicalNode):
     kanji: str
     kana: str
+
+
+class _Phrase(_LexicalNode):
+    @property
+    def kanji(self) -> str:
+        return orthography(self.words)
+
+
+@dataclass(frozen=True)
+class NumeralPhrase(_Phrase):
+    """In 十二 the head is 十, the tail is 二 and the coefficient is silent."""
+
+    coefficient: UnsignedNumeral | None
+    head: Lexeme
+    tail: UnsignedNumeral | None = None
+
+
+UnsignedNumeral = Lexeme | NumeralPhrase
+
+
+@dataclass(frozen=True)
+class CounterPhrase(_Phrase):
+    numeral: UnsignedNumeral
+    counter: Lexeme
+
+
+@dataclass(frozen=True)
+class NegativePhrase(_Phrase):
+    marker: Lexeme
+    complement: UnsignedNumeral
+
+
+LexicalTree = UnsignedNumeral | CounterPhrase | NegativePhrase
 
 
 MINUS = Lexeme("−", "まいなす")
@@ -95,20 +139,23 @@ LEXICON = {
 }
 
 
-def _words(node: int | Place, *, high: bool = False) -> Iterator[Lexeme]:
+def _numeral(node: int | Place, *, high: bool = False,
+             final: str | None = None) -> UnsignedNumeral:
+    """Only the rightmost lexeme can take a counter-specific reading."""
     if isinstance(node, int):
-        yield LEXICON[node]
-        return
+        digit = LEXICON[node]
+        return digit if final is None else Lexeme(digit.kanji, final)
     q, unit, r = node.coefficient, node.unit, node.remainder
     # The arithmetic still contains 1 × 10, 1 × 100 and 1 × 1000.
     # In a higher four-digit block we choose explicit 一千, as in 一千万.
     large = unit in LARGE_UNITS
     say_one = large or (high and unit == 1000)
-    if q != 1 or say_one:
-        yield from _words(q, high=large)
-    yield LEXICON[unit]
-    if r:
-        yield from _words(r, high=high)
+    coefficient = _numeral(q, high=large) if q != 1 or say_one else None
+    head = LEXICON[unit]
+    tail = _numeral(r, high=high, final=final) if r else None
+    if tail is None and final is not None:
+        head = Lexeme(head.kanji, final)
+    return NumeralPhrase(coefficient, head, tail)
 
 
 # A context can select a whole word (二十歳) or just a final digit (十四人).
@@ -140,26 +187,14 @@ CONTEXTS = {
 }
 
 
-@dataclass(frozen=True)
-class Selection:
-    words: tuple[Lexeme, ...]
-    note: str = ""
-
-    @property
-    def kanji(self) -> str:
-        return "".join(w.kanji for w in self.words)
-
-
-def lexicalise(tree: Composition, *, context: str = "number") -> Selection:
+def lexicalise(tree: Composition, *, context: str = "number") -> LexicalTree:
     """Choose the expressed units, context-specific readings and any suffix."""
     if not isinstance(context, str):
         raise TypeError("context must be a string")
     n = tree.value
-    words = tuple(_words(tree.magnitude))
     if context == "number":
-        if n < 0:
-            words = (MINUS,) + words
-        return Selection(words)
+        numeral = _numeral(tree.magnitude)
+        return NegativePhrase(MINUS, numeral) if n < 0 else numeral
     if context not in CONTEXTS:
         raise ValueError(f"unknown context {context!r}")
     spec = CONTEXTS[context]
@@ -168,19 +203,56 @@ def lexicalise(tree: Composition, *, context: str = "number") -> Selection:
     if n in spec.whole:
         # Native ten things is 十 (とお), with no つ.
         ending = "" if (context, n) == ("things", 10) else spec.suffix.kanji
-        spelling = "".join(w.kanji for w in words) + ending
-        word = Lexeme(spelling, spec.whole[n])
-        return Selection((word,), f"{word.kanji} has the whole-word reading {word.kana}.")
+        spelling = _numeral(tree.magnitude).kanji + ending
+        reading = spec.whole[n]
+        return Lexeme(spelling, reading, note=f"{spelling} has the whole-word reading {reading}.")
+    final = spec.final.get(n % 10)
+    numeral = _numeral(tree.magnitude, final=final)
     note = ""
-    if n % 10 in spec.final:
-        last = words[-1]
-        chosen = Lexeme(last.kanji, spec.final[n % 10])
-        words = words[:-1] + (chosen,)
-        note = f"Final {last.kanji} takes {chosen.kana} before {spec.suffix.kanji}."
-    return Selection(words + (spec.suffix,), note)
+    if final is not None:
+        last = numeral
+        while isinstance(last, NumeralPhrase):
+            last = last.tail or last.head
+        note = f"Final {last.kanji} takes {final} before {spec.suffix.kanji}."
+    return CounterPhrase(numeral, spec.suffix, note=note)
 
 
-# 3. Morphophonology. Only adjacent lexical identities license an alternation.
+# 3. Linearisation and spelling. Sound changes leave the kanji untouched.
+
+def linearise(tree: LexicalTree) -> tuple[Lexeme, ...]:
+    """Order the selected lexemes before applying any sound rules."""
+    match tree:
+        case Lexeme():
+            return (tree,)
+        case NegativePhrase(marker, complement):
+            return (marker, *linearise(complement))
+        case CounterPhrase(numeral, counter):
+            return (*linearise(numeral), counter)
+        case NumeralPhrase(coefficient, head, tail):
+            prefix = linearise(coefficient) if coefficient is not None else ()
+            suffix = linearise(tail) if tail is not None else ()
+            return (*prefix, head, *suffix)
+        case _:
+            raise TypeError("expected a Japanese lexical tree")
+
+
+def orthography(words: tuple[Lexeme, ...]) -> str:
+    return "".join(word.kanji for word in words)
+
+
+@dataclass(frozen=True)
+class Selection:
+    """The flat view of the selected lexemes and their explanation."""
+
+    words: tuple[Lexeme, ...]
+    note: str = ""
+
+    @property
+    def kanji(self) -> str:
+        return orthography(self.words)
+
+
+# 4. Morphophonology. Only adjacent lexical identities license an alternation.
 # For example, both さん and よん end in ん, but only 三 voices 百.
 
 VOICED = {"百": "びゃく", "千": "ぜん"}
@@ -234,9 +306,9 @@ class Surface:
         return "".join(self.parts)
 
 
-def realise(selection: Selection) -> Surface:
+def realise(selection: tuple[Lexeme, ...] | Selection | LexicalTree) -> Surface:
     """Return surface kana and a record of the licensed boundary changes."""
-    words = selection.words
+    words = selection if isinstance(selection, tuple) else selection.words
     parts = [word.kana for word in words]
     changes = []
     for i, (left, right) in enumerate(itertools.pairwise(words)):
@@ -247,11 +319,12 @@ def realise(selection: Selection) -> Surface:
     return Surface(tuple(parts), tuple(changes))
 
 
-# 4. Public API and command line.
+# 5. Public API and command line.
 
 @dataclass(frozen=True)
 class Analysis:
     tree: Composition
+    lexical_tree: LexicalTree
     selection: Selection
     surface: Surface
 
@@ -275,10 +348,11 @@ class Analysis:
 
 
 def analyse(n: int, *, context: str = "number") -> Analysis:
-    """Expose all three stages without recomputing either output."""
+    """Expose the composition, lexical tree, ordered lexemes and surface reading."""
     tree = compose(n)
-    selection = lexicalise(tree, context=context)
-    return Analysis(tree, selection, realise(selection))
+    lexical_tree = lexicalise(tree, context=context)
+    words = linearise(lexical_tree)
+    return Analysis(tree, lexical_tree, Selection(words, lexical_tree.note), realise(words))
 
 
 def int2ja(n: int, *, kanji: bool = False, context: str = "number") -> str:
@@ -286,8 +360,8 @@ def int2ja(n: int, *, kanji: bool = False, context: str = "number") -> str:
     if not isinstance(kanji, bool):
         raise TypeError("kanji must be a boolean")
     tree = compose(n)
-    selection = lexicalise(tree, context=context)
-    return selection.kanji if kanji else realise(selection).hiragana
+    words = linearise(lexicalise(tree, context=context))
+    return orthography(words) if kanji else realise(words).hiragana
 
 
 def main(argv: Sequence[str] | None = None) -> None:

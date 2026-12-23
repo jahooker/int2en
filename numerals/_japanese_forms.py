@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from int2ja import CONTEXTS, Context, Lexeme, Selection, realise
+from int2ja import CONTEXTS, Context, Lexeme, realise
 from int2ja.int2ja import LARGE_UNITS, LEXICON, MINUS
 
 from .expressions import Atom, Expr, compose
@@ -19,7 +19,7 @@ def _numeral_forms():
     kanji = {word.kanji: n for n, word in LEXICON.items()}
     for n, left in LEXICON.items():
         for m, right in LEXICON.items():
-            a, b = realise(Selection((left, right))).parts
+            a, b = realise((left, right)).parts
             kana[a], kana[b] = n, m
     return kana, kanji
 
@@ -55,7 +55,7 @@ def _counter_readings(text: str, spec: Context) -> Iterator[list[Expr | int]]:
     # here so they cannot overwrite ordinary forms or affect other contexts.
     for n, word in LEXICON.items():
         left = Lexeme(word.kanji, spec.final.get(n % 10, word.kana))
-        stem, ending = realise(Selection((left, spec.suffix))).parts
+        stem, ending = realise((left, spec.suffix)).parts
         if stem == word.kana and ending == spec.suffix.kana:
             continue
         if text.endswith(stem + ending):

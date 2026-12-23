@@ -94,9 +94,19 @@ class Structures(unittest.TestCase):
         self.assertEqual(parse("にじゅういっさい", "ja"), compose(21, JA))
         self.assertEqual(parse("はたち", "ja"), compose(20, JA))
 
+    def test_japanese_counter_parses_recover_the_lexical_tree(self):
+        for n, kanji, reading in [(20, "二十歳", "はたち"), (21, "二十一歳", "にじゅういっさい")]:
+            expected = analyse(n, "ja", context="age")
+            for text in (kanji, reading):
+                result, = parse_all(text, "ja")
+                self.assertEqual(result.lexical_tree, expected.lexical_tree)
+                self.assertEqual(result.lexemes, expected.lexemes)
+                self.assertEqual(result.changes, expected.changes)
+
     def test_reading_ambiguity_and_redundant_options(self):
         readings = parse_all("十", "ja")
         self.assertEqual({a.hiragana for a in readings}, {"じゅう", "とお"})
+        self.assertEqual(len({a.lexical_tree for a in readings}), 2)
         self.assertEqual(parse("十", "ja"), Mul(Atom(1), Atom(10)))
         for context, kana in [("number", "じゅう"), ("things", "とお")]:
             a, = parse_all("十", "ja", context=context)

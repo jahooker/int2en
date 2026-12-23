@@ -7,7 +7,21 @@ import sys
 import unittest
 from pathlib import Path
 
-from int2ja import LIMIT, Place, analyse, compose, int2ja, lexicalise, realise
+from int2ja import (
+    LIMIT,
+    CounterPhrase,
+    Lexeme,
+    NegativePhrase,
+    NumeralPhrase,
+    Place,
+    analyse,
+    compose,
+    int2ja,
+    lexicalise,
+    linearise,
+    orthography,
+    realise,
+)
 
 # Each row gives the complete readings for one place, independently of the
 # converter's lexicon and rules. The first entry in every row is silent.
@@ -103,6 +117,69 @@ class Cardinals(unittest.TestCase):
         for flag in ("False", 0, 1, None):
             with self.subTest(flag=flag), self.assertRaises(TypeError):
                 int2ja(24, kanji=flag)
+
+
+class Lexicalisation(unittest.TestCase):
+    def test_negative_has_a_single_unsigned_complement(self):
+        expected = NegativePhrase(
+            Lexeme("−", "まいなす"),
+            NumeralPhrase(
+                coefficient=Lexeme("三", "さん"),
+                head=Lexeme("千", "せん"),
+                tail=NumeralPhrase(Lexeme("六", "ろく"), Lexeme("百", "ひゃく"),
+                                   Lexeme("八", "はち")),
+            ),
+        )
+        result = analyse(-3608)
+        self.assertEqual(result.lexical_tree, expected)
+        self.assertEqual(result.selection.words, linearise(expected))
+        self.assertEqual(result.surface, realise(result.selection))
+        self.assertEqual([change.index for change in result.surface.changes], [1, 3])
+
+    def test_explicit_one_in_a_higher_block_only(self):
+        thousand = Lexeme("千", "せん")
+        tree = lexicalise(compose(10_001_000))
+        self.assertEqual(tree, NumeralPhrase(
+            coefficient=NumeralPhrase(Lexeme("一", "いち"), thousand),
+            head=Lexeme("万", "まん"),
+            tail=NumeralPhrase(None, thousand),
+        ))
+        words = linearise(tree)
+        self.assertEqual(orthography(words), "一千万千")
+        self.assertEqual(realise(words).hiragana, "いっせんまんせん")
+
+    def test_whole_word_precedes_counter_attachment(self):
+        for n, context, expected in [(20, "age", Lexeme("二十歳", "はたち")),
+                                     (10, "things", Lexeme("十", "とお")),
+                                     (14, "day", Lexeme("十四日", "じゅうよっか"))]:
+            result = analyse(n, context=context)
+            self.assertEqual(result.lexical_tree, expected)
+            self.assertEqual(linearise(result.lexical_tree), (expected,))
+            self.assertEqual(result.surface.changes, ())
+            self.assertIn("whole-word reading", result.selection.note)
+
+    def test_counter_boundary_survives_until_realisation(self):
+        tree = lexicalise(compose(21), context="age")
+        two, ten, one = Lexeme("二", "に"), Lexeme("十", "じゅう"), Lexeme("一", "いち")
+        age = Lexeme("歳", "さい")
+        self.assertEqual(tree, CounterPhrase(NumeralPhrase(two, ten, one), age))
+        words = linearise(tree)
+        self.assertEqual(words, (two, ten, one, age))
+        surface = realise(words)
+        self.assertEqual(surface.parts, ("に", "じゅう", "いっ", "さい"))
+        self.assertEqual(surface.changes[0].index, 2)
+        self.assertEqual(orthography(words), "二十一歳")
+        self.assertEqual(tree.numeral, lexicalise(compose(21)))
+
+    def test_only_the_final_digit_takes_the_counter_reading(self):
+        tree = lexicalise(compose(44), context="people")
+        self.assertEqual(tree.numeral.coefficient, Lexeme("四", "よん"))
+        self.assertEqual(tree.numeral.tail, Lexeme("四", "よ"))
+        self.assertEqual(tree.counter, Lexeme("人", "にん"))
+        self.assertEqual(tree.note, "Final 四 takes よ before 人.")
+        self.assertEqual(realise(linearise(tree)).hiragana, "よんじゅうよにん")
+        self.assertEqual(lexicalise(compose(14), context="people").numeral.tail,
+                         tree.numeral.tail)
 
 
 class Stages(unittest.TestCase):

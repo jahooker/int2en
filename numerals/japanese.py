@@ -2,13 +2,33 @@
 
 from __future__ import annotations
 
-from int2ja import LIMIT, Composition, Place, lexicalise, realise
+from dataclasses import dataclass
+
+import int2ja
+from int2ja import (
+    LIMIT,
+    Composition,
+    CounterPhrase as CounterPhrase,
+    Lexeme as Lexeme,
+    LexicalTree,
+    NegativePhrase as NegativePhrase,
+    NumeralPhrase as NumeralPhrase,
+    Place,
+    linearise,
+    orthography,
+    realise,
+)
 from int2ja.int2ja import UNITS
 
 from .analysis import Analysis, magnitude, prepare
 from .expressions import Add, Atom, Expr, Mul, evaluate
 
 JA = tuple(sorted(UNITS))
+
+
+@dataclass(frozen=True, kw_only=True)
+class JapaneseAnalysis(Analysis):
+    lexical_tree: LexicalTree
 
 
 def _place(tree: Expr) -> int | Place:
@@ -24,15 +44,24 @@ def _place(tree: Expr) -> int | Place:
             raise ValueError("unrecognised Japanese constituent")
 
 
-def analyse(source: int | Expr, *, context: str = "number", kanji: bool = False) -> Analysis:
+def lexicalise(tree: Expr, *, context: str = "number") -> LexicalTree:
+    """Select Japanese constituents directly from the shared arithmetic tree."""
+    composition = Composition(evaluate(tree), _place(magnitude(tree)))
+    return int2ja.lexicalise(composition, context=context)
+
+
+def analyse(source: int | Expr, *, context: str = "number",
+            kanji: bool = False) -> JapaneseAnalysis:
     if not isinstance(kanji, bool):
         raise TypeError("kanji must be a boolean")
     tree = prepare(source, JA, LIMIT)
-    composition = Composition(evaluate(tree), _place(magnitude(tree)))
-    selection = lexicalise(composition, context=context)
-    surface = realise(selection)
-    notes = (selection.note,) if selection.note else ()
+    lexical_tree = lexicalise(tree, context=context)
+    words = linearise(lexical_tree)
+    spelling = orthography(words)
+    surface = realise(words)
+    notes = (lexical_tree.note,) if lexical_tree.note else ()
     changes = notes + tuple(map(str, surface.changes))
-    return Analysis(tree, tuple(w.kana for w in selection.words),
-                    selection.kanji if kanji else surface.hiragana,
-                    changes, kanji=selection.kanji, hiragana=surface.hiragana)
+    return JapaneseAnalysis(tree, tuple(w.kana for w in words),
+                            spelling if kanji else surface.hiragana,
+                            changes, kanji=spelling, hiragana=surface.hiragana,
+                            lexical_tree=lexical_tree)

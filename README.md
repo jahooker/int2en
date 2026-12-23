@@ -179,6 +179,39 @@ TensCompound(tens=Lexeme(lemma='treinta'), units=Lexeme(lemma='uno'))
 
 ```
 
+### Inspect a Japanese counter phrase
+
+The age readings for 20 and 21 have different lexical structures.
+二十歳 (*はたち*) is a single lexeme. 二十一歳 combines a numeral with
+the counter 歳 in a `CounterPhrase`.
+
+```pycon
+>>> from numerals import JA, analyse, compose, japanese
+>>> japanese.lexicalise(compose(20, JA), context="age")
+Lexeme(kanji='二十歳', kana='はたち')
+>>> phrase = analyse(21, "ja", context="age").lexical_tree
+>>> phrase.numeral == japanese.lexicalise(compose(21, JA))
+True
+>>> phrase.numeral.tail, phrase.counter
+(Lexeme(kanji='一', kana='いち'), Lexeme(kanji='歳', kana='さい'))
+
+```
+
+Linearisation places 一 next to 歳. The sound rule changes いち to
+いっ before さい. The spelling and the reading both come from the same
+ordered lexemes.
+
+```pycon
+>>> words = japanese.linearise(phrase)
+>>> tuple(word.kana for word in words)
+('に', 'じゅう', 'いち', 'さい')
+>>> japanese.orthography(words)
+'二十一歳'
+>>> japanese.realise(words).hiragana
+'にじゅういっさい'
+
+```
+
 ## Parse words back into trees
 
 Use `--parse` with a language and one or more complete expressions. Quote each expression containing spaces.
@@ -426,7 +459,7 @@ context and explains how to inspect the derivation in Python.
 - [Analysis](numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. Only Japanese provides both a spelling and a pronunciation.
 - [English](numerals/english.py) reuses the vocabulary of [Writer](int2en.py) and its [ordinal clitic](clitics.py). The new grammar uses the short scale and inserts *and* before an additive remainder below 100. It uses *zeroth* for 0. Inverted order is a cardinal option.
 - [Spanish](numerals/spanish.py) reuses the [Spanish lexicon](int2es.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` with `millardo=True` for explicit trees using that unit.
-- [Japanese](numerals/japanese.py) translates arithmetic nodes directly to [Place](int2ja/int2ja.py) and reuses the existing [counter and sound rules](int2ja/README.md). The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
+- [Japanese](numerals/japanese.py) translates arithmetic nodes directly to [Place](int2ja/int2ja.py) and shares its lexical trees, linearisation and [sound rules](int2ja/README.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
 
 The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. Generation and parsing cover complete signed integer expressions in these grammars. The parser does not extract numbers from running prose or accept arbitrary dialectal variants. Digit strings with leading zeros, telephone numbers and years still have their own methods on `Writer`. The existing converters and [decimal decomposition experiments](decompose10.py) can be used independently.
 
