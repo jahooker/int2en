@@ -121,14 +121,16 @@ def _english(text: str, *, ordinal: bool | None = None,
 
 def _spanish_forms() -> dict[str, Token]:
     forms: dict[str, Token] = {}
-    for tree, lemma in spanish.LEXICON.items():
+    for tree, lexeme in spanish.LEXICON.items():
         for gender in spanish.GENDERS:
             for continuing in (False, True):
-                form, _ = spanish.inflect(spanish.Word(lemma, gender, continuing))
-                forms[form] = tree
-    for unit, names in spanish.SCALE.items():
+                item = spanish.Occurrence(lexeme, gender, continuing)
+                forms[spanish.inflect_one(item).form] = tree
+    for unit, head in spanish.SCALE.items():
         if unit > 100:  # cien and ciento already denote 1 × 100
-            forms.update({word: unit for word in names.values()})
+            forms[head.lemma] = unit
+            if head in spanish.PLURALS:
+                forms[spanish.PLURALS[head]] = unit
     return forms
 
 
@@ -141,10 +143,11 @@ def _spanish(text: str, *, gender: str | None = None,
         raise ValueError("gender must be standalone, masculine or feminine")
     if millardo is not None and not isinstance(millardo, bool):
         raise TypeError("millardo must be a boolean")
-    negative = text.startswith(spanish.MINUS + " ")
-    words = text.removeprefix(spanish.MINUS + " ").split()
+    prefix = spanish.MINUS.lemma + " "
+    negative = text.startswith(prefix)
+    words = text.removeprefix(prefix).split()
     try:
-        tokens = [_ES[w] for w in words if w != "y"]
+        tokens = [_ES[w] for w in words if w != spanish.AND.lemma]
     except KeyError:
         return
     tree = _build(tokens, implicit=(1000,))

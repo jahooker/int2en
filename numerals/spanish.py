@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
 from dataclasses import dataclass
 
 from int2es import (
@@ -20,15 +19,60 @@ from int2es import (
 from .analysis import Analysis, prepare
 from .expressions import Add, Atom, Expr, Mul, Neg, compose
 
-MINUS = "menos"
+
+@dataclass(frozen=True)
+class Lexeme:
+    lemma: str
+
+
+@dataclass(frozen=True)
+class TensCompound:
+    """The two lexemes in 'treinta y uno'. 'Veintiuno' is a single lexeme."""
+
+    tens: Lexeme
+    units: Lexeme
+
+
+@dataclass(frozen=True)
+class NumeralPhrase:
+    """Bare mil and lexical hundreds such as quinientos have no overt coefficient."""
+
+    coefficient: UnsignedNumeral | None
+    head: Lexeme
+    tail: UnsignedNumeral | None = None
+
+
+UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase
+
+
+@dataclass(frozen=True)
+class NegativePhrase:
+    marker: Lexeme
+    complement: UnsignedNumeral
+
+
+LexicalTree = UnsignedNumeral | NegativePhrase
+
+
+@dataclass(frozen=True, kw_only=True)
+class SpanishAnalysis(Analysis):
+    lexical_tree: LexicalTree
+
+
+MINUS = Lexeme("menos")
+AND = Lexeme("y")
 GENDERS = ("standalone", "masculine", "feminine")
-SCALE = Scale.vocabulary()
+_SCALE_FORMS = Scale.vocabulary()
+SCALE = {n: Lexeme(forms[SG]) for n, forms in _SCALE_FORMS.items()}
+# Only millón and higher scale nouns take a plural in a cardinal.
+PLURALS = {SCALE[n]: forms[PL] for n, forms in _SCALE_FORMS.items() if n > 1000}
+MIL = SCALE[1000]
 # Default to mil millones. The alternative makes millardo a lexical unit.
 ES = (10, *sorted(u for u in SCALE if u != 10**9))
 ES_MILLARDO = (10, *sorted(SCALE))
 
 LEXICON = {
-    compose(n, ES): word
+    compose(n, ES): Lexeme(word)
     for n, word in {
         **_0_to_9,
         **{10 + i: word for i, word in _10_to_19.items()},
@@ -38,75 +82,117 @@ LEXICON = {
         **{i * 100: word for i, word in cientos_compounds.items()},
     }.items()
 }
+ONE = LEXICON[Atom(1)]
 
 
-@dataclass(frozen=True)
-class Word:
-    lemma: str
-    gender: str = "standalone"
-    continuing: bool = False
-    plural: str | None = None
+def lexicalise(tree: Expr) -> LexicalTree:
+    """Select constituents before resolving agreement or choosing word forms."""
+    if isinstance(tree, Neg):
+        return NegativePhrase(MINUS, _magnitude(tree.operand))
+    return _magnitude(tree)
 
 
-def lexicalise(tree: Expr, *, gender: str = "standalone",
-               continuing: bool = False) -> Iterator[Word]:
+def _magnitude(tree: Expr) -> UnsignedNumeral:
     if tree in LEXICON:
-        yield Word(LEXICON[tree], gender, continuing)
-        return
+        return LEXICON[tree]
     match tree:
-        case Neg(x):
-            yield Word(MINUS)
-            yield from lexicalise(x, gender=gender)
-        case Add(product, rest):
-            yield from lexicalise(product, gender=gender, continuing=True)
-            if isinstance(product, Mul) and product.right == Atom(10):
-                yield Word("y")
-            yield from lexicalise(rest, gender=gender)
-        case Mul(q, Atom(1000)):
-            if q != Atom(1):
-                # Allow veintiuna mil (personas), veintiún mil (libros).
-                agreement = "feminine" if gender == "feminine" else "masculine"
-                yield from lexicalise(q, gender=agreement)
-            yield Word("mil")
+        case Add(Mul(_, Atom(10)) as tens, ones):
+            return TensCompound(LEXICON[tens], LEXICON[ones])
+        case Add(Mul(_, Atom(100)) as hundreds, rest):
+            return NumeralPhrase(None, LEXICON[hundreds], _magnitude(rest))
+        case Add(Mul(q, Atom(unit)), rest):
+            return _scale_phrase(q, unit, _magnitude(rest))
         case Mul(q, Atom(unit)):
-            # Millón and its relatives are masculine nouns in their own right.
-            yield from lexicalise(q, gender="masculine")
-            forms = SCALE[unit]
-            yield Word(forms[SG], plural=forms[PL] if q != Atom(1) else None)
+            return _scale_phrase(q, unit)
         case _:
             raise ValueError("unrecognised Spanish constituent")
 
 
-def inflect(word: Word) -> tuple[str, str]:
-    """Return the chosen form and the rule that licensed it."""
-    lemma = word.lemma
-    if word.plural:
-        return word.plural, "plural scale noun"
-    if lemma == "ciento" and not word.continuing:
-        return "cien", "exact hundred"
-    if word.gender == "masculine" and lemma.endswith("uno"):
-        return maybe_apocopate(lemma), "apocope before a masculine noun or mil"
-    if word.gender == "feminine":
+def _scale_phrase(q: Expr, unit: int, tail: UnsignedNumeral | None = None) -> NumeralPhrase:
+    head = SCALE[unit]
+    coefficient = None if head == MIL and q == Atom(1) else _magnitude(q)
+    return NumeralPhrase(coefficient, head, tail)
+
+
+@dataclass(frozen=True)
+class Occurrence:
+    """A lexeme with the local context needed to inflect it."""
+
+    lexeme: Lexeme
+    gender: str = "standalone"
+    continuing: bool = False
+    plural: bool = False
+
+
+def linearise(tree: LexicalTree, *, gender: str = "standalone") -> tuple[Occurrence, ...]:
+    """Supply y and keep the agreement of each coefficient local to its head."""
+    match tree:
+        case Lexeme():
+            return (Occurrence(tree, gender),)
+        case NegativePhrase(marker, complement):
+            return (Occurrence(marker), *linearise(complement, gender=gender))
+        case TensCompound(tens, units):
+            return (Occurrence(tens), Occurrence(AND), Occurrence(units, gender))
+        case NumeralPhrase(coefficient, head, tail):
+            if coefficient is None:
+                phrase = (Occurrence(head, gender, continuing=tail is not None),)
+            else:
+                # Feminine agreement passes through mil, but millón is masculine.
+                agreement = "feminine" if head == MIL and gender == "feminine" else "masculine"
+                prefix = linearise(coefficient, gender=agreement)
+                plural = head in PLURALS and coefficient != ONE
+                phrase = (*prefix, Occurrence(head, plural=plural))
+            if tail is None:
+                return phrase
+            return (*phrase, *linearise(tail, gender=gender))
+        case _:
+            raise TypeError("expected a Spanish lexical tree")
+
+
+@dataclass(frozen=True)
+class WordForm:
+    lexeme: Lexeme
+    form: str
+    reason: str = ""
+
+
+def inflect_one(item: Occurrence) -> WordForm:
+    """Select the form licensed by this occurrence, also used to index parses."""
+    lexeme = item.lexeme
+    lemma = lexeme.lemma
+    if item.plural:
+        return WordForm(lexeme, PLURALS[lexeme], "plural scale noun")
+    if lemma == "ciento" and not item.continuing:
+        return WordForm(lexeme, "cien", "exact hundred")
+    if item.gender == "masculine" and lemma.endswith("uno"):
+        return WordForm(lexeme, maybe_apocopate(lemma), "apocope before a masculine noun or mil")
+    if item.gender == "feminine":
         if lemma.endswith("uno"):
-            return lemma[:-1] + "a", "feminine agreement"
+            return WordForm(lexeme, lemma[:-1] + "a", "feminine agreement")
         if lemma.endswith("ientos"):
-            return lemma[:-2] + "as", "feminine agreement"
-    return lemma, ""
+            return WordForm(lexeme, lemma[:-2] + "as", "feminine agreement")
+    return WordForm(lexeme, lemma)
+
+
+def inflect(occurrences: tuple[Occurrence, ...]) -> tuple[WordForm, ...]:
+    return tuple(inflect_one(item) for item in occurrences)
+
+
+def orthography(words: tuple[WordForm, ...]) -> str:
+    return " ".join(word.form for word in words)
 
 
 def analyse(source: int | Expr, *, gender: str = "standalone",
-            millardo: bool = False) -> Analysis:
+            millardo: bool = False) -> SpanishAnalysis:
     if gender not in GENDERS:
         raise ValueError("gender must be standalone, masculine or feminine")
     if not isinstance(millardo, bool):
         raise TypeError("millardo must be a boolean")
     units = ES_MILLARDO if millardo else ES
     tree = prepare(source, units, max(ES) * 10**6)
-    words = tuple(lexicalise(tree, gender=gender))
-    forms, changes = [], []
-    for word in words:
-        form, reason = inflect(word)
-        forms.append(form)
-        if reason:
-            changes.append(f"{word.lemma} → {form} ({reason})")
-    return Analysis(tree, tuple(w.lemma for w in words), " ".join(forms), tuple(changes))
+    lexical_tree = lexicalise(tree)
+    occurrences = linearise(lexical_tree, gender=gender)
+    words = inflect(occurrences)
+    changes = tuple(f"{w.lexeme.lemma} → {w.form} ({w.reason})" for w in words if w.reason)
+    return SpanishAnalysis(tree, tuple(w.lexeme.lemma for w in words),
+                           orthography(words), changes, lexical_tree=lexical_tree)

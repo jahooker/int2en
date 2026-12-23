@@ -54,6 +54,13 @@ class Structures(unittest.TestCase):
             self.assertEqual(result.lexical_tree, expected)
             self.assertEqual(result.text, text)
 
+    def test_spanish_parses_share_a_lexical_tree(self):
+        expected = analyse(21_021, "es").lexical_tree
+        for text in ("veintiún mil veintiuno", "veintiún mil veintiún", "veintiuna mil veintiuna"):
+            result, = parse_all(text, "es")
+            self.assertEqual(result.lexical_tree, expected)
+            self.assertEqual(result.text, text)
+
     def test_spanish_scale_nouns(self):
         a = parse("mil millones", "es")
         b = parse("un millardo", "es")

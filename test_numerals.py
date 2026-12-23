@@ -25,6 +25,7 @@ from numerals import (
     evaluate,
     formula,
     regroup,
+    spanish,
     spell,
 )
 
@@ -226,6 +227,63 @@ class English(unittest.TestCase):
         writer = Writer(two_part_strategy=Writer.tens_first)
         for n in range(1000):
             self.assertEqual(spell(n, "en"), writer.cardinal(n), n)
+
+
+class SpanishLexicalisation(unittest.TestCase):
+    def test_match_whole_lexemes_before_their_parts(self):
+        for n, lemma in [(11, "once"), (21, "veintiuno"), (100, "ciento"), (500, "quinientos")]:
+            self.assertEqual(spanish.lexicalise(compose(n, ES)), spanish.Lexeme(lemma))
+
+    def test_bare_mil_and_lexical_hundreds(self):
+        lex = spanish.Lexeme
+        expected = spanish.NegativePhrase(
+            lex("menos"),
+            spanish.NumeralPhrase(
+                coefficient=None,
+                head=lex("mil"),
+                tail=spanish.NumeralPhrase(
+                    coefficient=None,
+                    head=lex("quinientos"),
+                    tail=spanish.TensCompound(lex("treinta"), lex("uno")),
+                ),
+            ),
+        )
+        result = analyse(-1531, "es", gender="feminine")
+        self.assertEqual(result.tree, compose(-1531, ES))
+        self.assertEqual(result.lexical_tree, expected)
+        self.assertEqual(result.lexemes, ("menos", "mil", "quinientos", "treinta", "y", "uno"))
+        self.assertEqual(result.text, "menos mil quinientas treinta y una")
+
+    def test_agreement_is_local_to_each_occurrence(self):
+        tree = spanish.lexicalise(compose(21_021, ES))
+        self.assertEqual(tree.coefficient, tree.tail)
+        self.assertEqual(tree.head, spanish.Lexeme("mil"))
+        for gender, expected in [("standalone", "veintiún mil veintiuno"),
+                                 ("masculine", "veintiún mil veintiún"),
+                                 ("feminine", "veintiuna mil veintiuna")]:
+            result = analyse(21_021, "es", gender=gender)
+            self.assertEqual(result.lexical_tree, tree)
+            items = spanish.linearise(tree, gender=gender)
+            forms = spanish.inflect(items)
+            self.assertEqual(tuple(w.lexeme for w in forms), tuple(i.lexeme for i in items))
+            self.assertEqual(spanish.orthography(forms), expected)
+            self.assertEqual(result.text, expected)
+
+    def test_exact_hundred_depends_on_its_own_tail(self):
+        tree = spanish.lexicalise(compose(100_101, ES))
+        self.assertEqual(tree.coefficient, tree.tail.head)
+        forms = spanish.inflect(spanish.linearise(tree))
+        self.assertEqual(tuple(w.form for w in forms), ("cien", "mil", "ciento", "uno"))
+
+    def test_scale_noun_number_is_selected_after_lexicalisation(self):
+        lex = spanish.Lexeme
+        phrase = spanish.NumeralPhrase
+        millions = analyse(10**9, "es")
+        millardo = analyse(10**9, "es", millardo=True)
+        self.assertEqual(millions.lexical_tree, phrase(phrase(None, lex("mil")), lex("millón")))
+        self.assertEqual(millardo.lexical_tree, phrase(lex("uno"), lex("millardo")))
+        self.assertEqual(millions.changes, ("millón → millones (plural scale noun)",))
+        self.assertEqual(millardo.text, "un millardo")
 
 
 class Spanish(unittest.TestCase):

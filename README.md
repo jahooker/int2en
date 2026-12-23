@@ -141,6 +141,44 @@ For the complete reading, use `spell(121, "en", ordinal=True)`. The
 `.lexemes` attribute of an analysis still gives the ordered lemmas as
 strings. Use `.lexical_tree` to inspect their roles before ordering.
 
+### Inspect a Spanish numeral phrase
+
+In *veintiún mil veintiuno*, the coefficient of *mil* and the tail are
+the same lexeme. Linearisation records the local agreement of each
+occurrence. Inflection then shortens the first *veintiuno* to *veintiún*.
+
+```pycon
+>>> from numerals import spanish
+>>> phrase = analyse(21_021, "es").lexical_tree
+>>> phrase.coefficient, phrase.head, phrase.tail
+(Lexeme(lemma='veintiuno'), Lexeme(lemma='mil'), Lexeme(lemma='veintiuno'))
+>>> items = spanish.linearise(phrase)
+>>> items[0].gender, items[2].gender
+('masculine', 'standalone')
+>>> spanish.orthography(spanish.inflect(items))
+'veintiún mil veintiuno'
+>>> feminine = spanish.linearise(phrase, gender="feminine")
+>>> spanish.orthography(spanish.inflect(feminine))
+'veintiuna mil veintiuna'
+
+```
+
+In *treinta y uno*, linearisation supplies *y* between the two parts of a
+`TensCompound`. In *quinientos treinta y uno*, the single lexeme
+*quinientos* heads the phrase. Like bare *mil*, it has no separate
+coefficient.
+
+```pycon
+>>> phrase = analyse(531, "es").lexical_tree
+>>> phrase.coefficient, phrase.head
+(None, Lexeme(lemma='quinientos'))
+>>> phrase.tail
+TensCompound(tens=Lexeme(lemma='treinta'), units=Lexeme(lemma='uno'))
+>>> tuple(item.lexeme.lemma for item in spanish.linearise(phrase.tail))
+('treinta', 'y', 'uno')
+
+```
+
 ## Parse words back into trees
 
 Use `--parse` with a language and one or more complete expressions. Quote each expression containing spaces.
