@@ -14,7 +14,7 @@ English years, Spanish cardinals and Japanese counters.
 
 ## Quick start
 
-Use **Python 3.10 or newer** from the repository root. The converters and
+Use [**Python 3.10 or newer**](#python-version-support) from the repository root. The converters and
 tests use only the standard library. Only the random demos in `int2en.py`
 and `int2es.py` require NumPy.
 
@@ -582,6 +582,16 @@ context and explains how to inspect the derivation in Python.
 - [Japanese](numerals/japanese.py) translates arithmetic nodes directly to [Place](int2ja/int2ja.py) and shares its lexical trees, linearisation and [sound rules](int2ja/README.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
 
 The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. Generation and parsing cover complete signed integer expressions in these grammars. The parser does not extract numbers from running prose or accept arbitrary dialectal variants. Digit strings with leading zeros, telephone numbers and years still have their own methods on `Writer`. The existing converters and [decimal decomposition experiments](decompose10.py) can be used independently.
+
+## Python version support
+
+We support all stable Python versions that still receive
+[security updates from CPython](https://devguide.python.org/versions/).
+We review support each October and announce increases to the minimum
+version here in advance.
+
+**Python 3.11 will be the next minimum.** We still test Python 3.10 to
+give users time to upgrade, although CPython has ended support for it.
 
 ## Running the tests
 
