@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
@@ -10,8 +10,9 @@ from clitics import Ordinal
 from scales import ShortScale
 from suffixes import teen, ty
 
-from .analysis import Analysis, prepare
-from .expressions import Add, Atom, Expr, Mul, Neg, compose
+from .analysis import Analysis, check_magnitude, prepare
+from .expressions import Add, Atom, Expr, Mul, Neg, as_hundreds, compose, evaluate
+from .preferences import Preference
 
 
 @dataclass(frozen=True)
@@ -73,6 +74,21 @@ LEXICON = {
     **{compose(10 + n, EN): word for n, word in TEENS.items()},
     **{compose(n * 10, EN): tens for n, tens in TENS.items()},
 }
+
+
+def alternatives(ordinary: Expr) -> Iterator[Expr]:
+    """Offer hundreds for a whole four-digit numeral, including a negative one."""
+    yield ordinary
+    if 1000 <= abs(evaluate(ordinary)) < 10_000:
+        hundreds = as_hundreds(ordinary)
+        if hundreds != ordinary:
+            yield hundreds
+
+
+def decompositions(n: int) -> Iterator[Expr]:
+    """Yield the ordinary short-scale tree before any alternative."""
+    check_magnitude(n, max(EN) * 1000)
+    yield from alternatives(compose(n, EN))
 
 
 def lexicalise(tree: Expr, *, scale: Mapping[int, Lexeme] = SCALE) -> LexicalTree:
@@ -181,13 +197,13 @@ def orthography(words: tuple[WordForm, ...]) -> str:
     return "".join(pieces)
 
 
-def analyse(source: int | Expr, *, ordinal: bool = False,
-            inverted: bool = False) -> EnglishAnalysis:
+def analyse(source: int | Expr, *, ordinal: bool = False, inverted: bool = False,
+            preference: Optional[Preference] = None) -> EnglishAnalysis:
     if not isinstance(ordinal, bool) or not isinstance(inverted, bool):
         raise TypeError("ordinal and inverted must be booleans")
     if inverted and ordinal:
         raise ValueError("inverted order is supported for cardinals only")
-    tree = prepare(source, EN, max(EN) * 1000, allow_hundreds=True)
+    tree = prepare(source, decompositions, preference)
     lexical_tree = lexicalise(tree)
     lexemes = linearise(lexical_tree, inverted=inverted)
     words = inflect(lexemes, ordinal=ordinal)

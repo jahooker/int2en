@@ -1,5 +1,8 @@
 """Compose, parse, inspect and realise English, Spanish and Japanese numerals."""
 
+from collections.abc import Iterator
+from typing import Optional
+
 from . import english, japanese, spanish
 from .analysis import Analysis
 from .english import EN
@@ -17,6 +20,7 @@ from .expressions import (
 )
 from .japanese import JA
 from .parsing import AmbiguousNumeralError, ParseError, parse, parse_all
+from .preferences import Preference, prefer_hundreds, prefer_largest_unit, select
 from .spanish import ES, ES_MILLARDO
 
 __all__ = [
@@ -32,26 +36,54 @@ __all__ = [
     "Mul",
     "Neg",
     "ParseError",
+    "Preference",
     "analyse",
     "as_hundreds",
     "compose",
+    "decompositions",
     "evaluate",
     "formula",
     "parse",
     "parse_all",
+    "prefer_fewest_lexemes",
+    "prefer_hundreds",
+    "prefer_largest_unit",
     "regroup",
+    "select",
     "spell",
 ]
 
 _LANGUAGES = {"en": english, "es": spanish, "ja": japanese}
 
 
-def analyse(source: int | Expr, language: str, **options) -> Analysis:
-    """Compose an integer or realise an explicit, compatible syntax tree."""
+def _grammar(language: str):
     if language not in _LANGUAGES:
         raise ValueError("language must be en, es or ja")
-    return _LANGUAGES[language].analyse(source, **options)
+    return _LANGUAGES[language]
 
 
-def spell(source: int | Expr, language: str, **options) -> str:
-    return analyse(source, language, **options).text
+def decompositions(n: int, language: str) -> Iterator[Expr]:
+    """Yield the grammar's distinct arithmetic trees in default-first order."""
+    return _grammar(language).decompositions(n)
+
+
+def prefer_fewest_lexemes(language: str) -> Preference:
+    """Count the ordered lexemes in the language's ordinary cardinal reading."""
+    grammar = _grammar(language)
+
+    def score(tree: Expr) -> int:
+        return -len(grammar.linearise(grammar.lexicalise(tree)))
+
+    return score
+
+
+def analyse(source: int | Expr, language: str, *,
+            preference: Optional[Preference] = None, **options) -> Analysis:
+    """Choose a decomposition for an integer or realise an explicit tree."""
+    return _grammar(language).analyse(source, preference=preference, **options)
+
+
+def spell(source: int | Expr, language: str, *,
+          preference: Optional[Preference] = None, **options) -> str:
+    """Return the reading selected by the grammar and optional speaker preference."""
+    return analyse(source, language, preference=preference, **options).text

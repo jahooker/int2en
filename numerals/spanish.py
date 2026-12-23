@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import partial
 from typing import Optional
 
 from int2es import (
@@ -17,8 +19,9 @@ from int2es import (
     tens,
 )
 
-from .analysis import Analysis, prepare
+from .analysis import Analysis, check_magnitude, prepare
 from .expressions import Add, Atom, Expr, Mul, Neg, compose
+from .preferences import Preference
 
 
 @dataclass(frozen=True)
@@ -84,6 +87,19 @@ LEXICON = {
     }.items()
 }
 ONE = LEXICON[Atom(1)]
+
+
+def decompositions(n: int, *, millardo: Optional[bool] = None) -> Iterator[Expr]:
+    """Offer both scale inventories unless the caller explicitly fixes one."""
+    if millardo is not None and not isinstance(millardo, bool):
+        raise TypeError("millardo must be a boolean")
+    check_magnitude(n, max(ES) * 10**6)
+    ordinary = compose(n, ES_MILLARDO if millardo else ES)
+    yield ordinary
+    if millardo is None and abs(n) >= 10**9:
+        alternative = compose(n, ES_MILLARDO)
+        if alternative != ordinary:
+            yield alternative
 
 
 def lexicalise(tree: Expr) -> LexicalTree:
@@ -184,13 +200,11 @@ def orthography(words: tuple[WordForm, ...]) -> str:
 
 
 def analyse(source: int | Expr, *, gender: str = "standalone",
-            millardo: bool = False) -> SpanishAnalysis:
+            millardo: Optional[bool] = None,
+            preference: Optional[Preference] = None) -> SpanishAnalysis:
     if gender not in GENDERS:
         raise ValueError("gender must be standalone, masculine or feminine")
-    if not isinstance(millardo, bool):
-        raise TypeError("millardo must be a boolean")
-    units = ES_MILLARDO if millardo else ES
-    tree = prepare(source, units, max(ES) * 10**6)
+    tree = prepare(source, partial(decompositions, millardo=millardo), preference)
     lexical_tree = lexicalise(tree)
     occurrences = linearise(lexical_tree, gender=gender)
     words = inflect(occurrences)

@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import Optional
 
-from .expressions import Expr, Neg, as_hundreds, compose, evaluate, formula
+from .expressions import Expr, Neg, _integer, evaluate, formula
+from .preferences import Preference, select
 
 
 @dataclass(frozen=True)
@@ -33,18 +35,18 @@ class Analysis:
         return "\n".join(lines)
 
 
-def prepare(source: int | Expr, units: tuple[int, ...], limit: int, *,
-            allow_hundreds: bool = False) -> Expr:
-    """Validate explicit input without silently replacing its structure."""
-    n = source if isinstance(source, int) else evaluate(source)
+def check_magnitude(n: int, limit: int) -> None:
+    _integer(n)
     if abs(n) >= limit:
         raise ValueError(f"magnitude must be below {limit:,}")
-    canonical = compose(n, units)
+
+
+def prepare(source: int | Expr, decompositions: Callable[[int], Iterator[Expr]],
+            preference: Optional[Preference]) -> Expr:
+    """Choose for an integer, or validate an explicit tree without reselecting it."""
     if isinstance(source, int):
-        return canonical
-    if source == canonical:
-        return source
-    if allow_hundreds and 1000 <= abs(n) < 10_000 and source == as_hundreds(canonical):
+        return select(decompositions(source), preference)
+    if source in decompositions(evaluate(source)):
         return source
     raise ValueError("incompatible tree for this grammar, use regroup(tree, units) first")
 

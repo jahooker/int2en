@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
+from typing import Optional
 
 import int2ja
 from int2ja import (
@@ -20,8 +22,9 @@ from int2ja import (
 )
 from int2ja.int2ja import UNITS
 
-from .analysis import Analysis, magnitude, prepare
-from .expressions import Add, Atom, Expr, Mul, evaluate
+from .analysis import Analysis, check_magnitude, magnitude, prepare
+from .expressions import Add, Atom, Expr, Mul, compose, evaluate
+from .preferences import Preference
 
 JA = tuple(sorted(UNITS))
 
@@ -29,6 +32,12 @@ JA = tuple(sorted(UNITS))
 @dataclass(frozen=True, kw_only=True)
 class JapaneseAnalysis(Analysis):
     lexical_tree: LexicalTree
+
+
+def decompositions(n: int) -> Iterator[Expr]:
+    """Japanese groups the magnitude into blocks of four digits."""
+    check_magnitude(n, LIMIT)
+    yield compose(n, JA)
 
 
 def _place(tree: Expr) -> int | Place:
@@ -51,10 +60,10 @@ def lexicalise(tree: Expr, *, context: str = "number") -> LexicalTree:
 
 
 def analyse(source: int | Expr, *, context: str = "number",
-            kanji: bool = False) -> JapaneseAnalysis:
+            kanji: bool = False, preference: Optional[Preference] = None) -> JapaneseAnalysis:
     if not isinstance(kanji, bool):
         raise TypeError("kanji must be a boolean")
-    tree = prepare(source, JA, LIMIT)
+    tree = prepare(source, decompositions, preference)
     lexical_tree = lexicalise(tree, context=context)
     words = linearise(lexical_tree)
     spelling = orthography(words)

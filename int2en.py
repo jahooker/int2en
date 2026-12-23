@@ -6,7 +6,7 @@ from collections.abc import Generator, Iterable
 from operator import index
 from typing import ClassVar, Optional
 
-from numerals import english
+from numerals import Preference, english, select
 from numerals.expressions import compose_by
 from scales import LongScale, Scale, ShortScale
 
@@ -108,7 +108,8 @@ class Writer:
                  scale: type = ShortScale,
                  two_part_strategy,
                  join_strategy=syndeton,
-                 negative_strategy=negative):
+                 negative_strategy=negative,
+                 preference: Optional[Preference] = None):
         '''
         `two_part_strategy`: How does this `Writer` express integers
             in terms of a 'tens' component and a 'ones' component?
@@ -120,11 +121,16 @@ class Writer:
             Shall return an iterable of strings.
 
         `negative_strategy`: How to handle negative numbers.
+
+        `preference`: Rank alternative arithmetic trees before choosing words.
         '''
+        if preference is not None and not callable(preference):
+            raise TypeError("preference must be callable")
         self.scale = scale
         self.two_part_strategy = two_part_strategy
         self.join_strategy = join_strategy
         self.negative_strategy = negative_strategy
+        self.preference = preference
 
     def cardinal(self, i: int, *, omit_initial_one: bool = False):
         ''' Return a written-English representation of the cardinal numeral
@@ -195,17 +201,23 @@ class Writer:
             q, r = self.divmod(value, unit)
             return q, unit, r
 
-        def select(value: int):
-            tree = compose_by(value, split)
-            return english.lexicalise(tree, scale=scale)
-
         if i >= 100 and vocabulary_item_choice_function is not None:
-            # A caller can supply a different head, e.g. 'fifteen hundred'.
-            # The coefficient and tail still use the full vocabulary.
+            # An explicit initial unit takes precedence over speaker preferences.
             unit, name = vocabulary_item_choice_function(self.scale, i)
             q, r = self.divmod(i, unit)
-            return english.NumeralPhrase(select(q), english.Lexeme(name), select(r) if r else None)
-        return select(i)
+            coefficient = english.lexicalise(compose_by(q, split), scale=scale)
+            tail = english.lexicalise(compose_by(r, split), scale=scale) if r else None
+            return english.NumeralPhrase(coefficient, english.Lexeme(name), tail)
+
+        tree = compose_by(i, split)
+        if self.preference is not None:
+            # A custom scale may omit or rename the hundred, even when the
+            # ordinary decomposition never visited that unit (e.g. 2000).
+            hundred = self.scale.vocabulary().get(100)
+            if hundred is not None:
+                scale.setdefault(100, english.Lexeme(hundred))
+                tree = select(english.alternatives(tree), self.preference)
+        return english.lexicalise(tree, scale=scale)
 
     def parts(self, i: int, *,
               omit_initial_one: bool = False,

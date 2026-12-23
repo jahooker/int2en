@@ -153,12 +153,10 @@ def _spanish(text: str, *, gender: Optional[str] = None,
     tree = _build(tokens, implicit=(1000,))
     if tree is None:
         return
-    # Where the inventories differ, the choice of unit is overt.
-    use_millardo = 10**9 in tokens if millardo is None else millardo
     agreements = spanish.GENDERS if gender is None else (gender,)
     for agreement in agreements:
         yield from _match(text, spanish, Neg(tree) if negative else tree,
-                          gender=agreement, millardo=use_millardo)
+                          gender=agreement, millardo=millardo)
 
 
 def _japanese(text: str, *, context: Optional[str] = None,

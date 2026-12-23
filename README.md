@@ -96,7 +96,71 @@ True
 
 ```
 
-`evaluate` interprets arbitrary trees. Each grammar accepts its own canonical trees, plus the English four-digit hundreds alternative. An incompatible tree raises `ValueError`. Use `regroup(tree, JA)` to request a new Japanese factorisation explicitly. This keeps the choice of structure visible to the caller.
+### Choose a decomposition
+
+The grammar defines the possibilities. A speaker can rank them.
+`compose(n, units)` builds one arithmetic tree using the largest available
+unit at each step. `decompositions(n, language)` yields the distinct trees
+the grammar accepts, starting with its usual reading.
+
+```pycon
+>>> from numerals import decompositions, formula, select, spell
+>>> for tree in decompositions(1500, "en"):
+...     print(formula(tree), "→", spell(tree, "en"))
+(1 × 1000) + (5 × 100) → one thousand five hundred
+((1 × 10) + 5) × 100 → fifteen hundred
+>>> [spell(t, "es") for t in decompositions(10**9, "es")]
+['mil millones', 'un millardo']
+>>> [spell(t, "ja", kanji=True) for t in decompositions(1500, "ja")]
+['千五百']
+
+```
+
+English offers the hundreds alternative for a whole four-digit magnitude,
+including negative numbers. Spanish offers both scale inventories when
+using *millardo* changes the tree. An explicit `millardo=True` or
+`millardo=False` restricts generation and parsing to that inventory.
+Japanese has one decomposition per integer. Counter readings are chosen
+later, during lexicalisation.
+
+`select` takes the first tree by default. If there are alternatives and
+you supply a scoring function, the highest score wins. Ties go to the
+first tree with that score. You can pass the same function to `analyse`
+or `spell` when starting from an integer.
+
+```pycon
+>>> from numerals import prefer_hundreds, prefer_largest_unit, prefer_fewest_lexemes
+>>> chosen = select(decompositions(1500, "en"), prefer_hundreds)
+>>> spell(chosen, "en")
+'fifteen hundred'
+>>> spell(-1501, "en", preference=prefer_hundreds, ordinal=True)
+'negative fifteen hundred and first'
+>>> spell(10**9, "es", preference=prefer_largest_unit)
+'un millardo'
+>>> spell(1521, "en", preference=prefer_fewest_lexemes("en"))
+'fifteen hundred and twenty-one'
+
+```
+
+`prefer_largest_unit` scores the leading unit. `prefer_fewest_lexemes`
+counts the ordered lexemes in the ordinary cardinal reading, including
+conjunctions. A speaker can also supply a function of their own. For
+example, this speaker counts in hundreds for years before 2000.
+
+```pycon
+>>> def year_preference(tree):
+...     return prefer_hundreds(tree) if evaluate(tree) < 2000 else prefer_largest_unit(tree)
+>>> [spell(n, "en", preference=year_preference) for n in (1900, 2000)]
+['nineteen hundred', 'two thousand']
+>>> spell(chosen, "en", preference=prefer_largest_unit)
+'fifteen hundred'
+
+```
+
+An explicit tree bypasses scoring. The grammar checks that it is one of
+the admissible decompositions and preserves it, including when it came
+from `parse`. An incompatible tree raises `ValueError`. Use
+`regroup(tree, JA)` to request a new Japanese factorisation explicitly.
 
 ### Inspect an English numeral phrase
 
@@ -418,6 +482,18 @@ oh oh forty-four oh five
 
 ```
 
+Pass a preference to `Writer` to reuse it across calls. An explicit
+`vocabulary_item_choice_function` on `parts()` or `lexicalise()` takes
+precedence over that preference.
+
+```pycon
+>>> from numerals import prefer_hundreds
+>>> writer = Writer(two_part_strategy=Writer.tens_first, preference=prefer_hundreds)
+>>> writer.cardinal(1500), writer.ordinal(1500)
+('fifteen hundred', 'fifteen hundredth')
+
+```
+
 Use a string with `bunched()` to preserve leading zeros. Set `step` to the
 group size and `start` to the length of a shorter first group.
 The [notes on English numerals](int2en.md) explore how to decompose an
@@ -487,7 +563,7 @@ context and explains how to inspect the derivation in Python.
 - [Expressions](numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. `Neg` scopes over the whole magnitude. Zero remainders are omitted. The coefficient one survives until lexicalisation.
 - [Analysis](numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. Only Japanese provides both a spelling and a pronunciation.
 - [English](numerals/english.py) supplies the vocabulary, lexical trees, linearisation and [ordinal rules](clitics.py) for both interfaces. [Writer](int2en.py) configures the [scale](scales.py) and how the parts are joined. The British grammar in `numerals` uses the short scale and inserts *and* before an additive remainder below 100. It supports inverted order for cardinals.
-- [Spanish](numerals/spanish.py) reuses the [Spanish lexicon](int2es.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` with `millardo=True` for explicit trees using that unit.
+- [Spanish](numerals/spanish.py) reuses the [Spanish lexicon](int2es.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` to compose a tree with that unit, or pass `millardo=True` when spelling an integer.
 - [Japanese](numerals/japanese.py) translates arithmetic nodes directly to [Place](int2ja/int2ja.py) and shares its lexical trees, linearisation and [sound rules](int2ja/README.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
 
 The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. Generation and parsing cover complete signed integer expressions in these grammars. The parser does not extract numbers from running prose or accept arbitrary dialectal variants. Digit strings with leading zeros, telephone numbers and years still have their own methods on `Writer`. The existing converters and [decimal decomposition experiments](decompose10.py) can be used independently.
