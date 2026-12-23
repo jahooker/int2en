@@ -1,6 +1,6 @@
 from typing import ClassVar
 
-from int2en import Scale as BaseScale
+from scales import Scale as BaseScale
 
 # https://en.wiktionary.org/wiki/Appendix:Spanish_numerals
 

@@ -366,10 +366,39 @@ trescientos seis
 
 ### English
 
-[Writer](int2en.py) lets you choose how to combine tens and units. Pass
-`Writer.tens_first` for “twenty-one” or `Writer.tens_last` for “one and twenty”.
-The default scale is `ShortScale`, where a billion is 10⁹. Pass
-`scale=LongScale` for a billion of 10¹².
+[Writer](int2en.py) and `numerals` use the same [English grammar](numerals/english.py).
+Use `Writer` to customise the scale, word order, punctuation and negative
+marker, or to read years and digit strings. Use `numerals` to inspect a
+complete analysis or parse a numeral in the British short-scale grammar.
+
+Both interfaces can select the same lexical tree and punctuate it differently.
+`Writer.parts()` groups each coefficient with its scale word before the
+joining strategy supplies punctuation and conjunctions.
+
+```pycon
+>>> from int2en import Writer, LongScale, asyndeton, minus
+>>> from numerals import analyse
+>>> writer = Writer(two_part_strategy=Writer.tens_first)
+>>> result = analyse(1521, "en")
+>>> writer.lexicalise(1521) == result.lexical_tree
+True
+>>> tuple(writer.parts(1521))
+('one thousand', 'five hundred', 'twenty-one')
+>>> writer.cardinal(1521)
+'one thousand, five hundred and twenty-one'
+>>> result.text
+'one thousand five hundred and twenty-one'
+>>> custom = Writer(scale=LongScale, two_part_strategy=Writer.tens_first,
+...                 join_strategy=asyndeton, negative_strategy=minus)
+>>> custom.cardinal(-(10**12 + 21))
+'minus one billion twenty-one'
+
+```
+
+Pass `Writer.tens_first` for “twenty-one” or `Writer.tens_last` for “one and
+twenty”. The default scale is `ShortScale`, where a billion is 10⁹. On
+`LongScale` a billion is 10¹². For the ordinal of zero, `Writer` retains
+“zeroeth” and `numerals` uses “zeroth”.
 
 ```pycon
 >>> from int2en import Writer
@@ -457,7 +486,7 @@ context and explains how to inspect the derivation in Python.
 
 - [Expressions](numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. `Neg` scopes over the whole magnitude. Zero remainders are omitted. The coefficient one survives until lexicalisation.
 - [Analysis](numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. Only Japanese provides both a spelling and a pronunciation.
-- [English](numerals/english.py) reuses the vocabulary of [Writer](int2en.py) and its [ordinal clitic](clitics.py). The new grammar uses the short scale and inserts *and* before an additive remainder below 100. It uses *zeroth* for 0. Inverted order is a cardinal option.
+- [English](numerals/english.py) supplies the vocabulary, lexical trees, linearisation and [ordinal rules](clitics.py) for both interfaces. [Writer](int2en.py) configures the [scale](scales.py) and how the parts are joined. The British grammar in `numerals` uses the short scale and inserts *and* before an additive remainder below 100. It supports inverted order for cardinals.
 - [Spanish](numerals/spanish.py) reuses the [Spanish lexicon](int2es.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` with `millardo=True` for explicit trees using that unit.
 - [Japanese](numerals/japanese.py) translates arithmetic nodes directly to [Place](int2ja/int2ja.py) and shares its lexical trees, linearisation and [sound rules](int2ja/README.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
 

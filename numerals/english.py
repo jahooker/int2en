@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
+from typing import Generic, TypeVar
 
 from clitics import Ordinal
-from int2en import Cardinal, ShortScale, Writer
+from scales import ShortScale
+from suffixes import teen, ty
 
 from .analysis import Analysis, prepare
 from .expressions import Add, Atom, Expr, Mul, Neg, compose
@@ -56,23 +59,30 @@ SCALE = {n: Lexeme(name) for n, name in ShortScale.vocabulary().items()}
 EN = (10, *sorted(SCALE))
 
 # A single lexeme can cover several nodes, e.g. (1 × 10) + 1 is ELEVEN.
-DIGITS = {n: Lexeme(forms[Cardinal]) for n, forms in Writer._0_to_9.items()}
-TENS = {n: Lexeme(word) for n, word in Writer.tens.items() if n >= 2}
+_DIGITS = dict(enumerate("zero one two three four five six seven eight nine".split()))
+_TEEN_ROOTS = _DIGITS | {3: "thir"}
+_TENS_ROOTS = _DIGITS | {2: "twen", 3: "thir", 4: "for"}
+DIGITS = {n: Lexeme(word) for n, word in _DIGITS.items()}
+TEENS = {
+    0: Lexeme("ten"), 1: Lexeme("eleven"), 2: Lexeme("twelve"),
+    **{n: Lexeme(_TEEN_ROOTS[n] + teen()) for n in range(3, 10)},
+}
+TENS = {n: Lexeme(_TENS_ROOTS[n] + ty()) for n in range(2, 10)}
 LEXICON = {
     **{Atom(n): digit for n, digit in DIGITS.items()},
-    **{compose(10 + n, EN): Lexeme(forms[Cardinal]) for n, forms in Writer._10_to_19.items()},
+    **{compose(10 + n, EN): word for n, word in TEENS.items()},
     **{compose(n * 10, EN): tens for n, tens in TENS.items()},
 }
 
 
-def lexicalise(tree: Expr) -> LexicalTree:
+def lexicalise(tree: Expr, *, scale: Mapping[int, Lexeme] = SCALE) -> LexicalTree:
     """Select a lexical tree before choosing word order or inflection."""
     if isinstance(tree, Neg):
-        return NegativePhrase(MINUS, _magnitude(tree.operand))
-    return _magnitude(tree)
+        return NegativePhrase(MINUS, _magnitude(tree.operand, scale))
+    return _magnitude(tree, scale)
 
 
-def _magnitude(tree: Expr) -> UnsignedNumeral:
+def _magnitude(tree: Expr, scale: Mapping[int, Lexeme]) -> UnsignedNumeral:
     """Match a whole constituent before descending into its children."""
     if tree in LEXICON:
         return LEXICON[tree]
@@ -80,36 +90,69 @@ def _magnitude(tree: Expr) -> UnsignedNumeral:
         case Add(Mul(_, Atom(10)) as tens, ones):
             return TensCompound(LEXICON[tens], LEXICON[ones])
         case Add(Mul(q, Atom(unit)), rest):
-            return NumeralPhrase(_magnitude(q), SCALE[unit], _magnitude(rest))
+            return NumeralPhrase(_magnitude(q, scale), scale[unit], _magnitude(rest, scale))
         case Mul(q, Atom(unit)):
-            return NumeralPhrase(_magnitude(q), SCALE[unit])
+            return NumeralPhrase(_magnitude(q, scale), scale[unit])
         case _:
             raise ValueError("unrecognised English constituent")
 
 
+T = TypeVar("T")
+
+
+@dataclass(frozen=True)
+class Lineariser(Generic[T]):
+    """Walk the same phrase structure for individual lexemes or Writer's grouped parts."""
+
+    word: Callable[[Lexeme], tuple[T, ...]]
+    compound: Callable[[Lexeme, Lexeme | None], tuple[T, ...]]
+    negative: Callable[[Lexeme, tuple[T, ...]], tuple[T, ...]]
+    headed: Callable[[tuple[T, ...], Lexeme, UnsignedNumeral | None], tuple[T, ...]]
+
+    def __call__(self, tree: LexicalTree, *, omit_initial_one: bool = False) -> tuple[T, ...]:
+        match tree:
+            case Lexeme() if tree in TENS.values():
+                return self.compound(tree, None)
+            case Lexeme():
+                return self.word(tree)
+            case NegativePhrase(marker, complement):
+                return self.negative(marker, self(complement))
+            case TensCompound(tens, units):
+                return self.compound(tens, units)
+            case NumeralPhrase(coefficient, head, tail):
+                omit = omit_initial_one and coefficient == DIGITS[1]
+                prefix = self.headed(() if omit else self(coefficient), head, tail)
+                return prefix if tail is None else (*prefix, *self(tail))
+            case _:
+                raise TypeError("expected an English lexical tree")
+
+
+def _headed(coefficient: tuple[Lexeme, ...], head: Lexeme,
+            tail: UnsignedNumeral | None) -> tuple[Lexeme, ...]:
+    # 'one thousand and five', but 'one thousand five hundred'.
+    if isinstance(tail, (Lexeme, TensCompound)):
+        return (*coefficient, head, AND)
+    return (*coefficient, head)
+
+
 def linearise(tree: LexicalTree, *, inverted: bool = False) -> tuple[Lexeme, ...]:
     """Order the lexemes and supply conjunctions from the phrase structure."""
-    match tree:
-        case Lexeme():
-            return (tree,)
-        case NegativePhrase(marker, complement):
-            return (marker, *linearise(complement, inverted=inverted))
-        case TensCompound(tens, units):
-            return (units, AND, tens) if inverted else (tens, units)
-        case NumeralPhrase(coefficient, head, tail):
-            phrase = (*linearise(coefficient, inverted=inverted), head)
-            if tail is None:
-                return phrase
-            # 'one thousand and five', but 'one thousand five hundred'.
-            if isinstance(tail, (Lexeme, TensCompound)):
-                phrase += (AND,)
-            return (*phrase, *linearise(tail, inverted=inverted))
-        case _:
-            raise TypeError("expected an English lexical tree")
+    def compound(tens: Lexeme, units: Lexeme | None) -> tuple[Lexeme, ...]:
+        if units is None:
+            return (tens,)
+        return (units, AND, tens) if inverted else (tens, units)
+
+    order = Lineariser[Lexeme](
+        word=lambda word: (word,),
+        compound=compound,
+        negative=lambda marker, complement: (marker, *complement),
+        headed=_headed,
+    )
+    return order(tree)
 
 
-def ordinal_form(lemma: str) -> str:
-    return "zeroth" if lemma == "zero" else ((lemma,) + Ordinal())[0]
+def ordinal_form(lemma: str, *, zero: str = "zeroth") -> str:
+    return zero if lemma == "zero" else ((lemma,) + Ordinal())[0]
 
 
 @dataclass(frozen=True)

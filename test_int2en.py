@@ -1,6 +1,106 @@
 import unittest
+from functools import partial
 
-from int2en import Writer, minus, nwise_from_back
+from int2en import (
+    LongScale,
+    Scale,
+    Writer,
+    asyndeton,
+    minus,
+    nwise_from_back,
+    polysyndeton,
+    syndeton,
+)
+from numerals import EN, analyse, as_hundreds, compose, english, spell
+
+
+class SharedEnglishGrammar(unittest.TestCase):
+    def setUp(self):
+        self.writer = Writer(two_part_strategy=Writer.tens_first)
+
+    def test_same_tree_different_joining_conventions(self):
+        for n in (0, 11, 20, 21, 101, 1521, -21_021, 123_456_789):
+            self.assertEqual(self.writer.lexicalise(n), analyse(n, "en").lexical_tree)
+        self.assertEqual(tuple(self.writer.parts(1521)),
+                         ("one thousand", "five hundred", "twenty-one"))
+        self.assertEqual(self.writer.cardinal(1521), "one thousand, five hundred and twenty-one")
+        self.assertEqual(spell(1521, "en"), "one thousand five hundred and twenty-one")
+        self.assertEqual(self.writer.cardinal(1500), "one thousand and five hundred")
+        self.assertEqual(spell(1500, "en"), "one thousand five hundred")
+
+    def test_ordinal_scope_and_spelling(self):
+        self.assertEqual(self.writer.ordinal(0), "zeroeth")
+        self.assertEqual(spell(0, "en", ordinal=True), "zeroth")
+        for n, expected in [(12, "twelfth"), (21, "twenty-first"), (80, "eightieth"),
+                            (-102, "negative one hundred and second"), (1000, "one thousandth")]:
+            self.assertEqual(self.writer.ordinal(n), expected)
+            self.assertEqual(spell(n, "en", ordinal=True), expected)
+        inverted = Writer(two_part_strategy=Writer.tens_last)
+        self.assertEqual(inverted.lexicalise(121), self.writer.lexicalise(121))
+        self.assertEqual(inverted.cardinal(121), "one hundred, one and twenty")
+        self.assertEqual(inverted.ordinal(121), "one hundred, one and twentieth")
+
+    def test_scale_is_local_to_the_writer(self):
+        long = Writer(scale=LongScale, two_part_strategy=Writer.tens_first)
+        self.assertEqual(long.cardinal(10**9), "one milliard")
+        self.assertEqual(long.ordinal(10**12), "one billionth")
+        self.assertEqual(long.lexicalise(10**12), self.writer.lexicalise(10**9))
+        self.assertEqual(long.cardinal(10**72), "one duodecillion")
+        self.assertEqual(spell(10**12, "en"), "one trillion")
+
+    def test_custom_scale_and_initial_unit(self):
+        class CustomScale(Scale):
+            @classmethod
+            def vocabulary(cls):
+                return {100: "hundred", 1000: "grand"}
+
+            @classmethod
+            def relevant_vocabulary(cls, x):
+                if 1000 <= x < 2000:
+                    return {100: "hundred"}
+                return super().relevant_vocabulary(x)
+
+        writer = Writer(scale=CustomScale, two_part_strategy=Writer.tens_first)
+        self.assertEqual(writer.cardinal(2001), "two grand and one")
+        self.assertEqual(writer.cardinal(1501), "fifteen hundred and one")
+        tree = self.writer.lexicalise(1521, vocabulary_item_choice_function=Writer.prefer_hundreds)
+        self.assertEqual(tree, english.lexicalise(as_hundreds(compose(1521, EN))))
+        parts = self.writer.parts(1521, vocabulary_item_choice_function=Writer.prefer_hundreds)
+        self.assertEqual(tuple(parts), ("fifteen hundred", "twenty-one"))
+        parts = writer.parts(1201, vocabulary_item_choice_function=lambda s, n: (100, "C"))
+        self.assertEqual(tuple(parts), ("twelve C", "one"))
+
+    def test_omit_only_the_initial_one(self):
+        self.assertEqual(self.writer.cardinal(1101, omit_initial_one=True),
+                         "thousand, one hundred and one")
+        self.assertEqual(self.writer.ordinal(100, omit_initial_one=True), "hundredth")
+        self.assertEqual(self.writer.cardinal(101_000, omit_initial_one=True),
+                         "one hundred and one thousand")
+
+    def test_join_strategies_receive_grouped_parts(self):
+        for join, expected in [
+            (asyndeton, "one thousand five hundred one"),
+            (partial(asyndeton, comma=True), "one thousand, five hundred, one"),
+            (partial(syndeton, oxford=True), "one thousand, five hundred, and one"),
+            (polysyndeton, "one thousand and five hundred and one"),
+        ]:
+            writer = Writer(two_part_strategy=Writer.tens_first, join_strategy=join)
+            self.assertEqual(writer.cardinal(1501), expected)
+
+    def test_custom_strategies_apply_inside_coefficients(self):
+        writer = Writer(two_part_strategy=partial(Writer.tens_first, linker=" "),
+                        join_strategy=asyndeton, negative_strategy=minus)
+        self.assertEqual(writer.ordinal(-121_021), "minus one hundred twenty one thousand twenty first")
+        self.assertEqual(writer.yearlike(1921), "nineteen twenty one")
+        self.assertEqual(writer.phonenumberlike("012"), "oh one two")
+
+    def test_tens_strategy_receives_optional_units(self):
+        def tens(tens_part, ones_part):
+            yield f"{tens_part}({ones_part or 'exact'})"
+
+        writer = Writer(two_part_strategy=tens)
+        self.assertEqual(writer.cardinal(20_021), "twenty(exact) thousand and twenty(one)")
+        self.assertEqual(writer.cardinal(12), "twelve")
 
 
 class EnglishNumbers(unittest.TestCase):

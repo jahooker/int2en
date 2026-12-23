@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 
@@ -87,11 +87,22 @@ def compose(n: int, units: Iterable[int]) -> Expr:
         raise ValueError("units must include 10")
     descending = sorted(set(inventory), reverse=True)
 
+    def split(value: int) -> tuple[int, int, int]:
+        unit = next(u for u in descending if u <= value)
+        q, r = divmod(value, unit)
+        return q, unit, r
+
+    return compose_by(n, split)
+
+
+def compose_by(n: int, split: Callable[[int], tuple[int, int, int]]) -> Expr:
+    """Build a decimal tree given a choice of coefficient, unit and remainder."""
+    _integer(n)
+
     def build(value: int) -> Expr:
         if value < 10:
             return Atom(value)
-        unit = next(u for u in descending if u <= value)
-        q, r = divmod(value, unit)
+        q, unit, r = split(value)
         product = Mul(build(q), Atom(unit))
         return Add(product, build(r)) if r else product
 
