@@ -583,6 +583,9 @@ context and explains how to inspect the derivation in Python.
 
 The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. Generation and parsing cover complete signed integer expressions in these grammars. The parser does not extract numbers from running prose or accept arbitrary dialectal variants. Digit strings with leading zeros, telephone numbers and years still have their own methods on `Writer`. The existing converters and [decimal decomposition experiments](decompose10.py) can be used independently.
 
+The design note [Should `LexicalTree` be `Tree[Lexeme]`?](lexical-trees.md)
+explores a possible way to preserve grammatical roles through inflection.
+
 ## Running the tests
 
 From the repository root, run the unit tests, the examples in this README

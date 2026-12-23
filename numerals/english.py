@@ -22,7 +22,7 @@ class Lexeme:
 
 @dataclass(frozen=True)
 class TensCompound:
-    """The two lexemes in both 'twenty-one' and 'one and twenty'."""
+    """e.g. "twenty one"."""
 
     tens: Lexeme
     units: Lexeme
@@ -30,7 +30,7 @@ class TensCompound:
 
 @dataclass(frozen=True)
 class NumeralPhrase:
-    """In 'five hundred and six', the head is hundred and the tail is six."""
+    """e.g. "five hundred and six", whose head is "hundred" and whose tail is "six"."""
 
     coefficient: UnsignedNumeral
     head: Lexeme
