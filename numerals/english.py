@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
-from typing import Generic, TypeVar
+from typing import Generic, Optional, TypeVar
 
 from clitics import Ordinal
 from scales import ShortScale
@@ -33,7 +33,7 @@ class NumeralPhrase:
 
     coefficient: UnsignedNumeral
     head: Lexeme
-    tail: UnsignedNumeral | None = None
+    tail: Optional[UnsignedNumeral] = None
 
 
 UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase
@@ -105,9 +105,9 @@ class Lineariser(Generic[T]):
     """Walk the same phrase structure for individual lexemes or Writer's grouped parts."""
 
     word: Callable[[Lexeme], tuple[T, ...]]
-    compound: Callable[[Lexeme, Lexeme | None], tuple[T, ...]]
+    compound: Callable[[Lexeme, Optional[Lexeme]], tuple[T, ...]]
     negative: Callable[[Lexeme, tuple[T, ...]], tuple[T, ...]]
-    headed: Callable[[tuple[T, ...], Lexeme, UnsignedNumeral | None], tuple[T, ...]]
+    headed: Callable[[tuple[T, ...], Lexeme, Optional[UnsignedNumeral]], tuple[T, ...]]
 
     def __call__(self, tree: LexicalTree, *, omit_initial_one: bool = False) -> tuple[T, ...]:
         match tree:
@@ -128,7 +128,7 @@ class Lineariser(Generic[T]):
 
 
 def _headed(coefficient: tuple[Lexeme, ...], head: Lexeme,
-            tail: UnsignedNumeral | None) -> tuple[Lexeme, ...]:
+            tail: Optional[UnsignedNumeral]) -> tuple[Lexeme, ...]:
     # 'one thousand and five', but 'one thousand five hundred'.
     if isinstance(tail, (Lexeme, TensCompound)):
         return (*coefficient, head, AND)
@@ -137,7 +137,7 @@ def _headed(coefficient: tuple[Lexeme, ...], head: Lexeme,
 
 def linearise(tree: LexicalTree, *, inverted: bool = False) -> tuple[Lexeme, ...]:
     """Order the lexemes and supply conjunctions from the phrase structure."""
-    def compound(tens: Lexeme, units: Lexeme | None) -> tuple[Lexeme, ...]:
+    def compound(tens: Lexeme, units: Optional[Lexeme]) -> tuple[Lexeme, ...]:
         if units is None:
             return (tens,)
         return (units, AND, tens) if inverted else (tens, units)

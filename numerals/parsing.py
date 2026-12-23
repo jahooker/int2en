@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from typing import cast
+from typing import Optional, cast
 from unicodedata import normalize
 
 from int2ja import CONTEXTS
@@ -32,7 +32,7 @@ Token = Expr | int
 
 
 def _build(tokens: list[Token], *, implicit: tuple[int, ...] = (),
-           inverted: bool = False) -> Expr | None:
+           inverted: bool = False) -> Optional[Expr]:
     """Split at the largest overt scale, recursively, without losing its scope."""
     if not tokens:
         return None
@@ -77,7 +77,7 @@ def _match(text: str, grammar, tree: Expr, **options) -> Iterator[Analysis]:
         yield result
 
 
-def _flags(value: bool | None, name: str) -> tuple[bool, ...]:
+def _flags(value: Optional[bool], name: str) -> tuple[bool, ...]:
     if value is None:
         return False, True
     if not isinstance(value, bool):
@@ -90,8 +90,8 @@ _EN.update({head.lemma: unit for unit, head in english.SCALE.items()})
 _ORDINALS = {english.ordinal_form(word): word for word in _EN}
 
 
-def _english(text: str, *, ordinal: bool | None = None,
-             inverted: bool | None = None) -> Iterator[Analysis]:
+def _english(text: str, *, ordinal: Optional[bool] = None,
+             inverted: Optional[bool] = None) -> Iterator[Analysis]:
     ordinals = _flags(ordinal, "ordinal")
     orders = _flags(inverted, "inverted")
     if ordinal and inverted:
@@ -137,8 +137,8 @@ def _spanish_forms() -> dict[str, Token]:
 _ES = _spanish_forms()
 
 
-def _spanish(text: str, *, gender: str | None = None,
-             millardo: bool | None = None) -> Iterator[Analysis]:
+def _spanish(text: str, *, gender: Optional[str] = None,
+             millardo: Optional[bool] = None) -> Iterator[Analysis]:
     if gender is not None and gender not in spanish.GENDERS:
         raise ValueError("gender must be standalone, masculine or feminine")
     if millardo is not None and not isinstance(millardo, bool):
@@ -161,8 +161,8 @@ def _spanish(text: str, *, gender: str | None = None,
                           gender=agreement, millardo=use_millardo)
 
 
-def _japanese(text: str, *, context: str | None = None,
-              kanji: bool | None = None) -> Iterator[Analysis]:
+def _japanese(text: str, *, context: Optional[str] = None,
+              kanji: Optional[bool] = None) -> Iterator[Analysis]:
     contexts = ("number", *CONTEXTS)
     if context is not None:
         if not isinstance(context, str):

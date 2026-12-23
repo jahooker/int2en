@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
 from .expressions import Expr, Neg, as_hundreds, compose, evaluate, formula
 
@@ -13,8 +14,8 @@ class Analysis:
     lexemes: tuple[str, ...]
     text: str
     changes: tuple[str, ...] = ()
-    kanji: str | None = None
-    hiragana: str | None = None
+    kanji: Optional[str] = None
+    hiragana: Optional[str] = None
 
     @property
     def value(self) -> int:

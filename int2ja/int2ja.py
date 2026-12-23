@@ -16,6 +16,7 @@ import re
 import sys
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import Optional
 
 # 1. Composition. No spellings or pronunciation decisions here.
 
@@ -95,9 +96,9 @@ class _Phrase(_LexicalNode):
 class NumeralPhrase(_Phrase):
     """In 十二 the head is 十, the tail is 二 and the coefficient is silent."""
 
-    coefficient: UnsignedNumeral | None
+    coefficient: Optional[UnsignedNumeral]
     head: Lexeme
-    tail: UnsignedNumeral | None = None
+    tail: Optional[UnsignedNumeral] = None
 
 
 UnsignedNumeral = Lexeme | NumeralPhrase
@@ -140,7 +141,7 @@ LEXICON = {
 
 
 def _numeral(node: int | Place, *, high: bool = False,
-             final: str | None = None) -> UnsignedNumeral:
+             final: Optional[str] = None) -> UnsignedNumeral:
     """Only the rightmost lexeme can take a counter-specific reading."""
     if isinstance(node, int):
         digit = LEXICON[node]
@@ -276,7 +277,7 @@ class Change:
         return f"{' + '.join(self.before)} → {''.join(self.after)}  ({self.reason})"
 
 
-def _boundary(i: int, left: Lexeme, right: Lexeme) -> Change | None:
+def _boundary(i: int, left: Lexeme, right: Lexeme) -> Optional[Change]:
     a, b = left.kanji, right.kanji
     before = (left.kana, right.kana)
     if a == "三" and b in VOICED:
@@ -364,7 +365,7 @@ def int2ja(n: int, *, kanji: bool = False, context: str = "number") -> str:
     return orthography(words) if kanji else realise(words).hiragana
 
 
-def main(argv: Sequence[str] | None = None) -> None:
+def main(argv: Optional[Sequence[str]] = None) -> None:
     parser = argparse.ArgumentParser(description="Read integers in Japanese.")
     parser.add_argument("numbers", nargs="+", type=int, metavar="N")
     parser.add_argument("-c", "--context", choices=["number", *CONTEXTS], default="number")

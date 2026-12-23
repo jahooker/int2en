@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Optional
 
 from int2es import (
     PL,
@@ -37,9 +38,9 @@ class TensCompound:
 class NumeralPhrase:
     """Bare mil and lexical hundreds such as quinientos have no overt coefficient."""
 
-    coefficient: UnsignedNumeral | None
+    coefficient: Optional[UnsignedNumeral]
     head: Lexeme
-    tail: UnsignedNumeral | None = None
+    tail: Optional[UnsignedNumeral] = None
 
 
 UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase
@@ -108,7 +109,7 @@ def _magnitude(tree: Expr) -> UnsignedNumeral:
             raise ValueError("unrecognised Spanish constituent")
 
 
-def _scale_phrase(q: Expr, unit: int, tail: UnsignedNumeral | None = None) -> NumeralPhrase:
+def _scale_phrase(q: Expr, unit: int, tail: Optional[UnsignedNumeral] = None) -> NumeralPhrase:
     head = SCALE[unit]
     coefficient = None if head == MIL and q == Atom(1) else _magnitude(q)
     return NumeralPhrase(coefficient, head, tail)
