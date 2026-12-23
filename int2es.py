@@ -1,4 +1,5 @@
-#!python3
+from typing import ClassVar
+
 from int2en import Scale as BaseScale
 
 # https://en.wiktionary.org/wiki/Appendix:Spanish_numerals
@@ -32,7 +33,7 @@ ciento = {SG: 'ciento', PL: 'cientos'}
 
 class Scale(BaseScale):
 
-    prefixes = {
+    prefixes: ClassVar = {
         1: 'm',
         2: 'b',
         3: 'tr',
@@ -89,7 +90,7 @@ def int2es(i: int, *, scale: type = Scale, menos_or_negativo: str = 'menos') -> 
             case 'negativo':
                 return f'{int2es(-i, scale=scale)} {menos_or_negativo}'
             case _:
-                raise Exception(menos_or_negativo)
+                raise ValueError(menos_or_negativo)
 
     q, r = divmod(i, scale.base)
 

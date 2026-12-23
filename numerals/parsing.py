@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Iterator, cast
+from collections.abc import Iterator
+from typing import cast
 from unicodedata import normalize
 
 from int2ja import CONTEXTS

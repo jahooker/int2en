@@ -28,7 +28,8 @@ class Decomposition(unittest.TestCase):
         self.assertEqual(len(examples), 2)
         for index, source in enumerate(examples):
             namespace = {}
-            exec(source, namespace)
+            # Execute the examples directly from the documentation.
+            exec(source, namespace)  # noqa: S102
             decompose = namespace['decompose']
             for base in (0, 1):
                 with self.assertRaises(ValueError):

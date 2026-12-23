@@ -11,7 +11,7 @@ class Enclitic(Clitic):
 
     def __radd__(self, phrase: tuple[str]) -> tuple[str]:
         *init, last = phrase
-        return tuple((*init, f'{last}{self}'))
+        return (*init, f'{last}{self}')
 
 
 class Ordinal(Enclitic):
@@ -36,9 +36,9 @@ class Ordinal(Enclitic):
 
         for cardinal, ordinal in special_cases.items():
             if last.endswith(cardinal):
-                return tuple((*init, last.removesuffix(cardinal) + ordinal))
+                return (*init, last.removesuffix(cardinal) + ordinal)
 
-        return tuple((*init, last + th()))
+        return (*init, last + th())
 
 
 class th(Suffix):

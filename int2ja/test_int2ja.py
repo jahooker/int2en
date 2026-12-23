@@ -9,7 +9,6 @@ from pathlib import Path
 
 from int2ja import LIMIT, Place, analyse, compose, int2ja, lexicalise, realise
 
-
 # Each row gives the complete readings for one place, independently of the
 # converter's lexicon and rules. The first entry in every row is silent.
 PLACES = [
@@ -185,7 +184,7 @@ class CommandLine(unittest.TestCase):
     def cli(self, *args):
         path = Path(__file__).with_name("int2ja.py")
         return subprocess.run([sys.executable, str(path), *args],
-                              text=True, capture_output=True)
+                              text=True, capture_output=True, check=False)
 
     def test_modes(self):
         for args, expected in [

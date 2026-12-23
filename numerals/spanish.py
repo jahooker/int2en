@@ -2,14 +2,23 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Iterator
 
-from int2es import (PL, SG, Scale, _0_to_9, _10_to_19, _20_to_29,
-                    cientos_compounds, maybe_apocopate, tens)
+from int2es import (
+    PL,
+    SG,
+    Scale,
+    _0_to_9,
+    _10_to_19,
+    _20_to_29,
+    cientos_compounds,
+    maybe_apocopate,
+    tens,
+)
 
 from .analysis import Analysis, prepare
-from .expressions import Add, Atom, Expr, Mul, Neg, compose, evaluate
+from .expressions import Add, Atom, Expr, Mul, Neg, compose
 
 MINUS = "menos"
 GENDERS = ("standalone", "masculine", "feminine")

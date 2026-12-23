@@ -9,8 +9,23 @@ from pathlib import Path
 from int2en import Writer
 from int2es import int2es
 from int2ja import int2ja
-from numerals import (EN, ES, ES_MILLARDO, JA, Add, Atom, Mul, Neg, analyse,
-                      as_hundreds, compose, evaluate, formula, regroup, spell)
+from numerals import (
+    EN,
+    ES,
+    ES_MILLARDO,
+    JA,
+    Add,
+    Atom,
+    Mul,
+    Neg,
+    analyse,
+    as_hundreds,
+    compose,
+    evaluate,
+    formula,
+    regroup,
+    spell,
+)
 
 
 class Arithmetic(unittest.TestCase):
@@ -188,7 +203,8 @@ class Japanese(unittest.TestCase):
 class CommandLine(unittest.TestCase):
     def cli(self, *args):
         return subprocess.run([sys.executable, "-m", "numerals", *args],
-                              cwd=Path(__file__).parent, text=True, capture_output=True)
+                              cwd=Path(__file__).parent, text=True,
+                              capture_output=True, check=False)
 
     def test_compare_and_explain(self):
         proc = self.cli("--explain", "21021")

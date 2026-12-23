@@ -1,6 +1,6 @@
-#!python3
 import random
 import time
+
 
 def parenthesised(s: str) -> str:
     return f'({s})'
@@ -8,28 +8,28 @@ def parenthesised(s: str) -> str:
 def init(l: list) -> list:
     match l:
         case []:
-            raise Exception([])
+            raise ValueError([])
         case (*xs, _):
             return xs
 
 def tail(l: list) -> list:
     match l:
         case []:
-            raise Exception([])
+            raise ValueError([])
         case (_, *xs):
             return xs
 
 def head(l: list):
     match l:
         case []:
-            raise Exception([])
+            raise ValueError([])
         case (x, *_):
             return x
 
 def last(l: list):
     match l:
         case []:
-            raise Exception([])
+            raise ValueError([])
         case (*_, x):
             return x
 
@@ -89,7 +89,7 @@ class Recursion:
                     case (xs, x):
                         return [*cls.to_list(xs), x]
                     case _:
-                        raise Exception(t)
+                        raise ValueError(t)
 
             @staticmethod
             def just(x) -> tuple:
@@ -99,7 +99,7 @@ class Recursion:
             def head(cls, t: tuple) -> tuple:
                 match t:
                     case ():
-                        raise Exception(())
+                        raise ValueError(())
                     case ((), x):
                         return x
                     case (xs, _):
@@ -109,7 +109,7 @@ class Recursion:
             def tail(cls, t: tuple) -> tuple:
                 match t:
                     case ():
-                        raise Exception(())
+                        raise ValueError(())
                     case ((), _):
                         return ()
                     case (xs, x):
@@ -119,16 +119,16 @@ class Recursion:
             def init(cls, t: tuple) -> tuple:
                 match t:
                     case ():
-                        raise Exception(())
-                    case (xs, x):
+                        raise ValueError(())
+                    case (xs, _):
                         return xs
 
             @classmethod
             def last(cls, t: tuple):
                 match t:
                     case ():
-                        raise Exception(())
-                    case (xs, x):
+                        raise ValueError(())
+                    case (_, x):
                         return x
 
             @classmethod
@@ -136,7 +136,7 @@ class Recursion:
                 match t:
                     case ():
                         return True
-                    case (xs, x):
+                    case (xs, _):
                         return cls.isvalid(xs)
                     case _:
                         return False
@@ -203,7 +203,7 @@ class Recursion:
                 match t:
                     case ():
                         return True
-                    case (x, xs):
+                    case (_, xs):
                         return cls.isvalid(xs)
                     case _:
                         return False
@@ -244,7 +244,7 @@ class Recursion:
             def present(cls, decomposition: tuple) -> str:
                 match decomposition:
                     case ():
-                        return str()
+                        return ''
                     case (a, ()):
                         return str(a)
                     case (a, (b, ())):
@@ -270,7 +270,7 @@ class Recursion:
             def head(cls, t: tuple):
                 match t:
                     case ():
-                        raise Exception(())
+                        raise ValueError(())
                     case (x, _):
                         return x
 
@@ -278,7 +278,7 @@ class Recursion:
             def tail(cls, t: tuple):
                 match t:
                     case ():
-                        raise Exception(())
+                        raise ValueError(())
                     case (_, xs):
                         return xs
 
@@ -286,7 +286,7 @@ class Recursion:
             def init(cls, t: tuple):
                 match t:
                     case ():
-                        raise Exception(())
+                        raise ValueError(())
                     case (_, ()):
                         return ()
                     case (x, xs):
@@ -296,7 +296,7 @@ class Recursion:
             def last(cls, t: tuple) -> tuple:
                 match t:
                     case ():
-                        raise Exception(())
+                        raise ValueError(())
                     case (x, ()):
                         return x
                     case (_, xs):
@@ -306,7 +306,7 @@ class Recursion:
             def present_v2(cls, decomposition: tuple) -> str:
                 match decomposition:
                     case ():
-                        return str()
+                        return ''
                     case (x, ()):
                         return str(x)
                     case (x, xs):

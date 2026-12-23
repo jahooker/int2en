@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Iterator
+from collections.abc import Iterator
 
 from int2ja import CONTEXTS, Context, Lexeme, Selection, realise
 from int2ja.int2ja import LARGE_UNITS, LEXICON, MINUS

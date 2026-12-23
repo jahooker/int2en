@@ -8,9 +8,24 @@ from pathlib import Path
 from unittest.mock import patch
 
 from int2ja import CONTEXTS, LIMIT, Context, Lexeme
-from numerals import (EN, ES, ES_MILLARDO, JA, Add, AmbiguousNumeralError, Atom,
-                      Mul, Neg, ParseError, analyse, as_hundreds, compose,
-                      evaluate, parse, parse_all)
+from numerals import (
+    EN,
+    ES,
+    ES_MILLARDO,
+    JA,
+    Add,
+    AmbiguousNumeralError,
+    Atom,
+    Mul,
+    Neg,
+    ParseError,
+    analyse,
+    as_hundreds,
+    compose,
+    evaluate,
+    parse,
+    parse_all,
+)
 
 
 class Structures(unittest.TestCase):
@@ -80,9 +95,8 @@ class Structures(unittest.TestCase):
         # The current grammars spell these trees differently. Simulate a
         # grammar that returns both for one input to test the selection rule.
         alternatives = (analyse(1500, "en"), analyse(as_hundreds(compose(1500, EN)), "en"))
-        with patch("numerals.parsing.parse_all", return_value=alternatives):
-            with self.assertRaises(AmbiguousNumeralError) as caught:
-                parse("ambiguous", "en")
+        with patch("numerals.parsing.parse_all", return_value=alternatives), self.assertRaises(AmbiguousNumeralError) as caught:
+            parse("ambiguous", "en")
         self.assertEqual(caught.exception.analyses, alternatives)
 
 
@@ -233,7 +247,8 @@ class Rejection(unittest.TestCase):
 class CommandLine(unittest.TestCase):
     def cli(self, *args):
         return subprocess.run([sys.executable, "-m", "numerals", "--parse", *args],
-                              cwd=Path(__file__).parent, text=True, capture_output=True)
+                              cwd=Path(__file__).parent, text=True,
+                              capture_output=True, check=False)
 
     def test_parsing(self):
         proc = self.cli("-l", "en", "fifteen hundred", "one thousand five hundred")

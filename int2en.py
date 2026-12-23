@@ -1,7 +1,11 @@
 #!python3
-from typing import Optional, Iterable, Generator
+import sys
+from collections.abc import Generator, Iterable
+from typing import ClassVar, Optional
+
+from clitics import Ordinal as Ord
+from clitics import th
 from suffixes import teen, ty
-from clitics import Ordinal as Ord, th
 
 NumType = int
 
@@ -19,7 +23,7 @@ class Scale:
         return {100: 'hundred', 1000: 'thousand'}
 
     # million, billion, etc.
-    prefixes = {
+    prefixes: ClassVar = {
         1: 'm',
         2: 'b',
         3: 'tr',
@@ -289,7 +293,7 @@ class Writer:
         power_of_ten, name = vocabulary_item_choice_function(self.scale, i)
         q, r = self.divmod(i, power_of_ten)
         cardq = None if q == 1 and omit_initial_one else self.cardinal(q)
-        yield name if cardq is None else ' '.join((cardq, name))
+        yield name if cardq is None else f'{cardq} {name}'
         if not r: return
         yield from self.parts(r)
 
@@ -352,7 +356,7 @@ class Writer:
             case 3: return 'rd'
         return 'th'
 
-    _0_to_9 = {
+    _0_to_9: ClassVar = {
         0: {Cardinal: 'zero',   Ordinal: 'zero'   + th()},
         # 0: {Cardinal: 'nought', Ordinal: 'nought' + th()},
         1: {Cardinal: 'one',    Ordinal: 'first'       },  # Not 'oneth'
@@ -366,7 +370,7 @@ class Writer:
         9: {Cardinal: 'nine',   Ordinal: 'nine'   + th()},
     }
 
-    _10_to_19 = {
+    _10_to_19: ClassVar = {
         i: {
             Cardinal: card,
             Ordinal:  card + th(),
@@ -458,7 +462,7 @@ def demo(n: int = 10):
     print(w.phonenumberlike('07478448148'))
     print(w.bunched('004405'))
 
-    exit()
+    sys.exit()
 
 if __name__ == '__main__':
 

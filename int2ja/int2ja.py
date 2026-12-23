@@ -11,11 +11,11 @@
 from __future__ import annotations
 
 import argparse
+import itertools
 import re
 import sys
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
-from typing import Iterator, Sequence
-
 
 # 1. Composition. No spellings or pronunciation decisions here.
 
@@ -239,7 +239,7 @@ def realise(selection: Selection) -> Surface:
     words = selection.words
     parts = [word.kana for word in words]
     changes = []
-    for i, (left, right) in enumerate(zip(words, words[1:])):
+    for i, (left, right) in enumerate(itertools.pairwise(words)):
         change = _boundary(i, left, right)
         if change:
             parts[i:i + 2] = change.after
