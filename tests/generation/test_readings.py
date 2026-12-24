@@ -17,6 +17,7 @@ from numerals import (
     decompositions,
     digits,
     english,
+    prefer_dozens,
     prefer_hundreds,
     prefer_sequence,
     prefer_year,
@@ -110,6 +111,54 @@ class DecimalReadings(unittest.TestCase):
             SequenceReading((CardinalReading(Neg(Atom(1))),))
         with self.assertRaises(ValueError):
             spell(SequenceReading((CardinalReading(Add(Atom(7), Atom(4))),)), "en")
+
+
+class Dozens(unittest.TestCase):
+    def test_speakers_can_rank_the_same_count_differently(self):
+        ordinary, grouped = decompositions(12, "en", context="things")
+        self.assertEqual(ordinary, compose(12, EN))
+        self.assertEqual(list(readings(12, "en", context="things")),
+                         [CardinalReading(ordinary), CardinalReading(grouped)])
+        self.assertEqual(spell(12, "en", context="things"), "twelve")
+        self.assertEqual(spell(12, "en", context="things", preference=lambda tree: 0), "twelve")
+        self.assertEqual(spell(12, "en", context="things", preference=prefer_dozens), "a dozen")
+        self.assertEqual(spell(12, "en", preference=prefer_dozens), "twelve")
+        self.assertEqual(spell(ordinary, "en", context="things", preference=prefer_dozens), "twelve")
+        self.assertEqual(spell(grouped, "en", context="things", preference=self.fail), "a dozen")
+        with self.assertRaises(ValueError):
+            spell(grouped, "en", context="number")
+
+    def test_grouping_is_local_to_the_count(self):
+        writer = Writer(preference=prefer_dozens)
+        for total, words in [(12, "a dozen"), (24, "two dozen"), (144, "twelve dozen"),
+                             (252, "twenty-one dozen"), (1200, "one hundred dozen")]:
+            result = writer.analyse(total, context="things")
+            self.assertEqual(result.text, words)
+            self.assertEqual(result.value, total)
+            self.assertEqual(result.lexical_tree.head, english.DOZEN)
+            self.assertEqual(english.interpret(result.lexical_tree), result.tree)
+            reading = CardinalReading(result.tree)
+            self.assertIn(reading, readings(total, "en", context="things"))
+            self.assertEqual(spell(reading, "en"), words)
+            self.assertEqual(spell(result.tree, "en"), words)
+        self.assertEqual(writer.spell(12), "twelve")
+        self.assertEqual(writer.spell(12, ordinal=True), "twelfth")
+        self.assertEqual(writer.spell(112), "one hundred and twelve")
+        self.assertEqual(writer.spell(1200), "one thousand two hundred")
+        self.assertEqual(writer.spell("12", context="pairs"), "twelve")
+        self.assertEqual(writer.spell(2012, context="year"), "twenty twelve")
+
+    def test_other_counts_retain_the_ordinary_choices(self):
+        for n in (0, 6, 13, 25, 112, 1213):
+            with self.subTest(n=n):
+                self.assertEqual(list(decompositions(n, "en", context="things")),
+                                 list(decompositions(n, "en")))
+                self.assertEqual(spell(n, "en", context="things", preference=prefer_dozens),
+                                 spell(n, "en"))
+        with self.assertRaises(ValueError):
+            spell(12, "en", context="things", ordinal=True)
+        with self.assertRaises(ValueError):
+            spell(-12, "en", context="things")
 
 
 class Years(unittest.TestCase):

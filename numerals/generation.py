@@ -13,9 +13,9 @@ from .reading import Reading
 __all__ = ["analyse", "decompositions", "prefer_fewest_lexemes", "readings", "spell"]
 
 
-def decompositions(n: int, language: str) -> Iterator[Expr]:
+def decompositions(n: int, language: str, **options) -> Iterator[Expr]:
     """Yield the grammar's distinct arithmetic trees in default-first order."""
-    return get_language(language).decompositions(n)
+    return get_language(language).decompositions(n, **options)
 
 
 def readings(source: int | str, language: str, *, context: Optional[str] = None) -> Iterator[Reading]:

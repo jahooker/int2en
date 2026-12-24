@@ -448,6 +448,10 @@ class CommandLine(unittest.TestCase):
             (("en", "--context", "pairs", "004405"), "oh oh forty-four oh five"),
             (("en", "--context", "year", "1901"), "nineteen oh one"),
             (("en", "--context", "digits", "01"), "oh one"),
+            (("en", "--context", "things", "12"), "twelve"),
+            (("en", "--context", "things", "--prefer-dozens", "12", "13", "24"),
+             "a dozen\nthirteen\ntwo dozen"),
+            (("en", "--parse", "--context", "things", "two dozen"), "24 = 2 × 12"),
             (("es", "--gender", "feminine", "21"), "veintiuna"),
             (("ja", "--kanji", "-1_000"), "−千"),
         ]:
@@ -461,6 +465,7 @@ class CommandLine(unittest.TestCase):
                      ("-l", "ja", "--context", "pairs", "12"),
                      ("-l", "es", "--context", "number", "21"),
                      ("-l", "ja", "--hundreds", "1500"),
+                     ("-l", "en", "--context", "year", "--prefer-dozens", "12"),
                      ("-l", "en", "--millardo", "1000"),
                      ("--context", "number", "1"),
                      ("-l", "en", "--context", "year", "--hundreds", "1900")]:

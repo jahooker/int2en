@@ -3,13 +3,13 @@
 from importlib import import_module
 from typing import TYPE_CHECKING
 
-from .lexicon import AND, MINUS, NEGATIVE, Lexeme
+from .lexicon import A, AND, DOZEN, MINUS, NEGATIVE, Lexeme
 
 if TYPE_CHECKING:
     from .generation import generate
     from .grammar import (
         DIGIT_NAMES, EnglishAnalysis, FewestLexemes, ReadingAnalysis, alternatives, as_hundreds,
-        decompositions, lexicalise, prefer_hundreds, prefer_sequence, prefer_year, readings,
+        decompositions, lexicalise, prefer_dozens, prefer_hundreds, prefer_sequence, prefer_year, readings,
         year_readings,
     )
     from .realisation import (
@@ -30,7 +30,7 @@ _EXPORTS = {
     "generation": ("generate",),
     "grammar": (
         "DIGIT_NAMES", "EnglishAnalysis", "FewestLexemes", "ReadingAnalysis", "alternatives",
-        "as_hundreds", "decompositions", "lexicalise", "prefer_hundreds", "prefer_sequence",
+        "as_hundreds", "decompositions", "lexicalise", "prefer_dozens", "prefer_hundreds", "prefer_sequence",
         "prefer_year", "readings", "year_readings",
     ),
     "realisation": (
@@ -49,7 +49,7 @@ _EXPORTS = {
     ),
 }
 _MODULES = {name: module for module, names in _EXPORTS.items() for name in names}
-__all__ = ["AND", "Lexeme", "MINUS", "NEGATIVE", *_MODULES]
+__all__ = ["A", "AND", "DOZEN", "Lexeme", "MINUS", "NEGATIVE", *_MODULES]
 
 
 def __getattr__(name: str):

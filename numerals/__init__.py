@@ -6,7 +6,9 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from . import english, japanese, spanish
     from .analysis import Analysis
-    from .english import EN, ReadingAnalysis, as_hundreds, prefer_hundreds, prefer_sequence, prefer_year
+    from .english import (
+        EN, ReadingAnalysis, as_hundreds, prefer_dozens, prefer_hundreds, prefer_sequence, prefer_year,
+    )
     from .expressions import Add, Atom, Expr, Mul, Neg, compose, evaluate, formula, regroup
     from .generation import analyse, decompositions, prefer_fewest_lexemes, readings, spell
     from .japanese import JA
@@ -19,7 +21,7 @@ if TYPE_CHECKING:
 _EXPORTS = {
     "analysis": ("Analysis",),
     "english": (
-        "EN", "ReadingAnalysis", "as_hundreds", "prefer_hundreds", "prefer_sequence", "prefer_year",
+        "EN", "ReadingAnalysis", "as_hundreds", "prefer_dozens", "prefer_hundreds", "prefer_sequence", "prefer_year",
     ),
     "expressions": ("Add", "Atom", "Expr", "Mul", "Neg", "compose", "evaluate", "formula", "regroup",),
     "generation": ("analyse", "decompositions", "prefer_fewest_lexemes", "readings", "spell",),

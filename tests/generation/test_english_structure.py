@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from numerals import english, evaluate, prefer_hundreds, prefer_largest_unit
+from numerals import Atom, Mul, english, evaluate, prefer_hundreds, prefer_largest_unit
 from numerals.english import (
     MINUS, NEGATIVE, Lexeme, LongScale, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound,
     Writer, denote, generate, interpret, realise,
@@ -49,6 +49,23 @@ for name in ('english.realisation', 'english.generation', 'english.writer', 'par
 
 
 class Constituents(unittest.TestCase):
+    def test_a_dozen_and_one_dozen_share_an_interpretation(self):
+        ordinary, article, numeral = generate(12, context="things")
+        self.assertEqual(ordinary, Lexeme("twelve"))
+        self.assertEqual(article, NumeralPhrase(english.A, english.DOZEN))
+        self.assertEqual(numeral, NumeralPhrase(ONE, english.DOZEN))
+        self.assertEqual([realise(article), realise(numeral)], ["a dozen", "one dozen"])
+        self.assertEqual(interpret(article), Mul(Atom(1), Atom(12)))
+        self.assertEqual(interpret(article), interpret(numeral))
+        self.assertEqual(english.lexicalise(interpret(article)), article)
+        self.assertEqual(denote(article), 12)
+        with self.assertRaises(ValueError):
+            denote(english.A)
+        with self.assertRaises(ValueError):
+            NumeralPhrase(english.A, HUNDRED)
+        with self.assertRaises(ValueError):
+            realise(article, ordinal=True)
+
     def test_same_value_different_structures(self):
         ordinary = NumeralPhrase(ONE, THOUSAND, NumeralPhrase(FIVE, HUNDRED))
         hundreds = NumeralPhrase(Lexeme("fifteen"), HUNDRED)

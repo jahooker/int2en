@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
 from .clitics import Ordinal
-from .lexicon import AND, DIGIT_WORDS, ONE, TENS_WORDS, Lexeme
+from .lexicon import AND, DIGIT_WORDS, DOZEN, ONE, TENS_WORDS, Lexeme
 from .syntax import (
     LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound, UnsignedNumeral,
 )
@@ -83,6 +83,8 @@ def inflect(lexemes: tuple[Lexeme, ...], *, ordinal: bool = False) -> tuple[Word
     forms = [WordForm(item, item.lemma) for item in lexemes]
     if ordinal:
         last = lexemes[-1]
+        if last == DOZEN:
+            raise ValueError("ordinal requires an ordinary English numeral")
         forms[-1] = WordForm(last, ordinal_form(last.lemma))
     return tuple(forms)
 

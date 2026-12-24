@@ -20,6 +20,8 @@ NEGATIVE = Lexeme("negative")
 MINUS = Lexeme("minus")
 AND = Lexeme("and")
 OH = Lexeme("oh")
+A = Lexeme("a")
+DOZEN = Lexeme("dozen")
 HUNDRED = Lexeme("hundred")
 THOUSAND = Lexeme("thousand")
 

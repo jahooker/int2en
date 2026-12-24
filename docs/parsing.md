@@ -104,6 +104,23 @@ True
 
 ```
 
+In *a dozen* and *one dozen*, the coefficient has two possible forms.
+The arithmetic tree preserves the grouping. The lexical tree preserves
+the speaker's choice of words.
+The counting context accepts both *twelve* and *a dozen* regardless of
+which one the writer would choose.
+
+```pycon
+>>> parse("a dozen", "en") == parse("one dozen", "en")
+True
+>>> [formula(parse(s, "en", context="things")) for s in ("twelve", "a dozen")]
+['(1 × 10) + 2', '1 × 12']
+>>> order, = parse_all("one dozen", "en")
+>>> spell(order.tree, "en"), english.realise(order.lexical_tree)
+('a dozen', 'one dozen')
+
+```
+
 Spanish and Japanese use the [shared reconstruction algorithm](../numerals/parsing/recognition.py). It splits at the largest overt scale and recursively builds the arithmetic product and optional remainder.
 
 - [**Spanish**](../numerals/spanish/parsing.py) indexes the outputs of the existing inflection rules. *Cien* and *ciento* supply the same subtree. Bare *mil* supplies an implicit coefficient of one. In *mil millones* that whole thousand is the coefficient of *millones*.

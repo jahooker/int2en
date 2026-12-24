@@ -38,6 +38,36 @@ takes plural marking. On this account the utterance context determines
 what is being counted. The writer can still rank alternative cardinal
 readings within that context.
 
+## When would you say a dozen?
+
+Imagine two questions about the same order.
+
+| Question | Answer |
+| --- | --- |
+| How many eggs did you order? | A dozen. |
+| Which box are they in? | Box twelve. |
+
+In the first answer, *twelve* would work too. *A dozen* presents the eggs
+as a group of a familiar size. The second answer identifies a box. Saying
+*a dozen boxes* would turn the label into a count.
+
+Even with the same noun, the point of the count can change. *There were
+twelve people on the jury* reports its membership. *There were a dozen
+people at the bus stop* might be a quick estimate. Nobody need have
+arranged the people into groups. Both the exact and approximate uses are
+recorded in [Collins](https://www.collinsdictionary.com/dictionary/english/dozen).
+
+The choice can be pragmatic even when everyone agrees on the exact
+count. A customer ordering eggs might say *a dozen*. Checking the same
+carton for breakages, the customer might report that *all twelve* are
+intact. The [counting context](../README.md#count-things) makes both
+readings available. A speaker can favour the grouping with `prefer_dozens`.
+
+In *two dozen eggs*, *dozen* stays singular in form. The expression
+`2 × 12` records the grouping. The coefficient has its ordinary reading
+even in *twelve dozen*. The grammar models exact counts and leaves
+expressions such as *dozens of eggs* outside its scope.
+
 ## A Spanish comparison
 
 In *doscientos hombres* (“two hundred men”), *doscientos* is a single
@@ -71,4 +101,4 @@ as a separate noun.
   as full answers? Compare their judgements with those for *doscientos
   hombres* and *diezcientos hombres*.
 
-This note leaves the current cardinal grammars and parser unchanged.
+The questions about plural *hundreds* and *cientos* remain open.

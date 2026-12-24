@@ -60,6 +60,22 @@ assert 'numerals.japanese.parsing' not in sys.modules
         for text in ("zero hundred", "one thousand zero", "one hundred hundred", "ten thousand hundred"):
             self.assertFalse(parse_all(text, "en"), text)
 
+    def test_english_dozens(self):
+        for n in (12, 24, 144, 252, 1200, 18000):
+            for tree in decompositions(n, "en", context="things"):
+                result = analyse(tree, "en", context="things")
+                self.assertEqual(parse_all(result.text, "en"), (result,))
+                self.assertEqual(parse(result.text, "en", context="things"), tree)
+        self.assertEqual(parse("one dozen", "en"), parse("a dozen", "en"))
+        self.assertNotEqual(parse("a dozen", "en"), parse("twelve", "en"))
+        self.assertEqual(parse("twelve", "en", context="things"), compose(12, EN))
+        self.assertFalse(parse_all("twelfth", "en", context="things"))
+        self.assertFalse(parse_all("negative twelve", "en", context="things"))
+        self.assertFalse(parse_all("a dozen", "en", context="number"))
+        for text in ("a", "a hundred", "dozen", "two dozens", "zero dozen", "negative a dozen",
+                     "a dozen and one", "a dozenth", "a dozen dozen", "twenty dozen three"):
+            self.assertFalse(parse_all(text, "en"), text)
+
     def test_english_twenty_hundred(self):
         ordinary, hundreds = decompositions(2000, "en")
         self.assertEqual(parse("two thousand", "en"), ordinary)

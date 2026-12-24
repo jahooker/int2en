@@ -8,13 +8,14 @@ from ..expressions import evaluate
 from ..parsing.recognition import flags
 from .generation import generate
 from .grammar import EnglishAnalysis
-from .lexicon import AND, CARDINAL_WORDS, NEGATIVE, Lexeme
+from .lexicon import A, AND, CARDINAL_WORDS, DOZEN, NEGATIVE, Lexeme
 from .realisation import ordinal_form, render
 from .semantics import SCALE, interpret
 from .syntax import NegativePhrase, NumeralPhrase, TensCompound, UnsignedNumeral
 
-_FORMS = {word.lemma: word for word in (*CARDINAL_WORDS, *SCALE.values())}
-_ORDINALS = {ordinal_form(word): word for word in _FORMS}
+_CARDINALS = (*CARDINAL_WORDS, *SCALE.values())
+_FORMS = {word.lemma: word for word in (*_CARDINALS, A)}
+_ORDINALS = {ordinal_form(word.lemma): word.lemma for word in _CARDINALS}
 _HEADS = {word: unit for unit, word in SCALE.items()}
 
 
@@ -37,21 +38,30 @@ def _phrase(words: list[Lexeme], inverted: bool) -> UnsignedNumeral:
 
 
 def candidates(text: str, *, ordinal: Optional[bool] = None,
-               inverted: Optional[bool] = None) -> Iterator[Analysis]:
+               inverted: Optional[bool] = None, context: Optional[str] = None) -> Iterator[Analysis]:
     ordinals = flags(ordinal, "ordinal")
     orders = flags(inverted, "inverted")
     if ordinal and inverted:
         raise ValueError("inverted order is supported for cardinals only")
+    if context not in (None, "number", "things"):
+        raise ValueError(f"unknown English cardinal context {context!r}")
+    if context == "things" and ordinal:
+        raise ValueError("counting things requires a cardinal count")
     prefix = NEGATIVE.lemma + " "
     negative = text.startswith(prefix)
     words = text.removeprefix(prefix).replace("-", " ").split()
     if not words:
         return
     is_ordinal = words[-1] in _ORDINALS
-    if is_ordinal not in ordinals:
+    if is_ordinal not in ordinals or (context == "things" and is_ordinal):
         return
     if is_ordinal:
         words[-1] = _ORDINALS[words[-1]]
+    dozens = words[-1] == DOZEN.lemma
+    if context is None:
+        context = "things" if dozens else "number"
+    if dozens:
+        words.pop()
     try:
         tokens = [_FORMS[w] for w in words if w != AND.lemma]
     except KeyError:
@@ -61,12 +71,14 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
             continue
         try:
             phrase = _phrase(tokens, order)
+            if dozens:
+                phrase = NumeralPhrase(phrase, DOZEN)
             if negative:
                 phrase = NegativePhrase(NEGATIVE, phrase)
             tree = interpret(phrase)
             # Local constituents can be well formed without forming a licensed
             # whole numeral. Check the actual structure before checking spelling.
-            if phrase not in generate(evaluate(tree)):
+            if phrase not in generate(evaluate(tree), context=context):
                 continue
         except ValueError:
             continue

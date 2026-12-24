@@ -20,7 +20,7 @@ from ..reading import (
 from . import generation, grammar, realisation
 from .lexicon import MINUS, NEGATIVE, Lexeme
 from .scales import Scale, ShortScale, check_scale
-from .semantics import DIGITS, TEENS, TENS
+from .semantics import DIGITS, DOZEN_SIZE, TEENS, TENS
 from .syntax import Cardinal as CardinalPhrase, LexicalTree, NegativePhrase, SequencePhrase
 
 Source = int | Expr | str | Reading
@@ -161,13 +161,15 @@ class Writer:
             raise TypeError("ordinal must be a boolean")
         if ordinal and self.inverted:
             raise ValueError("inverted order is supported for cardinals only")
-        if isinstance(source, (str, Reading)) or context not in (None, "number"):
+        if context == "things" and (ordinal or isinstance(source, (str, DigitReading, SequenceReading))):
+            raise ValueError("counting things requires a cardinal count")
+        if isinstance(source, (str, Reading)) or context not in (None, "number", "things"):
             if ordinal:
                 raise ValueError("ordinal requires an ordinary English numeral")
             return self._analyse_reading(source, context)
 
         phrases = {}
-        tree = self._choose(source, phrases)
+        tree = self._choose(source, phrases, context=context)
         phrase = phrases[tree]
         lexemes, text, changes = self._realise(phrase, ordinal=ordinal)
         return grammar.EnglishAnalysis(tree, lexemes, text, changes, lexical_tree=phrase)
@@ -242,19 +244,22 @@ class Writer:
     def _marker(self) -> Lexeme:
         return MINUS if self.negative_strategy is minus else NEGATIVE
 
-    def _choices(self, value: int, phrases: Phrases) -> Iterable[Expr]:
+    def _choices(self, value: int, phrases: Phrases, *, context: str = "number") -> Iterable[Expr]:
         """Keep the actual constituent tree for each arithmetic projection."""
         for phrase, tree in generation.analyses(
                 value, scale=self.scale, marker=self._marker, divide=self.divmod,
-                choose=self.default_choice_function):
+                choose=self.default_choice_function, context=context):
             phrases[tree] = phrase
             yield tree
 
-    def _choose(self, value: int | Expr, phrases: Phrases) -> Expr:
+    def _choose(self, value: int | Expr, phrases: Phrases, *, context: Optional[str] = None) -> Expr:
+        if context is None:
+            grouped = grammar.in_dozens(value) and DOZEN_SIZE not in self.scale.vocabulary()
+            context = "things" if grouped else "number"
         preference = self.preference
         if type(preference) is grammar.FewestLexemes and preference.read is grammar.lexicalise:
             preference = grammar.FewestLexemes(phrases.__getitem__)
-        return prepare(value, lambda n: self._choices(n, phrases), preference)
+        return prepare(value, lambda n: self._choices(n, phrases, context=context), preference)
 
     def lexicalise(self, i: int, *, vocabulary_item_choice_function=None) -> CardinalPhrase:
         """Select a lexical tree using this writer's scale and optional initial unit."""
@@ -310,20 +315,21 @@ class Writer:
         return self.digit_names[digit]
 
     def _reading_tree(self, reading: Reading, phrases: Phrases, *,
-                      explicit: bool = False) -> LexicalTree:
+                      explicit: bool = False, context: Optional[str] = None) -> LexicalTree:
         match reading:
             case DigitReading(digit):
                 return Lexeme(self.write_digit(digit))
             case CardinalReading(expression):
                 if explicit:
-                    self._choose(expression, phrases)  # Validate without ranking.
+                    self._choose(expression, phrases, context=context)  # Validate without ranking.
                 return phrases[expression] if expression in phrases else grammar.lexicalise(expression)
             case SequenceReading(parts):
                 return SequencePhrase(tuple(
-                    self._reading_tree(part, phrases, explicit=explicit) for part in parts))
+                    self._reading_tree(part, phrases, explicit=explicit, context="number") for part in parts))
 
     def _analyse_reading(self, source: int | str | Reading, context: Optional[str]) -> grammar.ReadingAnalysis:
         phrases = {}
+        cardinal_context = "things" if context == "things" else "number"
 
         def trees(n: int):
             # Whole thousands traditionally follow the writer's cardinal preference.
@@ -331,11 +337,12 @@ class Writer:
                     and self.reading_preference is None):
                 yield self._choose(n, phrases)
             else:
-                yield from self._choices(n, phrases)
+                yield from self._choices(n, phrases, context=cardinal_context)
 
         if isinstance(source, Reading):
             reading = source
-            phrase = self._reading_tree(source, phrases, explicit=True)
+            phrase = self._reading_tree(source, phrases, explicit=True,
+                                        context=cardinal_context if context is not None else None)
         else:
             ranking = self.reading_preference
             if ranking is None and context == "year":
@@ -440,7 +447,7 @@ def analyse(source: Source, *, ordinal: bool = False, inverted: bool = False,
     writer = Writer(inverted=inverted, preference=preference, reading_preference=reading_preference)
     if not isinstance(ordinal, bool):
         raise TypeError("ordinal must be a boolean")
-    reading = isinstance(source, (str, Reading)) or context not in (None, "number")
+    reading = isinstance(source, (str, Reading)) or context not in (None, "number", "things")
     if reading or reading_preference is not None:
         if ordinal or inverted:
             raise ValueError("ordinal and inverted require an ordinary English numeral")

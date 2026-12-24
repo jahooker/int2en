@@ -5,9 +5,9 @@ from typing import Optional
 
 from ..analysis import check_magnitude
 from ..expressions import Expr, _integer
-from .lexicon import NEGATIVE, Lexeme
+from .lexicon import DOZEN, NEGATIVE, ONE, Lexeme
 from .scales import Scale, ShortScale
-from .semantics import DIGITS, EN, TEENS, TENS, interpret, scale_heads
+from .semantics import DIGITS, DOZEN_SIZE, EN, TEENS, TENS, interpret, scale_heads
 from .syntax import Cardinal, NegativePhrase, NumeralPhrase, TensCompound, UnsignedNumeral
 
 Unit = tuple[int, str]
@@ -49,14 +49,18 @@ def _small(n: int) -> UnsignedNumeral:
 
 
 def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
-                choose: ChooseUnit, initial: Optional[Unit] = None) -> Iterator[Cardinal]:
+                choose: ChooseUnit, initial: Optional[Unit] = None, *,
+                context: str = "number") -> Iterator[Cardinal]:
     """Build each reading from a single inventory of scale heads."""
     heads = scale_heads(scale)
     if scale is ShortScale:
         check_magnitude(n, max(EN) * 1000)
     else:
         _integer(n)
-    magnitude = abs(n)
+    if context == "things" and n < 0:
+        raise ValueError("expected a nonnegative count")
+    if context not in ("number", "things"):
+        raise ValueError(f"unknown English cardinal context {context!r}")
 
     def build(value: int, first: Optional[Unit] = None) -> UnsignedNumeral:
         if value < 100:
@@ -78,33 +82,42 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
         q, r = divide(value, unit)
         return NumeralPhrase(build(q), head, build(r) if r else None)
 
-    def signed(phrase: UnsignedNumeral) -> Cardinal:
-        return NegativePhrase(marker, phrase) if n < 0 else phrase
+    def unsigned(value: int) -> Iterator[UnsignedNumeral]:
+        try:
+            ordinary = build(value, initial)
+        except MissingUnit:
+            # Another construction may still be available, including a year in pairs.
+            ordinary = None
+        if ordinary is not None:
+            yield ordinary
+        if (initial is None and 1000 <= value < 10_000
+                and 100 in _choices(scale, heads, value)):
+            hundreds = build(value, (100, heads[100].lemma))
+            if hundreds != ordinary:
+                yield hundreds
 
-    try:
-        ordinary = build(magnitude, initial)
-    except MissingUnit:
-        # Another construction may still be available, including a year in pairs.
-        ordinary = None
-    if ordinary is not None:
-        yield signed(ordinary)
+    for phrase in unsigned(abs(n)):
+        yield NegativePhrase(marker, phrase) if n < 0 else phrase
 
-    if (initial is None and 1000 <= magnitude < 10_000
-            and 100 in _choices(scale, heads, magnitude)):
-        hundreds = build(magnitude, (100, heads[100].lemma))
-        if hundreds != ordinary:
-            yield signed(hundreds)
+    # Only the whole count can be grouped into dozens, never a coefficient or tail.
+    if context == "things" and n > 0 and n % DOZEN_SIZE == 0:
+        for count in unsigned(n // DOZEN_SIZE):
+            yield NumeralPhrase.dozens(count)
 
 
-def generate(n: int, *, scale: type[Scale] = ShortScale) -> Iterator[Cardinal]:
+def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number") -> Iterator[Cardinal]:
     """Yield the licensed English phrases for n in default-first order."""
-    yield from _candidates(n, scale, NEGATIVE, divmod, largest_unit)
+    yield from _candidates(n, scale, NEGATIVE, divmod, largest_unit, context=context)
+    # The emphatic variant has the same arithmetic projection as 'a dozen'.
+    if context == "things" and n == DOZEN_SIZE:
+        yield NumeralPhrase(ONE, DOZEN)
 
 
 def analyses(n: int, *, scale: type[Scale] = ShortScale, marker: Lexeme = NEGATIVE,
-             divide: Callable = divmod, choose: ChooseUnit = largest_unit) -> Iterator[tuple[Cardinal, Expr]]:
+             divide: Callable = divmod, choose: ChooseUnit = largest_unit,
+             context: str = "number") -> Iterator[tuple[Cardinal, Expr]]:
     """Project each generated phrase for callers that inspect or rank arithmetic."""
-    for phrase in _candidates(n, scale, marker, divide, choose):
+    for phrase in _candidates(n, scale, marker, divide, choose, context=context):
         yield phrase, interpret(phrase, scale=scale)
 
 

@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 
 from ..expressions import Add, Atom, Expr, Mul, Neg, evaluate
-from .lexicon import DIGIT_WORDS, TEEN_WORDS, TENS_WORDS, Lexeme
+from .lexicon import A, DIGIT_WORDS, DOZEN, TEEN_WORDS, TENS_WORDS, Lexeme
 from .scales import Scale, ShortScale, check_scale
 from .syntax import Cardinal, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound
 
@@ -21,6 +21,7 @@ _MEANINGS = {
 LEXICON = {expression: word for word, expression in _MEANINGS.items()}
 SCALE = {n: Lexeme(name) for n, name in ShortScale.vocabulary().items()}
 EN = (10, *sorted(SCALE))
+DOZEN_SIZE = 12
 _UNITS = {word: n for n, word in SCALE.items()}
 
 
@@ -35,6 +36,8 @@ def scale_heads(scale: type[Scale]) -> dict[int, Lexeme]:
         if type(n) is not int or n <= 1:
             raise ValueError(f"invalid scale unit {n!r}")
         head = Lexeme(name)
+        if head == DOZEN and n != DOZEN_SIZE:
+            raise ValueError("a dozen must denote twelve")
         if head in seen:
             raise ValueError(f"ambiguous scale head {name!r}")
         seen.add(head)
@@ -58,6 +61,9 @@ def _interpret(phrase: Cardinal, units: Mapping[Lexeme, int]) -> Expr:
         case TensCompound(tens, ones):
             return Add(_MEANINGS[tens], _MEANINGS[ones])
         case NumeralPhrase(coefficient, head, tail):
+            if head == DOZEN:
+                count = Atom(1) if coefficient == A else _interpret(coefficient, units)
+                return Mul(count, Atom(DOZEN_SIZE))
             if head not in units:
                 raise ValueError(f"unknown scale head {head.lemma!r}")
             product = Mul(_interpret(coefficient, units), Atom(units[head]))

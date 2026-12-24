@@ -170,6 +170,35 @@ An explicit tree bypasses scoring. The grammar checks that it is one of
 the admissible decompositions and preserves it. An incompatible tree raises `ValueError`. Use
 `regroup(tree, JA)` to request a new Japanese factorisation explicitly.
 
+### Count things
+
+“How many eggs did you buy?” admits both *twelve* and *a dozen*.
+“What comes after eleven?” calls for *twelve*. The integer alone cannot
+tell the writer which question you are answering.
+
+Use `context="things"` to count items. The grammar offers the ordinary
+cardinal first. For a positive multiple of twelve it also offers a
+grouping in dozens. The speaker can choose between them.
+
+```pycon
+>>> from numerals import decompositions, english, prefer_dozens, spell
+>>> [spell(t, "en") for t in decompositions(12, "en", context="things")]
+['twelve', 'a dozen']
+>>> spell(12, "en", context="things")
+'twelve'
+>>> spell(12, "en", context="things", preference=prefer_dozens)
+'a dozen'
+>>> grocer = english.Writer(preference=prefer_dozens)
+>>> [grocer.spell(n, context="things") for n in (12, 13, 24)]
+['a dozen', 'thirteen', 'two dozen']
+>>> grocer.spell(12)
+'twelve'
+
+```
+
+The [note on counting groups](docs/cardinal-and-collective-noun-constructions.md#when-would-you-say-a-dozen)
+discusses exact counts and estimates.
+
 ### Read English digit strings and years
 
 An integer supplies a value. A digit string also preserves the positions
@@ -445,6 +474,7 @@ The CLI compares all three by default. Select one language for its extra options
 ```sh
 python3 -m numerals 11 1000 10000 -1_000_000
 python3 -m numerals -l en --hundreds 1500 1905
+python3 -m numerals -l en --context things --prefer-dozens 12 13 24
 python3 -m numerals -l en --ordinal 5 12 21 201
 python3 -m numerals -l es --gender feminine 21 221 21000001
 python3 -m numerals -l es --millardo 1000000000
@@ -494,7 +524,7 @@ the text and the second shows how the writer chose it.
 
 | Language | Preferences on the writer | Context on each call |
 | --- | --- | --- |
-| [English](numerals/english/writer.py) | Arithmetic and reading preferences, scale, word order and punctuation | `ordinal` and `context` (number, digits, pairs or year) |
+| [English](numerals/english/writer.py) | Arithmetic and reading preferences, scale, word order and punctuation | `ordinal` and `context` (number, things, digits, pairs or year) |
 | [Spanish](numerals/spanish/writer.py) | Scale inventory, arithmetic preference and negative marking | `gender` (standalone, masculine or feminine) |
 | [Japanese](numerals/japanese/writer.py) | Script (`kanji`) | `context` (number, people, month, day and other counters) |
 

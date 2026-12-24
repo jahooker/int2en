@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import Optional
+from typing import Optional, TypeGuard
 
 from ..analysis import Analysis
 from ..expressions import Add, Atom, Expr, Mul, Neg, _integer, compose, evaluate, regroup
@@ -23,7 +23,7 @@ from ..reading import (
 from .generation import analyses
 from .lexicon import NEGATIVE, OH, Lexeme
 from .realisation import linearise
-from .semantics import DIGITS, EN, LEXICON, SCALE
+from .semantics import DIGITS, DOZEN_SIZE, EN, LEXICON, SCALE
 from .syntax import (
     LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound, UnsignedNumeral,
 )
@@ -68,6 +68,11 @@ def prefer_hundreds(tree: Expr) -> int:
     return int(prefer_largest_unit(tree) == 100)
 
 
+def prefer_dozens(tree: Expr) -> int:
+    """Favour counting in whole dozens when the context allows it."""
+    return int(in_dozens(tree))
+
+
 def alternatives(ordinary: Expr) -> Iterator[Expr]:
     """Offer hundreds for a whole four-digit numeral, including a negative one."""
     yield ordinary
@@ -77,22 +82,22 @@ def alternatives(ordinary: Expr) -> Iterator[Expr]:
             yield hundreds
 
 
-def decompositions(n: int) -> Iterator[Expr]:
-    """Yield the ordinary short-scale tree before any alternative."""
-    for _, expression in analyses(n):
+def decompositions(n: int, *, context: str = "number") -> Iterator[Expr]:
+    """Yield distinct short-scale trees for the requested cardinal context."""
+    for _, expression in analyses(n, context=context):
         yield expression
 
 
 def readings(source: int | str, *, context: Optional[str] = None,
-             decompose: Callable[[int], Iterable[Expr]] = decompositions) -> Iterator[Reading]:
+             decompose: Optional[Callable[[int], Iterable[Expr]]] = None) -> Iterator[Reading]:
     """Enumerate interpretations of a number, digit string or year."""
     if context is None:
         context = "digits" if isinstance(source, str) else "number"
     if not isinstance(context, str):
         raise TypeError("context must be a string")
-    if context == "number":
-        for tree in decompose(source):
-            yield CardinalReading(tree)
+    if context in ("number", "things"):
+        trees = decompositions(source, context=context) if decompose is None else decompose(source)
+        yield from map(CardinalReading, trees)
         return
     if context not in DIGIT_CONTEXTS:
         raise ValueError(f"unknown English context {context!r}")
@@ -107,7 +112,7 @@ def readings(source: int | str, *, context: Optional[str] = None,
     if context == "pairs":
         yield grouped_reading(text, lambda n: compose(n, EN), step=2)
         return
-    yield from year_readings(text, decompose)
+    yield from year_readings(text, decompositions if decompose is None else decompose)
 
 
 def year_readings(text: str, decompose: Callable[[int], Iterable[Expr]]) -> Iterator[Reading]:
@@ -140,6 +145,10 @@ def prefer_year(reading: Reading) -> int:
     return 0
 
 
+def in_dozens(tree: int | Expr) -> TypeGuard[Mul]:
+    return isinstance(tree, Mul) and tree.right == Atom(DOZEN_SIZE)
+
+
 def lexicalise(tree: Expr | Reading, *, scale: Mapping[int, Lexeme] = SCALE,
                digit_names: Mapping[str, Lexeme] = DIGIT_NAMES) -> LexicalTree:
     """Select a lexical tree before choosing word order or inflection."""
@@ -150,6 +159,8 @@ def lexicalise(tree: Expr | Reading, *, scale: Mapping[int, Lexeme] = SCALE,
         return digit_names[tree.digit]
     if isinstance(tree, CardinalReading):
         tree = tree.expression
+    if in_dozens(tree) and DOZEN_SIZE not in scale:
+        return NumeralPhrase.dozens(_magnitude(tree.left, scale))
     if isinstance(tree, Neg):
         return NegativePhrase(NEGATIVE, _magnitude(tree.operand, scale))
     return _magnitude(tree, scale)

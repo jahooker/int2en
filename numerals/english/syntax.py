@@ -5,7 +5,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Optional
 
-from .lexicon import AND, CARDINAL_WORDS, DIGIT_WORDS, MINUS, NEGATIVE, OH, TENS_WORDS, ZERO, Lexeme
+from .lexicon import (
+    A, AND, CARDINAL_WORDS, DIGIT_WORDS, DOZEN, MINUS, NEGATIVE, OH, ONE, TENS_WORDS, ZERO, Lexeme,
+)
 
 
 @dataclass(frozen=True)
@@ -28,9 +30,19 @@ class NumeralPhrase:
     head: Lexeme
     tail: Optional[UnsignedNumeral] = None
 
+    @classmethod
+    def dozens(cls, count: UnsignedNumeral) -> NumeralPhrase:
+        """Use the article for a single group by default."""
+        return cls(A if count == ONE else count, DOZEN)
+
     def __post_init__(self):
-        if not isinstance(self.head, Lexeme) or self.head in (*CARDINAL_WORDS, AND, NEGATIVE, MINUS, OH):
+        if not isinstance(self.head, Lexeme) or self.head in (*CARDINAL_WORDS, A, AND, NEGATIVE, MINUS, OH):
             raise ValueError("expected a scale head")
+        if self.head == DOZEN:
+            if self.tail is not None:
+                raise ValueError("expected whole dozens")
+            if self.coefficient == A:
+                return
         _require_positive(self.coefficient)
         if self.tail is not None:
             _require_positive(self.tail)
