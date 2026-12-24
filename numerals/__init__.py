@@ -22,6 +22,7 @@ from .japanese import JA
 from .parsing import AmbiguousNumeralError, ParseError, parse, parse_all
 from .preferences import Preference, prefer_hundreds, prefer_largest_unit, select
 from .reading import CardinalReading, DigitReading, Reading, ReadingPreference, SequenceReading, digits
+from .trees import Tree, map_tree
 from .spanish import ES, ES_MILLARDO
 
 __all__ = [
@@ -44,6 +45,7 @@ __all__ = [
     "ReadingAnalysis",
     "ReadingPreference",
     "SequenceReading",
+    "Tree",
     "analyse",
     "as_hundreds",
     "compose",
@@ -52,6 +54,7 @@ __all__ = [
     "english",
     "evaluate",
     "formula",
+    "map_tree",
     "japanese",
     "parse",
     "parse_all",

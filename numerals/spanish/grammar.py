@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Optional
+from typing import TYPE_CHECKING, Optional, TypeAlias, TypeVar, Union, cast
 
 from .converter import Scale
 from .lexicon import (
@@ -18,6 +18,7 @@ from .lexicon import (
     tens,
 )
 
+from .. import trees
 from ..analysis import Analysis, check_magnitude
 from ..expressions import Add, Atom, Expr, Mul, Neg, compose
 
@@ -27,33 +28,52 @@ class Lexeme:
     lemma: str
 
 
-@dataclass(frozen=True)
-class TensCompound:
-    """The two lexemes in 'treinta y uno'. 'Veintiuno' is a single lexeme."""
-
-    tens: Lexeme
-    units: Lexeme
+T = TypeVar("T")
+U = TypeVar("U")
 
 
 @dataclass(frozen=True)
-class NumeralPhrase:
+class TensCompound(trees.Compound[T]):
+    """Tens and units, both single leaves."""
+
+
+@dataclass(frozen=True)
+class NumeralPhrase(trees.Headed[T, "Optional[Unsigned[T]]", "Unsigned[T]"]):
     """Bare mil and lexical hundreds such as quinientos have no overt coefficient."""
 
-    coefficient: Optional[UnsignedNumeral]
-    head: Lexeme
-    tail: Optional[UnsignedNumeral] = None
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.coefficient is not None:
+            trees.require_child("coefficient", self.coefficient, NumeralPhrase, TensCompound)
+        if self.tail is not None:
+            trees.require_child("tail", self.tail, NumeralPhrase, TensCompound)
 
 
-UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase
+Unsigned: TypeAlias = Union[T, TensCompound[T], NumeralPhrase[T]]
 
 
 @dataclass(frozen=True)
-class NegativePhrase:
-    marker: Lexeme
-    complement: UnsignedNumeral
+class NegativePhrase(trees.Signed[T, "Unsigned[T]"]):
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        trees.require_child("complement", self.complement, NumeralPhrase, TensCompound)
 
 
-LexicalTree = UnsignedNumeral | NegativePhrase
+Tree: TypeAlias = Union[Unsigned[T], NegativePhrase[T]]
+
+if TYPE_CHECKING:
+    UnsignedNumeral: TypeAlias = Unsigned[Lexeme]
+    LexicalTree: TypeAlias = Tree[Lexeme]
+else:
+    # Keep the concrete aliases usable with isinstance on all supported Pythons.
+    UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase
+    LexicalTree = UnsignedNumeral | NegativePhrase
+
+
+def map_tree(f: Callable[[T], U], tree: Tree[T]) -> Tree[U]:
+    """The shared traversal preserves every Spanish constructor."""
+    trees.require_child("Spanish root", tree, NumeralPhrase, TensCompound, NegativePhrase)
+    return cast(Tree[U], trees.map_tree(f, tree))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -124,7 +144,7 @@ def _magnitude(tree: Expr) -> UnsignedNumeral:
             raise ValueError("unrecognised Spanish constituent")
 
 
-def _scale_phrase(q: Expr, unit: int, tail: Optional[UnsignedNumeral] = None) -> NumeralPhrase:
+def _scale_phrase(q: Expr, unit: int, tail: Optional[UnsignedNumeral] = None) -> NumeralPhrase[Lexeme]:
     head = SCALE[unit]
     coefficient = None if head == MIL and q == Atom(1) else _magnitude(q)
     return NumeralPhrase(coefficient, head, tail)
@@ -140,32 +160,36 @@ class Occurrence:
     plural: bool = False
 
 
-def linearise(tree: LexicalTree, *, gender: str = "standalone") -> tuple[Occurrence, ...]:
-    """Supply y and keep the agreement of each coefficient local to its head."""
-    match tree:
+def agree(tree: Tree[Lexeme], *, gender: str = "standalone") -> Tree[Occurrence]:
+    """Descend with the enclosing gender. A coefficient gets its own local context."""
+    if gender not in GENDERS:
+        raise ValueError("gender must be standalone, masculine or feminine")
+
+    if isinstance(tree, NegativePhrase):
+        marker = Occurrence(tree.marker, gender) if tree.marker == NEGATIVO else Occurrence(tree.marker)
+        return NegativePhrase(marker, _agree_unsigned(tree.complement, gender))
+    return _agree_unsigned(tree, gender)
+
+
+def _agree_unsigned(node: Unsigned[Lexeme], context: str) -> Unsigned[Occurrence]:
+    match node:
         case Lexeme():
-            return (Occurrence(tree, gender),)
-        case NegativePhrase(marker, complement):
-            words = linearise(complement, gender=gender)
-            if marker == NEGATIVO:
-                return (*words, Occurrence(marker, gender))
-            return (Occurrence(marker), *words)
+            return Occurrence(node, context)
         case TensCompound(tens, units):
-            return (Occurrence(tens), Occurrence(AND), Occurrence(units, gender))
+            return TensCompound(Occurrence(tens), Occurrence(units, context))
         case NumeralPhrase(coefficient, head, tail):
             if coefficient is None:
-                phrase = (Occurrence(head, gender, continuing=tail is not None),)
+                prefix = None
+                item = Occurrence(head, context, continuing=tail is not None)
             else:
                 # Feminine agreement passes through mil, but millón is masculine.
-                agreement = "feminine" if head == MIL and gender == "feminine" else "masculine"
-                prefix = linearise(coefficient, gender=agreement)
-                plural = head in PLURALS and coefficient != ONE
-                phrase = (*prefix, Occurrence(head, plural=plural))
-            if tail is None:
-                return phrase
-            return (*phrase, *linearise(tail, gender=gender))
+                gender = "feminine" if head == MIL and context == "feminine" else "masculine"
+                prefix = _agree_unsigned(coefficient, gender)
+                item = Occurrence(head, plural=head in PLURALS and coefficient != ONE)
+            suffix = None if tail is None else _agree_unsigned(tail, context)
+            return NumeralPhrase(prefix, item, suffix)
         case _:
-            raise TypeError("expected a Spanish lexical tree")
+            raise TypeError("expected an unsigned Spanish lexical tree")
 
 
 @dataclass(frozen=True)
@@ -199,6 +223,50 @@ def inflect(occurrences: tuple[Occurrence, ...]) -> tuple[WordForm, ...]:
     return tuple(inflect_one(item) for item in occurrences)
 
 
+def inflect_tree(tree: Tree[Occurrence]) -> Tree[WordForm]:
+    """Apply the same rule as the parser and tuple API, once per lexical position."""
+    return map_tree(inflect_one, tree)
+
+
+W = TypeVar("W", Occurrence, WordForm)
+_Y = Occurrence(AND)
+_Y_FORM = inflect_one(_Y)
+
+
+def _ordered(tree: Tree[W], conjunction: W) -> Iterator[W]:
+    """Supply y and position the sign only here."""
+    match tree:
+        case NegativePhrase(marker, complement):
+            if marker.lexeme == NEGATIVO:
+                yield from _ordered(complement, conjunction)
+                yield marker
+            else:
+                yield marker
+                yield from _ordered(complement, conjunction)
+        case NumeralPhrase(coefficient, head, tail):
+            if coefficient is not None:
+                yield from _ordered(coefficient, conjunction)
+            yield head
+            if tail is not None:
+                yield from _ordered(tail, conjunction)
+        case TensCompound(tens, units):
+            yield tens
+            yield conjunction
+            yield units
+        case _:
+            yield tree
+
+
+def linearise(tree: LexicalTree, *, gender: str = "standalone") -> tuple[Occurrence, ...]:
+    """Compatibility view for callers that want the ordered occurrences."""
+    return tuple(_ordered(agree(tree, gender=gender), _Y))
+
+
+def linearise_forms(tree: Tree[WordForm]) -> tuple[WordForm, ...]:
+    """Order an inflected phrase or subtree without reassigning agreement."""
+    return tuple(_ordered(tree, _Y_FORM))
+
+
 def orthography(words: tuple[WordForm, ...]) -> str:
     return " ".join(word.form for word in words)
 
@@ -206,8 +274,8 @@ def orthography(words: tuple[WordForm, ...]) -> str:
 def analyse_tree(tree: Expr, *, gender: str, negative: Lexeme) -> SpanishAnalysis:
     """Realise a selected tree with the agreement required by this utterance."""
     lexical_tree = lexicalise(tree, negative=negative)
-    occurrences = linearise(lexical_tree, gender=gender)
-    words = inflect(occurrences)
+    occurrences = agree(lexical_tree, gender=gender)
+    words = linearise_forms(inflect_tree(occurrences))
     changes = tuple(f"{w.lexeme.lemma} → {w.form} ({w.reason})" for w in words if w.reason)
     return SpanishAnalysis(tree, tuple(w.lexeme.lemma for w in words),
                            orthography(words), changes, lexical_tree=lexical_tree)

@@ -298,7 +298,7 @@ strings. Use `.lexical_tree` to inspect their roles before ordering.
 ### Inspect a Spanish numeral phrase
 
 In *veintiún mil veintiuno*, the coefficient of *mil* and the tail are
-the same lexeme. Linearisation records the local agreement of each
+the same lexeme. Agreement builds a new tree with a gender for each
 occurrence. Inflection then shortens the first *veintiuno* to *veintiún*.
 
 ```pycon
@@ -306,11 +306,13 @@ occurrence. Inflection then shortens the first *veintiuno* to *veintiún*.
 >>> phrase = analyse(21_021, "es").lexical_tree
 >>> phrase.coefficient, phrase.head, phrase.tail
 (Lexeme(lemma='veintiuno'), Lexeme(lemma='mil'), Lexeme(lemma='veintiuno'))
->>> items = spanish.linearise(phrase)
->>> items[0].gender, items[2].gender
+>>> items = spanish.agree(phrase)
+>>> items.coefficient.gender, items.tail.gender
 ('masculine', 'standalone')
->>> spanish.orthography(spanish.inflect(items))
+>>> forms = spanish.inflect_tree(items)
+>>> spanish.orthography(spanish.linearise_forms(forms))
 'veintiún mil veintiuno'
+>>> # The ordered occurrence and tuple inflection APIs are also available.
 >>> feminine = spanish.linearise(phrase, gender="feminine")
 >>> spanish.orthography(spanish.inflect(feminine))
 'veintiuna mil veintiuna'
@@ -785,8 +787,9 @@ The [experiments](experiments/) explore alternative representations of integers.
 
 The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. Generation and parsing cover complete signed integer expressions in these grammars. The parser does not extract numbers from running prose or accept arbitrary dialectal variants. The existing converters and [decimal decomposition experiments](experiments/decompose10.py) can be used independently.
 
-The design note [Should `LexicalTree` be `Tree[Lexeme]`?](docs/lexical-trees.md)
-explores a possible way to preserve grammatical roles through inflection.
+[Generic grammatical trees](docs/lexical-trees.md) explains the shared
+`map_tree` operation, the constructors available in each language and
+where each grammar linearises its tree.
 
 ## Python version support
 
@@ -800,12 +803,11 @@ give users time to upgrade, although CPython has ended support for it.
 
 ## Running the tests
 
-From the repository root, run the unit tests, the examples in this README
-and the examples in the Japanese module in separate commands.
+Run the tests and documentation examples from the repository root.
 
 ```sh
 python3 -m unittest discover -v
-python3 -m doctest README.md
+python3 -m doctest README.md docs/lexical-trees.md
 python3 -m doctest numerals/japanese/realisation.py
 ```
 

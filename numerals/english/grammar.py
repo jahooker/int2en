@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import Generic, Optional, TypeVar
+from typing import TYPE_CHECKING, Generic, Optional, TypeAlias, TypeVar, Union, cast
 
+from .. import trees
 from ..analysis import Analysis, check_magnitude
 from ..expressions import Add, Atom, Expr, Mul, Neg, _integer, as_hundreds, compose, evaluate
 from ..preferences import prefer_hundreds
@@ -30,38 +31,61 @@ class Lexeme:
     lemma: str
 
 
-@dataclass(frozen=True)
-class TensCompound:
-    """e.g. "twenty one"."""
-
-    tens: Lexeme
-    units: Lexeme
+T = TypeVar("T")
+U = TypeVar("U")
 
 
 @dataclass(frozen=True)
-class NumeralPhrase:
-    """e.g. "five hundred and six", whose head is "hundred" and whose tail is "six"."""
-
-    coefficient: UnsignedNumeral
-    head: Lexeme
-    tail: Optional[UnsignedNumeral] = None
-
-
-UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase
+class TensCompound(trees.Compound[T]):
+    """Tens and units, both single leaves."""
 
 
 @dataclass(frozen=True)
-class NegativePhrase:
-    marker: Lexeme
-    complement: UnsignedNumeral
+class NumeralPhrase(trees.Headed[T, "Unsigned[T]", "Unsigned[T]"]):
+    """In five hundred and six, five is the coefficient and six is the tail."""
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        trees.require_child("coefficient", self.coefficient, NumeralPhrase, TensCompound)
+        if self.tail is not None:
+            trees.require_child("tail", self.tail, NumeralPhrase, TensCompound)
+
+
+Unsigned: TypeAlias = Union[T, TensCompound[T], NumeralPhrase[T]]
 
 
 @dataclass(frozen=True)
-class SequencePhrase:
-    parts: tuple[LexicalTree, ...]
+class NegativePhrase(trees.Signed[T, "Unsigned[T]"]):
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        trees.require_child("complement", self.complement, NumeralPhrase, TensCompound)
 
 
-LexicalTree = UnsignedNumeral | NegativePhrase | SequencePhrase
+@dataclass(frozen=True)
+class SequencePhrase(trees.Grouped[T, "SequencePart[T]"]):
+    def __post_init__(self) -> None:
+        if not isinstance(self.parts, tuple) or not self.parts:
+            raise ValueError("a sequence requires a non-empty tuple of parts")
+        for part in self.parts:
+            trees.require_child("sequence part", part, NumeralPhrase, TensCompound, SequencePhrase)
+
+
+SequencePart: TypeAlias = Union[Unsigned[T], SequencePhrase[T]]
+Tree: TypeAlias = Union[Unsigned[T], NegativePhrase[T], SequencePhrase[T]]
+
+if TYPE_CHECKING:
+    UnsignedNumeral: TypeAlias = Unsigned[Lexeme]
+    LexicalTree: TypeAlias = Tree[Lexeme]
+else:
+    # Keep the concrete aliases usable with isinstance on all supported Pythons.
+    UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase
+    LexicalTree = UnsignedNumeral | NegativePhrase | SequencePhrase
+
+
+def map_tree(f: Callable[[T], U], tree: Tree[T]) -> Tree[U]:
+    """The shared traversal preserves every English constructor."""
+    trees.require_child("English root", tree, NumeralPhrase, TensCompound, NegativePhrase, SequencePhrase)
+    return cast(Tree[U], trees.map_tree(f, tree))
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -210,9 +234,6 @@ def _magnitude(tree: Expr, scale: Mapping[int, Lexeme]) -> UnsignedNumeral:
             return NumeralPhrase(_magnitude(q, scale), scale[unit])
         case _:
             raise ValueError("unrecognised English constituent")
-
-
-T = TypeVar("T")
 
 
 @dataclass(frozen=True)

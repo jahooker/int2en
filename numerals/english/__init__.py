@@ -20,6 +20,8 @@ from .grammar import (
     ReadingAnalysis,
     SequencePhrase,
     TensCompound,
+    Tree,
+    Unsigned,
     UnsignedNumeral,
     WordForm,
     alternatives,
@@ -27,6 +29,7 @@ from .grammar import (
     inflect,
     lexicalise,
     linearise,
+    map_tree,
     ordinal_form,
     orthography,
     prefer_sequence,
@@ -40,6 +43,7 @@ from .writer import (
 )
 
 __all__ = [
+    "Tree", "Unsigned", "map_tree",
     "AND", "DIGIT_NAMES", "DIGITS", "EN", "LEXICON", "MINUS", "SCALE", "TEENS", "TENS",
     "EnglishAnalysis", "FewestLexemes", "Lexeme", "LexicalTree", "Lineariser", "NegativePhrase",
     "NumeralPhrase", "ReadingAnalysis", "SequencePhrase", "TensCompound", "UnsignedNumeral",

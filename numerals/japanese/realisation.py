@@ -11,8 +11,11 @@
 from __future__ import annotations
 
 import itertools
+from collections.abc import Callable
 from dataclasses import dataclass, field
-from typing import Optional
+from typing import TYPE_CHECKING, Generic, Optional, TypeAlias, TypeVar, Union, cast
+
+from numerals import trees
 
 # 1. Composition. No spellings or pronunciation decisions here.
 
@@ -65,54 +68,80 @@ def compose(n: int) -> Composition:
 
 # 2. Lexical selection. Store the ordinary reading alongside its spelling.
 
+T = TypeVar("T")
+U = TypeVar("U")
+
+
 @dataclass(frozen=True)
-class _LexicalNode:
+class _Noted:
     # Selection notes explain a choice without changing lexical identity.
     note: str = field(default="", kw_only=True, compare=False, repr=False)
 
-    @property
-    def words(self) -> tuple[Lexeme, ...]:
-        """The ordered lexemes, for callers inspecting the original selection."""
-        return linearise(self)
-
 
 @dataclass(frozen=True)
-class Lexeme(_LexicalNode):
+class Lexeme(_Noted):
     kanji: str
     kana: str
 
-
-class _Phrase(_LexicalNode):
     @property
-    def kanji(self) -> str:
+    def words(self) -> tuple[Lexeme, ...]:
+        return (self,)
+
+
+class _Phrase(_Noted, Generic[T]):
+    @property
+    def words(self) -> tuple[T, ...]:
+        return linearise(cast(Tree[T], self))
+
+    @property
+    def kanji(self: _Phrase[Lexeme]) -> str:
         return orthography(self.words)
 
 
 @dataclass(frozen=True)
-class NumeralPhrase(_Phrase):
+class NumeralPhrase(trees.Headed[T, "Optional[Unsigned[T]]", "Unsigned[T]"], _Phrase[T]):
     """In 十二 the head is 十, the tail is 二 and the coefficient is silent."""
 
-    coefficient: Optional[UnsignedNumeral]
-    head: Lexeme
-    tail: Optional[UnsignedNumeral] = None
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        if self.coefficient is not None:
+            trees.require_child("coefficient", self.coefficient, NumeralPhrase)
+        if self.tail is not None:
+            trees.require_child("tail", self.tail, NumeralPhrase)
 
 
-UnsignedNumeral = Lexeme | NumeralPhrase
-
-
-@dataclass(frozen=True)
-class CounterPhrase(_Phrase):
-    numeral: UnsignedNumeral
-    counter: Lexeme
+Unsigned: TypeAlias = Union[T, NumeralPhrase[T]]
 
 
 @dataclass(frozen=True)
-class NegativePhrase(_Phrase):
-    marker: Lexeme
-    complement: UnsignedNumeral
+class NegativePhrase(trees.Signed[T, "Unsigned[T]"], _Phrase[T]):
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        trees.require_child("complement", self.complement, NumeralPhrase)
 
 
-LexicalTree = UnsignedNumeral | CounterPhrase | NegativePhrase
+@dataclass(frozen=True)
+class CounterPhrase(trees.Counted[T, "Unsigned[T]"], _Phrase[T]):
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        trees.require_child("numeral", self.numeral, NumeralPhrase)
+
+
+Tree: TypeAlias = Union[Unsigned[T], NegativePhrase[T], CounterPhrase[T]]
+
+if TYPE_CHECKING:
+    UnsignedNumeral: TypeAlias = Unsigned[Lexeme]
+    LexicalTree: TypeAlias = Tree[Lexeme]
+else:
+    # Keep the concrete aliases usable with isinstance on all supported Pythons.
+    UnsignedNumeral = Lexeme | NumeralPhrase
+    LexicalTree = UnsignedNumeral | NegativePhrase | CounterPhrase
+
+
+def map_tree(f: Callable[[T], U], tree: Tree[T]) -> Tree[U]:
+    """The shared traversal preserves every Japanese constructor."""
+    trees.require_child("Japanese root", tree, NumeralPhrase, NegativePhrase, CounterPhrase)
+    return cast(Tree[U], trees.map_tree(f, tree))
 
 
 MINUS = Lexeme("−", "まいなす")
@@ -216,11 +245,9 @@ def lexicalise(tree: Composition, *, context: str = "number") -> LexicalTree:
 
 # 3. Linearisation and spelling. Sound changes leave the kanji untouched.
 
-def linearise(tree: LexicalTree) -> tuple[Lexeme, ...]:
-    """Order the selected lexemes before applying any sound rules."""
+def linearise(tree: Tree[T]) -> tuple[T, ...]:
+    """Japanese order depends only on grammatical roles, even for mapped leaves."""
     match tree:
-        case Lexeme():
-            return (tree,)
         case NegativePhrase(marker, complement):
             return (marker, *linearise(complement))
         case CounterPhrase(numeral, counter):
@@ -230,7 +257,8 @@ def linearise(tree: LexicalTree) -> tuple[Lexeme, ...]:
             suffix = linearise(tail) if tail is not None else ()
             return (*prefix, head, *suffix)
         case _:
-            raise TypeError("expected a Japanese lexical tree")
+            trees.require_child("Japanese leaf", tree)
+            return (tree,)
 
 
 def orthography(words: tuple[Lexeme, ...]) -> str:

@@ -16,13 +16,18 @@ from .realisation import (
     Place,
     Selection,
     Surface,
+    Tree,
+    Unsigned,
+    UnsignedNumeral,
     linearise,
+    map_tree,
     orthography,
     realise,
 )
 from .writer import Writer, analyse, spell
 
 __all__ = [
+    "Tree", "Unsigned", "UnsignedNumeral", "map_tree",
     "CONTEXTS", "JA", "LIMIT", "UNITS", "Change", "Composition", "Context",
     "CounterPhrase", "JapaneseAnalysis", "Lexeme", "LexicalTree", "NegativePhrase",
     "NumeralPhrase", "Place", "Selection", "Surface", "Writer", "analyse", "decompositions",
