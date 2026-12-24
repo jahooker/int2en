@@ -1,4 +1,4 @@
-# Numerals in natural language
+# Numerals
 
 Convert integers to words, [read English digit strings and years](#read-english-digit-strings-and-years)
 and inspect how languages construct numerals.
@@ -7,7 +7,7 @@ Use the [shared interface](#experiment-with-the-trees) to compare readings,
 structure, or use the [individual converters](#individual-converters) for
 English years, Spanish cardinals and Japanese counters.
 
-# Currently supported languages:
+## Supported languages
 
 - English
 - Spanish
@@ -455,7 +455,7 @@ python3 -m numerals --parse -l ja --context age はたち 二十一歳
 - **Japanese** uses [a segmenter](numerals/_japanese_forms.py) built from the kanji and the surface parts produced by the existing sound rules. In ろっぴゃく, ろっ contributes six and ぴゃく contributes the scale hundred. The segmenter tries all matching prefixes and bounds the search by the four available four-digit groups.
 
 The Japanese parser reads the current counter definitions on each call. You can
-[add a counter](int2ja/README.md#inspect-or-extend-the-model) after importing
+[add a counter](docs/japanese.md#inspect-or-extend-the-model) after importing
 `numerals`. If a whole word such as はたち shares a reading with another entry
 or with a regular counter construction, `parse_all()` returns every matching
 analysis. Use `parse()` when you expect a single tree.
@@ -601,7 +601,7 @@ compatibility, `digitwise(101)` reads each group as a cardinal, giving
 *one zero one*. `phonenumberlike("101")` uses the digit names and gives
 *one oh one*. Pass `reading_preference` to `Writer` to rank year readings.
 
-The [notes on English numerals](int2en.md) explore how to decompose an
+The [notes on English numerals](docs/english.md) explore how to decompose an
 integer into digits.
 
 ### Spanish
@@ -660,7 +660,7 @@ python3 -m int2ja --both --context age 20 21
 python3 -m int2ja --explain 3608
 ```
 
-The [Japanese converter guide](int2ja/README.md) lists the ranges for each
+The [Japanese converter guide](docs/japanese.md) lists the ranges for each
 context and explains how to inspect the derivation in Python.
 
 ## Implementation and scope
@@ -669,11 +669,11 @@ context and explains how to inspect the derivation in Python.
 - [Analysis](numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. Only Japanese provides both a spelling and a pronunciation.
 - [English](numerals/english.py) supplies the vocabulary, lexical trees, linearisation and [ordinal rules](clitics.py) for both interfaces. [Writer](int2en.py) configures the [scale](scales.py) and how the parts are joined. The British grammar in `numerals` uses the short scale and inserts *and* before an additive remainder below 100. It supports inverted order for cardinals.
 - [Spanish](numerals/spanish.py) reuses the [Spanish lexicon](int2es.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` to compose a tree with that unit, or pass `millardo=True` when spelling an integer.
-- [Japanese](numerals/japanese.py) translates arithmetic nodes directly to [Place](int2ja/int2ja.py) and shares its lexical trees, linearisation and [sound rules](int2ja/README.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
+- [Japanese](numerals/japanese.py) translates arithmetic nodes directly to [Place](int2ja/int2ja.py) and shares its lexical trees, linearisation and [sound rules](docs/japanese.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
 
-The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. Generation and parsing cover complete signed integer expressions in these grammars. The parser does not extract numbers from running prose or accept arbitrary dialectal variants. The existing converters and [decimal decomposition experiments](decompose10.py) can be used independently.
+The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. Generation and parsing cover complete signed integer expressions in these grammars. The parser does not extract numbers from running prose or accept arbitrary dialectal variants. The existing converters and [decimal decomposition experiments](experiments/decompose10.py) can be used independently.
 
-The design note [Should `LexicalTree` be `Tree[Lexeme]`?](lexical-trees.md)
+The design note [Should `LexicalTree` be `Tree[Lexeme]`?](docs/lexical-trees.md)
 explores a possible way to preserve grammatical roles through inflection.
 
 ## Python version support

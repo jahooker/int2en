@@ -5,8 +5,8 @@ structure through a second stage of realisation.
 
 ## What would the type parameter represent?
 
-The [English](numerals/english.py), [Spanish](numerals/spanish.py) and
-[Japanese](int2ja/int2ja.py) grammars each define a lexical tree. In all
+The [English](../numerals/english.py), [Spanish](../numerals/spanish.py) and
+[Japanese](../int2ja/int2ja.py) grammars each define a lexical tree. In all
 three, the type of a constituent tells us how its parts are related, and
 the leaves are lexemes. Could we vary the type of the leaves while keeping
 those relationships intact?
@@ -43,7 +43,7 @@ another numeral. Each language could still constrain its own trees. Bare
 Spanish *mil* and Japanese 千 allow an absent coefficient. Japanese also
 has a `CounterPhrase`, as in 二十一歳, whereas 二十歳 is a single lexeme.
 
-The [arithmetic expression](numerals/expressions.py) would remain separate.
+The [arithmetic expression](../numerals/expressions.py) would remain separate.
 Lexicalisation can change the shape of a tree. For example, English
 *eleven* realises the entire expression `(1 × 10) + 1` as one lexeme.
 

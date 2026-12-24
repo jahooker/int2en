@@ -2,7 +2,7 @@ import re
 import unittest
 from pathlib import Path
 
-from decompose10 import Recursion, decompose_to_list, present_list, present_list_v2
+from experiments.decompose10 import Recursion, decompose_to_list, present_list, present_list_v2
 
 
 class Decomposition(unittest.TestCase):
@@ -23,7 +23,7 @@ class Decomposition(unittest.TestCase):
             self.assertIs(model.isvalid((1, 2)), False)
 
     def test_documented_decompositions(self):
-        text = (Path(__file__).resolve().parents[1] / 'int2en.md').read_text(encoding='utf-8')
+        text = (Path(__file__).resolve().parents[1] / 'docs' / 'english.md').read_text(encoding='utf-8')
         examples = re.findall(r'^```python\n(.*?)^```', text, re.MULTILINE | re.DOTALL)
         self.assertEqual(len(examples), 2)
         for index, source in enumerate(examples):

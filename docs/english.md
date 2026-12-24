@@ -1,4 +1,4 @@
-# Int2En
+# English cardinal numerals
 
 Let's think about the language of English cardinal numbers (integers).
 
@@ -24,7 +24,7 @@ However, that would be to assume that there is just one way of pronouncing each 
 That is not so, as can be demonstrated with cases like 1,500, which one may pronounce either as "one thousand, five hundred", or as "fifteen hundred".
 Still, it is probably worth writing a function that takes integers to a "standard" pronunciation, or to a choice of pronunciations.
 
-# Decomposing an integer
+## Decomposing an integer
 
 Let us begin with a relatively simple problem: that of decomposing an integer into a sum of powers of 10.
 In base 10, this means enumerating the digits of that integer.
