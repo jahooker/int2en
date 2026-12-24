@@ -178,9 +178,8 @@ the admissible decompositions and preserves it. An incompatible tree raises `Val
 tell the writer which question you are answering.
 
 Use `context="things"` to count items. The grammar offers the ordinary
-cardinal first. The preference `prefer_dozens` selects *half a dozen*
-for six, *a dozen and a half* for eighteen and whole dozens for positive
-multiples of twelve.
+cardinal first. For any positive multiple of six, `prefer_dozens` selects
+a count in whole or half dozens.
 
 ```pycon
 >>> from numerals import decompositions, english, prefer_dozens, spell
@@ -191,16 +190,16 @@ multiples of twelve.
 >>> spell(12, "en", context="things", preference=prefer_dozens)
 'a dozen'
 >>> grocer = english.Writer(preference=prefer_dozens)
->>> [grocer.spell(n, context="things") for n in (6, 12, 18, 24)]
-['half a dozen', 'a dozen', 'a dozen and a half', 'two dozen']
+>>> [grocer.spell(n, context="things") for n in (6, 12, 18, 24, 30)]
+['half a dozen', 'a dozen', 'a dozen and a half', 'two dozen', 'two and a half dozen']
 >>> grocer.spell(12)
 'twelve'
 
 ```
 
-For 18, the speaker can also say *one and a half dozen*. Both ways of
-counting in dozens share an arithmetic tree. Use `english.generate` to
-see the distinct phrases.
+For 18, the writer favours *a dozen and a half*. From 30 onwards, it
+puts *and a half* before *dozen*. Both word orders share an arithmetic
+tree. Use `english.generate` to see the distinct phrases.
 
 ```pycon
 >>> ordinary, postposed, mixed = english.generate(18, context="things")
@@ -208,6 +207,8 @@ see the distinct phrases.
 ['eighteen', 'a dozen and a half', 'one and a half dozen']
 >>> english.interpret(postposed) == english.interpret(mixed)
 True
+>>> [english.realise(p) for p in english.generate(30, context="things")]
+['thirty', 'two and a half dozen', 'two dozen and a half']
 
 ```
 
@@ -533,7 +534,7 @@ The CLI compares all three by default. Select one language for its extra options
 ```sh
 python3 -m numerals 11 1000 10000 -1_000_000
 python3 -m numerals -l en --hundreds 1500 1905
-python3 -m numerals -l en --context things --prefer-dozens 6 12 18 24
+python3 -m numerals -l en --context things --prefer-dozens 6 12 18 24 30
 python3 -m numerals -l en --prefer-halves --explain 2500 500000
 python3 -m numerals -l en --ordinal 5 12 21 201
 python3 -m numerals -l es --gender feminine 21 221 21000001

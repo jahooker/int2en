@@ -14,7 +14,6 @@ from .syntax import (
 
 Unit = tuple[int, str]
 ChooseUnit = Callable[[type[Scale], int], Unit]
-_DOZEN_AND_A_HALF = DOZEN_SIZE + DOZEN_SIZE // 2
 
 
 class MissingUnit(ValueError):
@@ -51,10 +50,17 @@ def _small(n: int) -> UnsignedNumeral:
     return TensCompound(TENS[tens], DIGITS[ones]) if ones else TENS[tens]
 
 
+def mixed_dozen_phrases(count: UnsignedNumeral) -> tuple[UnsignedNumeral, UnsignedNumeral]:
+    """Prefer 'a dozen and a half' for one whole dozen and 'N and a half dozen' thereafter."""
+    mixed = HalfPhrase(DOZEN, count)
+    postposed = PostposedHalfPhrase(NumeralPhrase.dozens(count))
+    return (postposed, mixed) if count == ONE else (mixed, postposed)
+
+
 def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
                 choose: ChooseUnit, initial: Optional[Unit] = None, *,
-                context: str = "number") -> Iterator[Cardinal]:
-    """Build each reading from a single inventory of scale heads."""
+                context: str = "number", variants: bool = False) -> Iterator[Cardinal]:
+    """Build one phrase per arithmetic reading unless wording variants are requested."""
     heads = scale_heads(scale)
     if scale is ShortScale:
         check_magnitude(n, max(EN) * 1000)
@@ -99,6 +105,23 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
             if hundreds != ordinary:
                 yield hundreds
 
+    def dozens(value: int) -> Iterator[UnsignedNumeral]:
+        whole, remainder = divmod(value, DOZEN_SIZE)
+        if not remainder:
+            for count in unsigned(whole):
+                yield NumeralPhrase.dozens(count)
+                if variants and count == ONE:
+                    yield NumeralPhrase(ONE, DOZEN)
+        elif 2 * remainder == DOZEN_SIZE:
+            if not whole:
+                yield HalfPhrase(DOZEN)
+                return
+            for count in unsigned(whole):
+                preferred, alternative = mixed_dozen_phrases(count)
+                yield preferred
+                if variants:
+                    yield alternative
+
     def magnitudes(value: int) -> Iterator[UnsignedNumeral]:
         yield from unsigned(value)
         if not value or initial is not None:
@@ -106,13 +129,7 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
 
         # Group only the whole count, never a coefficient or tail.
         if context == "things":
-            if 2 * value == DOZEN_SIZE:
-                yield HalfPhrase(DOZEN)
-            elif value == _DOZEN_AND_A_HALF:
-                yield PostposedHalfPhrase(NumeralPhrase.dozens(ONE))
-            elif value % DOZEN_SIZE == 0:
-                for count in unsigned(value // DOZEN_SIZE):
-                    yield NumeralPhrase.dozens(count)
+            yield from dozens(value)
 
         # Halves of thousands and larger units are ordinary cardinal alternatives.
         if 2 * value < 1000:
@@ -130,13 +147,7 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
 
 def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number") -> Iterator[Cardinal]:
     """Yield the licensed English phrases for n in default-first order."""
-    yield from _candidates(n, scale, NEGATIVE, divmod, largest_unit, context=context)
-    # These variants share an arithmetic tree with the preceding article form.
-    if context == "things":
-        if n == DOZEN_SIZE:
-            yield NumeralPhrase(ONE, DOZEN)
-        elif n == _DOZEN_AND_A_HALF:
-            yield HalfPhrase(DOZEN, ONE)
+    yield from _candidates(n, scale, NEGATIVE, divmod, largest_unit, context=context, variants=True)
 
 
 def analyses(n: int, *, scale: type[Scale] = ShortScale, marker: Lexeme = NEGATIVE,

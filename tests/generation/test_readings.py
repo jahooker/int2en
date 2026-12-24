@@ -131,8 +131,10 @@ class Dozens(unittest.TestCase):
     def test_grouping_is_local_to_the_count(self):
         writer = Writer(preference=prefer_dozens)
         for total, words in [(6, "half a dozen"), (12, "a dozen"), (18, "a dozen and a half"),
-                             (24, "two dozen"), (144, "twelve dozen"),
-                             (252, "twenty-one dozen"), (1200, "one hundred dozen")]:
+                             (24, "two dozen"), (30, "two and a half dozen"),
+                             (42, "three and a half dozen"), (144, "twelve dozen"),
+                             (150, "twelve and a half dozen"), (252, "twenty-one dozen"),
+                             (258, "twenty-one and a half dozen"), (1200, "one hundred dozen")]:
             result = writer.analyse(total, context="things")
             self.assertEqual(result.text, words)
             self.assertEqual(result.value, total)
@@ -150,7 +152,7 @@ class Dozens(unittest.TestCase):
         self.assertEqual(writer.spell(2012, context="year"), "twenty twelve")
 
     def test_other_counts_retain_the_ordinary_choices(self):
-        for n in (0, 13, 25, 30, 106, 112, 118, 1213):
+        for n in (0, 13, 25, 29, 31, 106, 112, 118, 1213):
             with self.subTest(n=n):
                 self.assertEqual(list(decompositions(n, "en", context="things")),
                                  list(decompositions(n, "en")))

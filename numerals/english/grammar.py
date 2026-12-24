@@ -20,12 +20,12 @@ from ..reading import (
     digits,
     grouped_reading,
 )
-from .generation import analyses
-from .lexicon import DOZEN, NEGATIVE, OH, ONE, Lexeme
+from .generation import analyses, mixed_dozen_phrases
+from .lexicon import DOZEN, NEGATIVE, OH, Lexeme
 from .realisation import linearise
 from .semantics import DIGITS, DOZEN_SIZE, EN, LEXICON, SCALE
 from .syntax import (
-    HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, SequencePhrase,
+    HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase,
     TensCompound, UnsignedNumeral,
 )
 
@@ -70,7 +70,7 @@ def prefer_hundreds(tree: Expr) -> int:
 
 
 def prefer_dozens(tree: Expr) -> int:
-    """Favour readings in dozens, including half a dozen and a dozen and a half."""
+    """Favour counting in whole and half dozens."""
     return int(in_dozens(tree))
 
 
@@ -201,9 +201,10 @@ def _magnitude(tree: Expr, scale: Mapping[int, Lexeme]) -> UnsignedNumeral:
         case Add(Mul(q, Atom(unit)), Half(Atom(other))):
             if unit != other:
                 raise ValueError("the whole and half must share a unit")
-            if unit == DOZEN_SIZE and q == Atom(1):
-                return PostposedHalfPhrase(NumeralPhrase.dozens(ONE))
-            return HalfPhrase(_half_head(unit, scale), _magnitude(q, scale))
+            whole = _magnitude(q, scale)
+            if unit == DOZEN_SIZE:
+                return mixed_dozen_phrases(whole)[0]
+            return HalfPhrase(_half_head(unit, scale), whole)
         case Add(Mul(_, Atom(10)) as tens, ones):
             return TensCompound(LEXICON[tens], LEXICON[ones])
         case Add(Mul(q, Atom(unit)), rest):
