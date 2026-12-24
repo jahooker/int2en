@@ -8,14 +8,14 @@ from numerals import (
     Add,
     AmbiguousNumeralError,
     Atom,
-    CardinalReading,
-    DigitReading,
+    Concat,
+    Expr,
     Neg,
     ParseError,
     ReadingAnalysis,
-    SequenceReading,
     analyse,
     compose,
+    concat,
     decompositions,
     digits,
     english,
@@ -40,17 +40,44 @@ class DecimalReadings(unittest.TestCase):
         self.assertEqual(spell("0", "en"), "oh")
         self.assertEqual(spell("2012", "en"), "two oh one two")
         self.assertEqual(spell(2012, "en", context="digits"), "two oh one two")
-        self.assertEqual(analyse("01", "en").reading,
-                         SequenceReading((DigitReading("0"), DigitReading("1"))))
-        self.assertEqual(spell(CardinalReading(Atom(0)), "en"), "zero")
-        self.assertEqual(spell(DigitReading("0"), "en"), "oh")
+        self.assertEqual(analyse("01", "en").reading, Concat((Atom(0), Atom(1))))
+
+    def test_single_zero_is_contextual(self):
+        zero = Atom(0)
+        self.assertEqual(spell(zero, "en"), "zero")
+        for context, word in [("number", "zero"), ("year", "zero"),
+                              ("digits", "oh"), ("pairs", "oh")]:
+            with self.subTest(context=context):
+                self.assertEqual(list(readings(0, "en", context=context)), [zero])
+                self.assertEqual(spell(zero, "en", context=context), word)
+                self.assertEqual(english.lexicalise(zero, context=context), english.Lexeme(word))
+                result, = parse_all_readings(word, "en", context=context)
+                self.assertEqual(result.reading, zero)
+                self.assertEqual(result.lexemes, (word,))
+                self.assertEqual(result.text, word)
+                other = "oh" if word == "zero" else "zero"
+                self.assertEqual(parse_all_readings(other, "en", context=context), ())
+
+    def test_digit_names_belong_to_the_writer_and_context(self):
+        writer = Writer()
+        writer.digit_names.update({"0": "nought", "1": "ace"})
+        self.assertEqual(writer.spell("0"), "nought")
+        self.assertEqual(writer.phonenumberlike("0"), "nought")
+        self.assertEqual(writer.bunched("0", step=2), "nought")
+        self.assertEqual(writer.digitwise(0), "zero")
+        self.assertEqual(writer.spell("01"), "nought ace")
+        self.assertEqual(writer.spell("01", context="pairs"), "nought one")
+        self.assertEqual(writer.spell("01", context="year"), "nought one")
+        self.assertEqual(writer.spell(0, context="year"), "zero")
+        self.assertEqual(writer.spell(101, context="year"), "one nought one")
+        self.assertEqual(writer.spell(101), "one hundred and one")
 
     def test_nineteen_oh_one(self):
         result = analyse("1901", "en", context="pairs")
         self.assertIsInstance(result, ReadingAnalysis)
-        self.assertEqual(result.reading, SequenceReading((
-            CardinalReading(compose(19, EN)),
-            SequenceReading((DigitReading("0"), CardinalReading(Atom(1)))),
+        self.assertEqual(result.reading, Concat((
+            compose(19, EN),
+            Concat((Atom(0), Atom(1))),
         )))
         self.assertEqual(result.lexical_tree, english.SequencePhrase((
             english.Lexeme("nineteen"),
@@ -59,13 +86,13 @@ class DecimalReadings(unittest.TestCase):
         self.assertEqual(result.lexemes, ("nineteen", "oh", "one"))
         self.assertEqual(result.text, "nineteen oh one")
         self.assertEqual(result.digits, "1901")
-        self.assertIn("('0' ⧺ 1)", result.explain())
+        self.assertIn("(0 ⧺ 1)", result.explain())
 
     def test_group_boundaries(self):
         self.assertEqual(spell("004405", "en", context="pairs"), "oh oh forty-four oh five")
         self.assertEqual(spell("201", "en", context="pairs"), "twenty one")
         self.assertEqual(spell("21", "en", context="pairs"), "twenty-one")
-        reading = SequenceReading((CardinalReading(compose(101, EN)), DigitReading("2")))
+        reading = Concat((compose(101, EN), Atom(2)))
         self.assertEqual(spell(reading, "en"), "one hundred and one two")
 
     def test_every_reading_preserves_the_input(self):
@@ -77,7 +104,7 @@ class DecimalReadings(unittest.TestCase):
                     self.assertTrue(choices)
                     for choice in choices:
                         self.assertEqual(digits(choice), text)
-                        result = analyse(choice, "en")
+                        result = analyse(choice, "en", context=context)
                         self.assertEqual(result.reading, choice)
                         self.assertIn(result, parse_all_readings(result.text, "en"))
                         self.assertEqual(parse_reading(result.text, "en", context=context), choice)
@@ -99,22 +126,34 @@ class DecimalReadings(unittest.TestCase):
             with self.assertRaises(ValueError):
                 spell(2012, "en", context="year", **option)
 
+    def test_concat_preserves_nesting_and_collapses_single_groups(self):
+        pair = Concat((Atom(0), Atom(1)))
+        self.assertIs(concat(pair), pair)
+        self.assertEqual(concat(Atom(0), pair), Concat((Atom(0), pair)))
+        self.assertNotEqual(concat(Atom(0), pair), concat(Atom(0), Atom(0), Atom(1)))
+        for context in ("digits", "pairs", "year"):
+            self.assertEqual(list(readings("01", "en", context=context)), [pair])
+        self.assertEqual(list(readings("21", "en", context="pairs")), [compose(21, EN)])
+
     def test_invalid_readings(self):
-        for digit in ("", "10", "a", "０"):
+        for parts in ((), (Atom(1),), (concat(Atom(0), Atom(1)),)):
             with self.assertRaises(ValueError):
-                DigitReading(digit)
-        with self.assertRaises(TypeError):
-            CardinalReading(1)
-        with self.assertRaises(TypeError):
-            DigitReading(1)
-        with self.assertRaises(TypeError):
-            SequenceReading((Atom(1),))
+                Concat(parts)
         with self.assertRaises(ValueError):
-            SequenceReading(())
+            concat()
+        with self.assertRaises(TypeError):
+            concat("1")
+        with self.assertRaises(TypeError):
+            Concat([Atom(1), Atom(2)])
+        with self.assertRaises(TypeError):
+            Concat((Atom(1), 2))
+        for signed in (Neg(Atom(1)), Neg(Atom(0)), Add(Atom(2), Neg(Atom(1)))):
+            with self.assertRaises(ValueError):
+                Concat((Atom(1), signed))
         with self.assertRaises(ValueError):
-            SequenceReading((CardinalReading(Neg(Atom(1))),))
+            spell(Concat((Add(Atom(7), Atom(4)), Atom(1))), "en")
         with self.assertRaises(ValueError):
-            spell(SequenceReading((CardinalReading(Add(Atom(7), Atom(4))),)), "en")
+            spell(Atom(0), "en", context="unknown")
 
     def test_arithmetic_parser_is_unchanged(self):
         self.assertFalse(list(parse_all("nineteen oh one", "en")))
@@ -138,8 +177,8 @@ class ReadingParser(unittest.TestCase):
             reading = parse_reading(words, "en", context="pairs")
             self.assertEqual(digits(reading), source)
             self.assertEqual(spell(reading, "en"), words)
-        self.assertEqual(parse_reading("zero", "en"), CardinalReading(Atom(0)))
-        self.assertEqual(parse_reading("oh", "en"), SequenceReading((DigitReading("0"),)))
+        self.assertEqual(parse_reading("zero", "en"), Atom(0))
+        self.assertEqual(parse_reading("oh", "en"), Atom(0))
 
     def test_same_digits_different_boundaries(self):
         # 0 | 0 | 1, 00 | 1 and 0 | 01 all sound alike.
@@ -155,12 +194,15 @@ class ReadingParser(unittest.TestCase):
             self.assertIn(expected, choices)
             self.assertEqual(parse_reading(words, "en", context=context), expected.reading)
 
-    def test_cardinal_and_single_group_are_distinct(self):
-        cardinal = CardinalReading(compose(21, EN))
-        self.assertEqual({a.reading for a in parse_all_readings("twenty-one", "en")},
-                         {cardinal, SequenceReading((cardinal,))})
-        self.assertEqual(parse_reading("twenty-one", "en", context="number"), cardinal)
-        self.assertEqual(parse_reading("negative one", "en"), CardinalReading(Neg(Atom(1))))
+    def test_only_distinct_structures_count_as_ambiguity(self):
+        for words, tree in [("one", Atom(1)), ("twenty-one", compose(21, EN)),
+                            ("oh one", concat(Atom(0), Atom(1))),
+                            ("negative one", Neg(Atom(1)))]:
+            self.assertEqual(parse_reading(words, "en"), tree)
+            self.assertEqual(len(parse_all_readings(words, "en")), 1)
+        one, zero = Atom(1), Atom(0)
+        self.assertEqual({a.reading for a in parse_all_readings("one oh one", "en")},
+                         {concat(one, zero, one), concat(one, concat(zero, one))})
 
     def test_every_year_construction_including_non_default_choices(self):
         for source in ("0", "0012", "101", "1900", "1901", "2000", "2012", "9999"):
@@ -199,9 +241,8 @@ class ReadingParser(unittest.TestCase):
 class Years(unittest.TestCase):
     def test_same_year_different_readings(self):
         ordinary, hundreds, pairs = readings(2012, "en", context="year")
-        self.assertEqual([ordinary.expression, hundreds.expression], list(decompositions(2012, "en")))
-        self.assertEqual(pairs, SequenceReading((CardinalReading(compose(20, EN)),
-                                                CardinalReading(compose(12, EN)))))
+        self.assertEqual([ordinary, hundreds], list(decompositions(2012, "en")))
+        self.assertEqual(pairs, Concat((compose(20, EN), compose(12, EN))))
         self.assertEqual([spell(r, "en") for r in (ordinary, hundreds, pairs)],
                          ["two thousand and twelve", "twenty hundred and twelve", "twenty twelve"])
         self.assertEqual(spell(2012, "en"), "two thousand and twelve")
@@ -218,7 +259,7 @@ class Years(unittest.TestCase):
 
     def test_speaker_ranks_only_available_readings(self):
         def favour_hundreds(reading):
-            return isinstance(reading, CardinalReading) and prefer_hundreds(reading.expression)
+            return isinstance(reading, Expr) and prefer_hundreds(reading)
 
         self.assertEqual(spell(2012, "en", context="year", reading_preference=favour_hundreds),
                          "twenty hundred and twelve")

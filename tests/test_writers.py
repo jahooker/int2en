@@ -85,7 +85,8 @@ class EnglishWriter(unittest.TestCase):
         ordinary = compose(2000, EN)
         self.assertIs(writer.analyse(ordinary).tree, ordinary)
         reading = next(english.readings(2000, context="year"))
-        self.assertIs(writer.analyse(reading).reading, reading)
+        self.assertIs(writer.analyse(reading).tree, reading)
+        self.assertIs(writer.analyse(reading, context="year").reading, reading)
         self.assertEqual(writer.spell(reading), "two thousand")
 
     def test_writer_analysis_uses_its_scale_and_style(self):

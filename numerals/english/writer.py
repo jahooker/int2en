@@ -8,11 +8,9 @@ from ..analysis import prepare
 from ..expressions import Expr, compose_by
 from ..preferences import Preference, select
 from ..reading import (
-    CardinalReading,
-    DigitReading,
+    Concat,
     Reading,
     ReadingPreference,
-    SequenceReading,
     bunches as _bunches,
     digit_reading,
     grouped_reading,
@@ -20,7 +18,7 @@ from ..reading import (
 from ..scales import Scale, ShortScale
 from . import grammar
 
-Source = int | Expr | str | Reading
+Source = int | str | Reading
 Result = grammar.EnglishAnalysis | grammar.ReadingAnalysis
 Vocabularies = dict[Expr, dict[int, grammar.Lexeme]]
 
@@ -151,10 +149,10 @@ class Writer:
             raise TypeError("ordinal must be a boolean")
         if ordinal and self.inverted:
             raise ValueError("inverted order is supported for cardinals only")
-        if isinstance(source, (str, Reading)) or context not in (None, "number"):
+        if isinstance(source, (str, Concat)) or context not in (None, "number"):
             if ordinal:
                 raise ValueError("ordinal requires an ordinary English numeral")
-            return self._analyse_reading(source, context)
+            return self.analyse_reading(source, context=context)
 
         vocabularies = {}
         tree = self._choose(source, vocabularies)
@@ -211,15 +209,13 @@ class Writer:
             raise ValueError('expected decimal digits with an optional minus sign')
         vocabularies = {}
         reading = grouped_reading(digits, lambda n: self._choose(n, vocabularies), step=step, start=start)
-        words = self._write_reading(reading, vocabularies)
+        words = self._write_reading(reading, vocabularies, context="pairs")
         return self.negative_strategy(words) if text.startswith('-') else words
 
     def digitwise(self, i: int, step: int = 1) -> str:
         ''' Retain the original positional step and cardinal readings of groups. '''
         groups = _bunches(str(abs(i)), step=step)
-        vocabularies = {}
-        reading = SequenceReading(tuple(CardinalReading(self._choose(int(g), vocabularies)) for g in groups))
-        words = self._write_reading(reading, vocabularies)
+        words = " ".join(self.cardinal(int(group)) for group in groups)
         return self.negative_strategy(words) if i < 0 else words
 
     @staticmethod
@@ -278,7 +274,7 @@ class Writer:
         return grammar.NegativePhrase(marker, complement)
 
     def _phrase(self, tree: Expr, vocabularies: Vocabularies) -> grammar.LexicalTree:
-        phrase = grammar.lexicalise(tree, scale=vocabularies.get(tree, grammar.SCALE))
+        phrase = grammar.cardinal_phrase(tree, vocabularies.get(tree, grammar.SCALE))
         if isinstance(phrase, grammar.NegativePhrase):
             return self._signed(phrase.complement)
         return phrase
@@ -342,19 +338,19 @@ class Writer:
         return self.digit_names[digit]
 
     def _reading_tree(self, reading: Reading, vocabularies: Vocabularies, *,
-                      explicit: bool = False) -> grammar.LexicalTree:
-        match reading:
-            case DigitReading(digit):
-                return grammar.Lexeme(self.write_digit(digit))
-            case CardinalReading(expression):
-                if explicit:
-                    self._choose(expression, vocabularies)  # Validate without ranking.
-                return self._phrase(expression, vocabularies)
-            case SequenceReading(parts):
-                return grammar.SequencePhrase(tuple(
-                    self._reading_tree(part, vocabularies, explicit=explicit) for part in parts))
+                      context: str, explicit: bool = False) -> grammar.LexicalTree:
+        def cardinal(tree: Expr) -> grammar.LexicalTree:
+            if explicit:
+                self._choose(tree, vocabularies)  # Validate without ranking.
+            return self._phrase(tree, vocabularies)
 
-    def _analyse_reading(self, source: int | str | Reading, context: Optional[str]) -> grammar.ReadingAnalysis:
+        return grammar.reading_phrase(reading, context, cardinal=cardinal,
+                                      digit=lambda d: grammar.Lexeme(self.write_digit(d)))
+
+    def analyse_reading(self, source: Source, *,
+                        context: Optional[str] = None) -> grammar.ReadingAnalysis:
+        """Return a reading analysis even when a single group is an arithmetic tree."""
+        context = grammar.reading_context(source, context)
         vocabularies = {}
 
         def trees(n: int):
@@ -365,26 +361,26 @@ class Writer:
             else:
                 yield from self._choices(n, vocabularies)
 
-        if isinstance(source, Reading):
+        explicit = isinstance(source, Reading)
+        if explicit:
             reading = source
-            phrase = self._reading_tree(source, vocabularies, explicit=True)
         else:
             ranking = self.reading_preference
             if ranking is None and context == "year":
                 ranking = grammar.prefer_year
             reading = select(grammar.readings(source, context=context, decompose=trees), ranking)
-            phrase = self._reading_tree(reading, vocabularies)
+        phrase = self._reading_tree(reading, vocabularies, context=context, explicit=explicit)
         groups = [self._realise(part) for part in grammar.segments(phrase)]
         lexemes = tuple(word for words, _, _ in groups for word in words)
         text = " ".join(text for _, text, _ in groups)
         return grammar.ReadingAnalysis(reading, phrase, lexemes, text)
 
-    def _write_reading(self, reading: Reading, vocabularies: Vocabularies) -> str:
-        phrase = self._reading_tree(reading, vocabularies)
+    def _write_reading(self, reading: Reading, vocabularies: Vocabularies, *, context: str) -> str:
+        phrase = self._reading_tree(reading, vocabularies, context=context)
         return " ".join(self._realise(part)[1] for part in grammar.segments(phrase))
 
     def phonenumberlike(self, digits: str) -> str:
-        return self._write_reading(digit_reading(digits), {}) if digits else ''
+        return self._write_reading(digit_reading(digits), {}, context="digits") if digits else ''
 
     def writeslice(self, digits: str) -> str:
         """Read leading zeros individually, then the remaining cardinal."""
@@ -472,7 +468,7 @@ def analyse(source: Source, *, ordinal: bool = False, inverted: bool = False,
     writer = Writer(inverted=inverted, preference=preference, reading_preference=reading_preference)
     if not isinstance(ordinal, bool):
         raise TypeError("ordinal must be a boolean")
-    reading = isinstance(source, (str, Reading)) or context not in (None, "number")
+    reading = isinstance(source, (str, Concat)) or context not in (None, "number")
     if reading or reading_preference is not None:
         if ordinal or inverted:
             raise ValueError("ordinal and inverted require an ordinary English numeral")
@@ -480,7 +476,7 @@ def analyse(source: Source, *, ordinal: bool = False, inverted: bool = False,
             raise ValueError("use reading_preference to rank readings across constructions")
         if not reading:
             # A one-off reading preference explicitly requests a reading analysis.
-            return writer._analyse_reading(source, context)
+            return writer.analyse_reading(source, context=context)
     return writer.analyse(source, ordinal=ordinal, context=context)
 
 

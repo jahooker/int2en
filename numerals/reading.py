@@ -6,71 +6,61 @@ from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from typing import TypeVar
 
-from .expressions import Expr, evaluate, formula
+from .expressions import Add, Atom, Expr, Mul, Neg, evaluate, formula
+
+
+def _check_unsigned(tree: Expr) -> None:
+    """Even a sign hidden inside a positive-valued expression is invalid here."""
+    if isinstance(tree, Neg):
+        raise ValueError("a sign cannot occur inside a digit string")
+    if isinstance(tree, (Add, Mul)):
+        _check_unsigned(tree.left)
+        _check_unsigned(tree.right)
+    elif not isinstance(tree, Atom):
+        raise TypeError("expected an arithmetic expression")
 
 
 @dataclass(frozen=True)
-class CardinalReading:
-    expression: Expr
+class Concat:
+    """Join two or more unsigned readings, preserving nested group boundaries."""
 
-    def __post_init__(self):
-        if not isinstance(self.expression, Expr):
-            raise TypeError("expected an arithmetic expression")
-
-
-@dataclass(frozen=True)
-class DigitReading:
-    digit: str
-
-    def __post_init__(self):
-        if not isinstance(self.digit, str):
-            raise TypeError("expected a digit string")
-        if len(self.digit) != 1 or self.digit not in "0123456789":
-            raise ValueError("expected a single decimal digit")
-
-
-@dataclass(frozen=True)
-class SequenceReading:
     parts: tuple[Reading, ...]
 
     def __post_init__(self):
         if not isinstance(self.parts, tuple) or not all(isinstance(p, Reading) for p in self.parts):
             raise TypeError("expected a tuple of readings")
-        if not self.parts:
-            raise ValueError("a sequence requires at least one reading")
+        if len(self.parts) < 2:
+            raise ValueError("concatenation requires at least two operands")
         for part in self.parts:
-            if isinstance(part, CardinalReading) and evaluate(part.expression) < 0:
-                raise ValueError("a sign cannot occur inside a digit string")
+            if isinstance(part, Expr):
+                _check_unsigned(part)
 
 
-Reading = CardinalReading | DigitReading | SequenceReading
+Reading = Expr | Concat
 ReadingPreference = Callable[[Reading], int]
+
+
+def concat(*parts: Reading) -> Reading:
+    """A single group is already a reading. Never flatten a nested group."""
+    if len(parts) == 1:
+        if not isinstance(parts[0], Reading):
+            raise TypeError("expected a reading")
+        return parts[0]
+    return Concat(parts)
 
 
 def digits(reading: Reading) -> str:
     """Recover the original decimal notation, including every leading zero."""
-    match reading:
-        case CardinalReading(expression):
-            return str(evaluate(expression))
-        case DigitReading(digit):
-            return digit
-        case SequenceReading(parts):
-            return "".join(map(digits, parts))
-        case _:
-            raise TypeError("expected a reading")
+    if isinstance(reading, Concat):
+        return "".join(map(digits, reading.parts))
+    return str(evaluate(reading))
 
 
 def describe(reading: Reading) -> str:
-    """Display grouping, quoting individual digits to distinguish them from numbers."""
-    match reading:
-        case CardinalReading(expression):
-            return formula(expression)
-        case DigitReading(digit):
-            return repr(digit)
-        case SequenceReading(parts):
-            return "(" + " ⧺ ".join(map(describe, parts)) + ")"
-        case _:
-            raise TypeError("expected a reading")
+    """Display arithmetic structure and decimal grouping."""
+    if isinstance(reading, Concat):
+        return "(" + " ⧺ ".join(map(describe, reading.parts)) + ")"
+    return formula(reading)
 
 
 def decimal_string(text: str) -> None:
@@ -93,24 +83,21 @@ def bunches(xs: S, *, step: int, start: int = 0) -> Iterator[S]:
         yield xs[i:i + step]
 
 
-def digit_reading(text: str) -> SequenceReading:
+def digit_reading(text: str) -> Reading:
     decimal_string(text)
-    return SequenceReading(tuple(map(DigitReading, text)))
+    return concat(*(Atom(int(d)) for d in text))
 
 
 def grouped_reading(text: str, cardinal: Callable[[int], Expr], *,
-                    step: int, start: int = 0) -> SequenceReading:
-    """Read each group's leading zeros as digits and its remaining suffix as a cardinal."""
+                    step: int, start: int = 0) -> Reading:
+    """Keep each group's leading zeros and read any remaining suffix as a cardinal."""
     decimal_string(text)
 
     def group(chunk: str) -> Reading:
         suffix = chunk.lstrip("0")
         if not suffix:
-            return digit_reading(chunk) if len(chunk) > 1 else DigitReading("0")
-        number = CardinalReading(cardinal(int(suffix)))
-        zeros = len(chunk) - len(suffix)
-        if not zeros:
-            return number
-        return SequenceReading((DigitReading("0"),) * zeros + (number,))
+            return digit_reading(chunk)
+        zeros = (Atom(0),) * (len(chunk) - len(suffix))
+        return concat(*zeros, cardinal(int(suffix)))
 
-    return SequenceReading(tuple(group(chunk) for chunk in bunches(text, step=step, start=start)))
+    return concat(*(group(chunk) for chunk in bunches(text, step=step, start=start)))

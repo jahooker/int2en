@@ -28,7 +28,7 @@ from .parsing import (
     parse_reading,
 )
 from .preferences import Preference, prefer_hundreds, prefer_largest_unit, select
-from .reading import CardinalReading, DigitReading, Reading, ReadingPreference, SequenceReading, digits
+from .reading import Concat, Reading, ReadingPreference, concat, digits
 from .spanish import ES, ES_MILLARDO
 
 __all__ = [
@@ -40,8 +40,7 @@ __all__ = [
     "AmbiguousNumeralError",
     "Analysis",
     "Atom",
-    "CardinalReading",
-    "DigitReading",
+    "Concat",
     "Expr",
     "Mul",
     "Neg",
@@ -50,10 +49,10 @@ __all__ = [
     "Reading",
     "ReadingAnalysis",
     "ReadingPreference",
-    "SequenceReading",
     "analyse",
     "as_hundreds",
     "compose",
+    "concat",
     "decompositions",
     "digits",
     "english",
@@ -109,13 +108,13 @@ def prefer_fewest_lexemes(language: str) -> Preference:
     return score
 
 
-def analyse(source: int | Expr | str | Reading, language: str, *,
+def analyse(source: int | str | Reading, language: str, *,
             preference: Optional[Preference] = None, **options) -> Analysis | ReadingAnalysis:
     """Choose a decomposition for an integer or realise an explicit tree."""
     return _grammar(language).analyse(source, preference=preference, **options)
 
 
-def spell(source: int | Expr | str | Reading, language: str, *,
+def spell(source: int | str | Reading, language: str, *,
           preference: Optional[Preference] = None, **options) -> str:
     """Return the reading selected by the grammar and optional speaker preference."""
     return _grammar(language).spell(source, preference=preference, **options)

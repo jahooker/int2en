@@ -191,19 +191,37 @@ as a cardinal.
 
 ```
 
-The [reading tree](numerals/reading.py) records how the digits are
-grouped. A `CardinalReading` contains an arithmetic tree. A `DigitReading`
-names a single digit, so the digit `"0"` can be *oh* while the cardinal
-zero is *zero*. A `SequenceReading` concatenates its parts. In *nineteen
-oh one* the first group is the cardinal 19 and the second group is
-itself a sequence.
+The [reading tree](numerals/reading.py) records how the digits are grouped.
+`Reading = Expr | Concat`. An arithmetic expression is already a reading.
+`Concat` joins at least two unsigned readings without flattening nested
+groups. In *nineteen oh one* the first group is the cardinal 19 and the
+second joins 0 and 1. The helper `concat(*parts)` returns a single part
+unchanged, which lets the same grouping rule handle short inputs.
 
 ```pycon
->>> from numerals import Atom, CardinalReading, DigitReading, SequenceReading
->>> result.reading.parts[1] == SequenceReading((DigitReading("0"), CardinalReading(Atom(1))))
+>>> from numerals import Atom, Concat, Expr, concat
+>>> result.reading == Concat((compose(19, EN), Concat((Atom(0), Atom(1)))))
 True
 >>> result.lexemes
 ('nineteen', 'oh', 'one')
+>>> concat(Atom(1))
+Atom(value=1)
+>>> next(readings("21", "en", context="pairs")) == compose(21, EN)
+True
+
+```
+
+The grammar chooses a pronunciation during lexicalisation. A lone
+`Atom(0)` is *zero* in ordinary numbers and years, and *oh* in digit
+strings and pairs. A zero group within a concatenation is also *oh*,
+including in years such as 1901. This rule leaves the internal structure
+of arithmetic expressions alone.
+
+```pycon
+>>> [spell(Atom(0), "en", context=c) for c in ("number", "year", "digits", "pairs")]
+['zero', 'zero', 'oh', 'oh']
+>>> spell(concat(Atom(0), Atom(1)), "en")
+'oh one'
 
 ```
 
@@ -233,7 +251,7 @@ Higher scores win and ties preserve the order above. The original
 >>> spell(2000, "en", context="year", reading_preference=prefer_sequence)
 'twenty oh oh'
 >>> def prefer_cardinals(reading):
-...     return int(isinstance(reading, CardinalReading))
+...     return int(isinstance(reading, Expr))
 >>> chosen_year = select(readings(2012, "en", context="year"), prefer_cardinals)
 >>> spell(chosen_year, "en")
 'two thousand and twelve'
@@ -244,6 +262,9 @@ The three contexts accept unsigned integers or nonempty strings of ASCII
 digits. Years take at most four digits. A padded year such as `"0012"`
 has only a grouped reading because a single cardinal would lose the zeros.
 `analyse` exposes `.reading`, `.digits` and `.lexical_tree` for these contexts.
+An explicit `Expr` on its own gives an ordinary analysis with `.tree`.
+Use `english.Writer().analyse_reading(expr)` for a uniform `ReadingAnalysis`
+even when the reading is an ordinary cardinal.
 `digits()` recovers the input from a reading tree. To go from words back
 to a reading tree, use [`parse_reading`](#parse-english-readings).
 
@@ -457,7 +478,7 @@ that you can pass straight to `digits`, `analyse` or `spell`.
 >>> year = parse_reading("nineteen oh one", "en", context="year")
 >>> digits(year), spell(year, "en")
 ('1901', 'nineteen oh one')
->>> year.parts[1] == SequenceReading((DigitReading("0"), CardinalReading(Atom(1))))
+>>> year.parts[1] == concat(Atom(0), Atom(1))
 True
 >>> digits(parse_reading("twenty twelve", "en"))
 '2012'
@@ -477,28 +498,43 @@ distinction between *fifteen hundred* and *one thousand five hundred*.
 
 Without a context, `parse_all_readings` tries `number` (ordinary cardinals),
 `digits`, `pairs` and `year`. It returns one `ReadingAnalysis` per distinct
-tree. For *twenty twelve*, pairs and years give the same tree. For *oh oh
-one*, three different trees yield the same digits.
+tree. For *twenty-one*, the single pair and the ordinary cardinal give
+the same tree. For *oh oh one*, three different trees yield the same digits.
 
 ```pycon
 >>> from numerals.reading import describe
+>>> parse_reading("twenty-one", "en") == compose(21, EN)
+True
 >>> for a in parse_all_readings("oh oh one", "en"):
 ...     print(a.digits, describe(a.reading))
-001 ('0' ⧺ '0' ⧺ '1')
-001 (('0' ⧺ '0') ⧺ 1)
-001 ('0' ⧺ ('0' ⧺ 1))
+001 (0 ⧺ 0 ⧺ 1)
+001 ((0 ⧺ 0) ⧺ 1)
+001 (0 ⧺ (0 ⧺ 1))
 >>> describe(parse_reading("oh oh one", "en", context="year"))
-"('0' ⧺ ('0' ⧺ 1))"
+'(0 ⧺ (0 ⧺ 1))'
 >>> parse_all_readings("twenty one", "en", context="year")
 ()
 
 ```
 
 `parse_reading` raises `AmbiguousNumeralError` with the alternatives in
-`.analyses` if several trees fit, or `ParseError` if none does. Even
-*twenty-one* can be a whole cardinal or a sequence containing a single
-pair. Supply a context to resolve the distinction. Use the arithmetic
-parser for ordinals and inverted word order.
+`.analyses` if several trees fit, or `ParseError` if none does. Supply a
+context to disambiguate the grouping. Use the arithmetic parser for
+ordinals and inverted word order.
+
+To reproduce a particular pronunciation, keep the analysis or pass the
+context back to `spell`. The tree alone cannot distinguish *oh* from *zero*.
+
+```pycon
+>>> oh, = parse_all_readings("oh", "en")
+>>> oh.reading == parse_reading("zero", "en") == Atom(0)
+True
+>>> oh.text, spell(oh.reading, "en"), spell(oh.reading, "en", context="digits")
+('oh', 'zero', 'oh')
+>>> parse_all_readings("oh", "en", context="year")
+()
+
+```
 
 On the command line, `--parse` uses the arithmetic grammar by default.
 Select an English reading context to display the digits and grouping.

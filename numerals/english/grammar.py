@@ -10,10 +10,8 @@ from ..analysis import Analysis, check_magnitude
 from ..expressions import Add, Atom, Expr, Mul, Neg, _integer, as_hundreds, compose, evaluate
 from ..preferences import prefer_hundreds
 from ..reading import (
-    CardinalReading,
-    DigitReading,
+    Concat,
     Reading,
-    SequenceReading,
     decimal_string,
     describe,
     digit_reading,
@@ -71,7 +69,7 @@ class EnglishAnalysis(Analysis):
 
 @dataclass(frozen=True)
 class ReadingAnalysis:
-    """A sequence has decimal notation and grouping, without a single arithmetic tree."""
+    """A reading paired with its context-dependent realisation."""
 
     reading: Reading
     lexical_tree: LexicalTree
@@ -125,19 +123,23 @@ def decompositions(n: int) -> Iterator[Expr]:
     yield from alternatives(compose(n, EN))
 
 
+def reading_context(source: int | str | Reading, context: Optional[str]) -> str:
+    if context is None:
+        return "digits" if isinstance(source, str) else "number"
+    if not isinstance(context, str):
+        raise TypeError("context must be a string")
+    if context not in ("number", "digits", "pairs", "year"):
+        raise ValueError(f"unknown English context {context!r}")
+    return context
+
+
 def readings(source: int | str, *, context: Optional[str] = None,
              decompose: Callable[[int], Iterable[Expr]] = decompositions) -> Iterator[Reading]:
     """Enumerate interpretations of a number, digit string or year."""
-    if context is None:
-        context = "digits" if isinstance(source, str) else "number"
-    if not isinstance(context, str):
-        raise TypeError("context must be a string")
+    context = reading_context(source, context)
     if context == "number":
-        for tree in decompose(source):
-            yield CardinalReading(tree)
+        yield from decompose(source)
         return
-    if context not in ("digits", "pairs", "year"):
-        raise ValueError(f"unknown English context {context!r}")
     if not isinstance(source, str):
         _integer(source)
         if source < 0:
@@ -160,41 +162,55 @@ def year_readings(text: str, decompose: Callable[[int], Iterable[Expr]]) -> Iter
     # An arithmetic reading would discard a year string's initial zeros.
     padded = len(text) > 1 and text.startswith("0")
     if not padded:
-        yield from map(CardinalReading, decompose(int(text)))
+        yield from decompose(int(text))
     if padded or len(text) > 2:
         yield grouped_reading(text, lambda n: compose(n, EN), step=2, start=len(text) % 2)
 
 
 def prefer_sequence(reading: Reading) -> int:
     """Favour a sequential reading over an arithmetic one."""
-    return int(isinstance(reading, SequenceReading))
+    return int(isinstance(reading, Concat))
 
 
 def prefer_year(reading: Reading) -> int:
     """Prefer pairs for 1901, hundreds for 1900 and thousands for 2000."""
-    if isinstance(reading, SequenceReading):
+    if isinstance(reading, Concat):
         return 0 if digits(reading).endswith("00") else 2
-    if isinstance(reading, CardinalReading):
-        year = evaluate(reading.expression)
-        if year % 1000 == 0:
-            return 1 - prefer_hundreds(reading.expression)
-        return prefer_hundreds(reading.expression)
-    return 0
+    if evaluate(reading) % 1000 == 0:
+        return 1 - prefer_hundreds(reading)
+    return prefer_hundreds(reading)
 
 
-def lexicalise(tree: Expr | Reading, *, scale: Mapping[int, Lexeme] = SCALE,
-               digit_names: Mapping[str, Lexeme] = DIGIT_NAMES) -> LexicalTree:
-    """Select a lexical tree before choosing word order or inflection."""
-    if isinstance(tree, SequenceReading):
-        return SequencePhrase(tuple(lexicalise(part, scale=scale, digit_names=digit_names)
-                                    for part in tree.parts))
-    if isinstance(tree, DigitReading):
-        return digit_names[tree.digit]
-    if isinstance(tree, CardinalReading):
-        tree = tree.expression
+def reading_phrase(reading: Reading, context: str, *,
+                   cardinal: Callable[[Expr], LexicalTree],
+                   digit: Callable[[str], Lexeme]) -> LexicalTree:
+    """Choose digit names at group boundaries, never inside an arithmetic tree."""
+    digit_zero = context in ("digits", "pairs") or isinstance(reading, Concat)
+
+    def visit(part: Reading) -> LexicalTree:
+        if isinstance(part, Concat):
+            return SequencePhrase(tuple(map(visit, part.parts)))
+        if isinstance(part, Atom) and part.value < 10:
+            if context == "digits" or (part.value == 0 and digit_zero):
+                return digit(str(part.value))
+        return cardinal(part)
+
+    return visit(reading)
+
+
+def cardinal_phrase(tree: Expr, scale: Mapping[int, Lexeme]) -> LexicalTree:
     if isinstance(tree, Neg):
         return NegativePhrase(MINUS, _magnitude(tree.operand, scale))
     return _magnitude(tree, scale)
+
+
+def lexicalise(tree: Reading, *, scale: Mapping[int, Lexeme] = SCALE,
+               digit_names: Mapping[str, Lexeme] = DIGIT_NAMES,
+               context: Optional[str] = None) -> LexicalTree:
+    """Select a lexical tree before choosing word order or inflection."""
+    return reading_phrase(tree, reading_context(tree, context),
+                          cardinal=lambda expr: cardinal_phrase(expr, scale),
+                          digit=digit_names.__getitem__)
 
 
 def _magnitude(tree: Expr, scale: Mapping[int, Lexeme]) -> UnsignedNumeral:

@@ -11,7 +11,7 @@ from .analysis import Analysis
 from .expressions import Add, Atom, Expr, Mul, Neg
 from .japanese import CONTEXTS
 from .japanese.forms import readings
-from .reading import CardinalReading, Reading, SequenceReading
+from .reading import Concat, Reading
 
 
 class ParseError(ValueError):
@@ -138,11 +138,11 @@ def _sequence_digits(text: str) -> Optional[str]:
     return "".join(parts)
 
 
-def _english_readings(text: str, context: Optional[str]) -> Iterator[Reading]:
+def _english_readings(text: str, context: Optional[str]) -> Iterator[tuple[Reading, str]]:
     if context in (None, "number", "year"):
         for result in _english(text, ordinal=False, inverted=False):
             if context != "year" or 0 <= result.value < 10_000:
-                yield CardinalReading(result.tree)
+                yield result.tree, context or "number"
     if context == "number":
         return
 
@@ -156,8 +156,9 @@ def _english_readings(text: str, context: Optional[str]) -> Iterator[Reading]:
         if name == "year" and len(source) > 4:
             continue
         for reading in english.readings(source, context=name):
-            if isinstance(reading, SequenceReading):
-                yield reading
+            # Whole years were already handled by the cardinal parser.
+            if name != "year" or isinstance(reading, Concat):
+                yield reading, name
 
 
 def _spanish_forms() -> dict[str, Token]:
@@ -275,9 +276,16 @@ def parse_all_readings(text: str, language: str, *,
             raise TypeError("context must be a string")
         if context not in ("number", *_SEQUENCE_CONTEXTS):
             raise ValueError(f"unknown English context {context!r}")
-    candidates = dict.fromkeys(_english_readings(text, context))
-    results = (english.analyse(reading) for reading in candidates)
-    return tuple(result for result in results if result.text == text)
+    # A lone zero has the same tree in every context. Check its pronunciation
+    # before collapsing matches that differ only in context.
+    writer = english.Writer()
+    matches = {}
+    for reading, name in _english_readings(text, context):
+        if reading not in matches:
+            result = writer.analyse_reading(reading, context=name)
+            if result.text == text:
+                matches[reading] = result
+    return tuple(matches.values())
 
 
 def parse_reading(text: str, language: str, *, context: Optional[str] = None) -> Reading:
