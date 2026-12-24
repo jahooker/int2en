@@ -105,11 +105,3 @@ def cardinal(i: int, *, scale: type = Scale, menos_or_negativo: str = 'menos') -
     # Use the greatest relevant vocabulary item first
     power_of_ten, noun = max(scale.relevant_vocabulary(i).items())
     return scale.express(i, power_of_ten, noun)
-
-
-def demo(n: int = 10):
-    import numpy as np
-
-    xs = np.abs(np.random.randn(n) * 1E5).astype(int)
-    for x in list(xs) + [21, 100, 101, 10_000, 100_000, 1_000_000, 1_000_000_000, 2_100, 21_000, 31_000, 21_000_000, 1999, 9049]:
-        print(f'{x:,}: {cardinal(x)}', end='\n\n')

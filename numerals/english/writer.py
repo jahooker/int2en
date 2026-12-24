@@ -1,6 +1,5 @@
 """Configurable English number writing using the shared numeral grammar."""
 
-import sys
 from collections.abc import Generator, Iterable
 from operator import index
 from typing import ClassVar, Optional
@@ -293,7 +292,7 @@ class Writer:
 
     def lexicalise(self, i: int, *, vocabulary_item_choice_function=None) -> grammar.LexicalTree:
         """Select a lexical tree using this writer's scale and optional initial unit."""
-        i = index(i)  # Also accept integer scalars, as used in demo().
+        i = index(i)
         magnitude = abs(i)
         if magnitude >= 100 and vocabulary_item_choice_function is not None:
             # An explicit initial unit takes precedence over speaker preferences.
@@ -491,32 +490,3 @@ def spell(source: Source, *, ordinal: bool = False, inverted: bool = False,
     """Write an English numeral, digit string or explicit reading."""
     return analyse(source, ordinal=ordinal, inverted=inverted, preference=preference,
                    context=context, reading_preference=reading_preference).text
-
-
-def demo(n: int = 10):
-    import numpy as np
-
-    xs = np.abs(np.random.randn(n) * 1E3).astype(int)
-
-    w = Writer(
-        scale=ShortScale,
-        two_part_strategy=Writer.tens_first,
-        join_strategy=lambda xs: syndeton(xs, comma=True),
-        negative_strategy=negative,
-    )
-
-    for x in list(xs) + [100, 0, 1904]:
-        print(f'{x:,}:   {w.cardinal(x)}\n'
-              f'{x:,}:   {" ".join(w.parts(x, vocabulary_item_choice_function=Writer.prefer_hundreds))}\n'
-              f'{x  }:   {w.bunched(x, start=1, step=2)}\n'
-              f'{x:,}{w.ordinal_indicator(x)}: {w.ordinal(x)}\n', end='')
-        try:
-            print('As a year:', w.yearlike(x))
-        except (ValueError, AssertionError) as err:
-            print(err, err.args)
-        print()
-
-    print(w.phonenumberlike('07478448148'))
-    print(w.bunched('004405'))
-
-    sys.exit()

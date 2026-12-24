@@ -16,10 +16,8 @@ English years, Spanish cardinals and Japanese counters. Create a
 
 ## Quick start
 
-Use [**Python 3.10 or newer**](#python-version-support) from the repository root. The converters and
-tests use only the standard library. Only the optional `demo()` functions
-in the [English writer](numerals/english/writer.py) and
-[Spanish converter](numerals/spanish/converter.py) require NumPy.
+Use [**Python 3.10 or newer**](#python-version-support) from the repository root.
+The converters and tests use only the Python standard library.
 
 ```pycon
 >>> from numerals import spell
