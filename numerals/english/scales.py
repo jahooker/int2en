@@ -29,6 +29,11 @@ class Scale(scales.Scale[str]):
         return {100: "hundred", 1000: "thousand"}
 
 
+def check_scale(scale: type[Scale]) -> None:
+    if not isinstance(scale, type) or not issubclass(scale, Scale):
+        raise TypeError("scale must be an English scale class")
+
+
 class ShortScale(Scale, scales.ShortScale):
     @classmethod
     def vocabulary(cls) -> dict[int, str]:

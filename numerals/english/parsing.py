@@ -4,30 +4,36 @@ from collections.abc import Iterator
 from typing import Optional
 
 from ..analysis import Analysis
-from ..expressions import Add, Atom, Expr, Neg
-from ..parsing.recognition import Token, build, flags, match_text
-from . import grammar
-from .writer import analyse
+from ..expressions import evaluate
+from ..parsing.recognition import flags
+from .generation import generate
+from .grammar import EnglishAnalysis
+from .lexicon import AND, CARDINAL_WORDS, NEGATIVE, Lexeme
+from .realisation import ordinal_form, render
+from .semantics import SCALE, interpret
+from .syntax import NegativePhrase, NumeralPhrase, TensCompound, UnsignedNumeral
 
-_FORMS: dict[str, Token] = {lexeme.lemma: t for t, lexeme in grammar.LEXICON.items()}
-_FORMS.update({head.lemma: unit for unit, head in grammar.SCALE.items()})
-_ORDINALS = {grammar.ordinal_form(word): word for word in _FORMS}
-
-
-def _compound(parts: list[Expr]) -> Optional[Expr]:
-    match parts:
-        case [word]:
-            return word
-        case [tens, units]:
-            return Add(tens, units)
-        case _:
-            return None
+_FORMS = {word.lemma: word for word in (*CARDINAL_WORDS, *SCALE.values())}
+_ORDINALS = {ordinal_form(word): word for word in _FORMS}
+_HEADS = {word: unit for unit, word in SCALE.items()}
 
 
-def _inverted(parts: list[Expr]) -> Optional[Expr]:
-    if len(parts) == 2 and isinstance(parts[0], Atom):
-        return Add(parts[1], parts[0])
-    return _compound(parts)
+def _phrase(words: list[Lexeme], inverted: bool) -> UnsignedNumeral:
+    """Recover constituents before assigning them a numerical interpretation."""
+    head = max((word for word in words if word in _HEADS), key=_HEADS.__getitem__, default=None)
+    if head is not None:
+        if words.count(head) != 1:
+            raise ValueError("repeated scale head")
+        i = words.index(head)
+        coefficient = _phrase(words[:i], inverted)
+        tail = _phrase(words[i + 1:], inverted) if i + 1 < len(words) else None
+        return NumeralPhrase(coefficient, head, tail)
+    if len(words) == 1:
+        return words[0]
+    if len(words) == 2:
+        a, b = words
+        return TensCompound(b, a) if inverted else TensCompound(a, b)
+    raise ValueError("expected a cardinal constituent")
 
 
 def candidates(text: str, *, ordinal: Optional[bool] = None,
@@ -36,7 +42,7 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
     orders = flags(inverted, "inverted")
     if ordinal and inverted:
         raise ValueError("inverted order is supported for cardinals only")
-    prefix = grammar.MINUS.lemma + " "
+    prefix = NEGATIVE.lemma + " "
     negative = text.startswith(prefix)
     words = text.removeprefix(prefix).replace("-", " ").split()
     if not words:
@@ -47,13 +53,23 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
     if is_ordinal:
         words[-1] = _ORDINALS[words[-1]]
     try:
-        tokens = [_FORMS[w] for w in words if w != grammar.AND.lemma]
+        tokens = [_FORMS[w] for w in words if w != AND.lemma]
     except KeyError:
         return
     for order in orders:
         if order and is_ordinal:
             continue
-        tree = build(tokens, combine=_inverted if order else _compound)
-        if tree is not None:
-            yield from match_text(text, analyse, Neg(tree) if negative else tree,
-                                  ordinal=is_ordinal, inverted=order)
+        try:
+            phrase = _phrase(tokens, order)
+            if negative:
+                phrase = NegativePhrase(NEGATIVE, phrase)
+            tree = interpret(phrase)
+            # Local constituents can be well formed without forming a licensed
+            # whole numeral. Check the actual structure before checking spelling.
+            if phrase not in generate(evaluate(tree)):
+                continue
+        except ValueError:
+            continue
+        lemmas, surface, changes = render(phrase, ordinal=is_ordinal, inverted=order)
+        if surface == text:
+            yield EnglishAnalysis(tree, lemmas, surface, changes, lexical_tree=phrase)

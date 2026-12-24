@@ -1,0 +1,75 @@
+"""Interpret English cardinal constituents under a choice of scale."""
+
+from collections.abc import Mapping
+
+from ..expressions import Add, Atom, Expr, Mul, Neg, evaluate
+from .lexicon import DIGIT_WORDS, TEEN_WORDS, TENS_WORDS, Lexeme
+from .scales import Scale, ShortScale, check_scale
+from .syntax import Cardinal, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound
+
+# Keep the shared decimal notation for a lexical atom such as ELEVEN.
+# This internal bracketing says nothing about its English constituents.
+DIGITS = dict(enumerate(DIGIT_WORDS))
+TEENS = dict(enumerate(TEEN_WORDS))
+TENS = dict(enumerate(TENS_WORDS, start=2))
+_TEN = Mul(Atom(1), Atom(10))
+_MEANINGS = {
+    **{word: Atom(n) for n, word in DIGITS.items()},
+    **{word: Add(_TEN, Atom(n)) if n else _TEN for n, word in TEENS.items()},
+    **{word: Mul(Atom(n), Atom(10)) for n, word in TENS.items()},
+}
+LEXICON = {expression: word for word, expression in _MEANINGS.items()}
+SCALE = {n: Lexeme(name) for n, name in ShortScale.vocabulary().items()}
+EN = (10, *sorted(SCALE))
+_UNITS = {word: n for n, word in SCALE.items()}
+
+
+def scale_heads(scale: type[Scale]) -> dict[int, Lexeme]:
+    """Give generation and interpretation the same unambiguous scale inventory."""
+    check_scale(scale)
+    if scale is ShortScale:
+        return SCALE
+    heads = {}
+    seen = set()
+    for n, name in scale.vocabulary().items():
+        if type(n) is not int or n <= 1:
+            raise ValueError(f"invalid scale unit {n!r}")
+        head = Lexeme(name)
+        if head in seen:
+            raise ValueError(f"ambiguous scale head {name!r}")
+        seen.add(head)
+        heads[n] = head
+    return heads
+
+
+def interpret(phrase: Cardinal, *, scale: type[Scale] = ShortScale) -> Expr:
+    """Project a phrase onto the arithmetic expressions shared by the languages."""
+    heads = scale_heads(scale)
+    units = _UNITS if scale is ShortScale else {head: n for n, head in heads.items()}
+    return _interpret(phrase, units)
+
+
+def _interpret(phrase: Cardinal, units: Mapping[Lexeme, int]) -> Expr:
+    match phrase:
+        case Lexeme():
+            if phrase not in _MEANINGS:
+                raise ValueError(f"no independent cardinal meaning for {phrase.lemma!r}")
+            return _MEANINGS[phrase]
+        case TensCompound(tens, ones):
+            return Add(_MEANINGS[tens], _MEANINGS[ones])
+        case NumeralPhrase(coefficient, head, tail):
+            if head not in units:
+                raise ValueError(f"unknown scale head {head.lemma!r}")
+            product = Mul(_interpret(coefficient, units), Atom(units[head]))
+            return product if tail is None else Add(product, _interpret(tail, units))
+        case NegativePhrase(_, complement):
+            return Neg(_interpret(complement, units))
+        case SequencePhrase():
+            raise ValueError("a sequence has no single cardinal denotation")
+        case _:
+            raise TypeError("expected an English cardinal phrase")
+
+
+def denote(phrase: Cardinal, *, scale: type[Scale] = ShortScale) -> int:
+    """Return the integer denoted by a cardinal phrase."""
+    return evaluate(interpret(phrase, scale=scale))

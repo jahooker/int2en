@@ -1,12 +1,12 @@
-"""British English numeral phrases, word order, inflection and spelling."""
+"""English readings and the interface with shared arithmetic expressions."""
 
 from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import Generic, Optional, TypeVar
+from typing import Optional
 
-from ..analysis import Analysis, check_magnitude
+from ..analysis import Analysis
 from ..expressions import Add, Atom, Expr, Mul, Neg, _integer, compose, evaluate, regroup
 from ..preferences import prefer_largest_unit
 from ..reading import (
@@ -20,48 +20,13 @@ from ..reading import (
     digits,
     grouped_reading,
 )
-from .clitics import Ordinal
-from .scales import ShortScale
-from .suffixes import teen, ty
-
-
-@dataclass(frozen=True)
-class Lexeme:
-    lemma: str
-
-
-@dataclass(frozen=True)
-class TensCompound:
-    """e.g. "twenty one"."""
-
-    tens: Lexeme
-    units: Lexeme
-
-
-@dataclass(frozen=True)
-class NumeralPhrase:
-    """e.g. "five hundred and six", whose head is "hundred" and whose tail is "six"."""
-
-    coefficient: UnsignedNumeral
-    head: Lexeme
-    tail: Optional[UnsignedNumeral] = None
-
-
-UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase
-
-
-@dataclass(frozen=True)
-class NegativePhrase:
-    marker: Lexeme
-    complement: UnsignedNumeral
-
-
-@dataclass(frozen=True)
-class SequencePhrase:
-    parts: tuple[LexicalTree, ...]
-
-
-LexicalTree = UnsignedNumeral | NegativePhrase | SequencePhrase
+from .generation import analyses
+from .lexicon import NEGATIVE, OH, Lexeme
+from .realisation import linearise
+from .semantics import DIGITS, EN, LEXICON, SCALE
+from .syntax import (
+    LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound, UnsignedNumeral,
+)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -87,28 +52,8 @@ class ReadingAnalysis:
                 f"Lexemes  {' + '.join(self.lexemes)}\nResult   {self.text}")
 
 
-MINUS = Lexeme("negative")
-AND = Lexeme("and")
-SCALE = {n: Lexeme(name) for n, name in ShortScale.vocabulary().items()}
-EN = (10, *sorted(SCALE))
 DIGIT_CONTEXTS = ("digits", "pairs", "year")
-
-# A single lexeme can cover several nodes, e.g. (1 × 10) + 1 is ELEVEN.
-_DIGITS = dict(enumerate("zero one two three four five six seven eight nine".split()))
-_TEEN_ROOTS = _DIGITS | {3: "thir"}
-_TENS_ROOTS = _DIGITS | {2: "twen", 3: "thir", 4: "for"}
-DIGITS = {n: Lexeme(word) for n, word in _DIGITS.items()}
-DIGIT_NAMES = {str(n): word for n, word in DIGITS.items()} | {"0": Lexeme("oh")}
-TEENS = {
-    0: Lexeme("ten"), 1: Lexeme("eleven"), 2: Lexeme("twelve"),
-    **{n: Lexeme(_TEEN_ROOTS[n] + teen()) for n in range(3, 10)},
-}
-TENS = {n: Lexeme(_TENS_ROOTS[n] + ty()) for n in range(2, 10)}
-LEXICON = {
-    **{Atom(n): digit for n, digit in DIGITS.items()},
-    **{compose(10 + n, EN): word for n, word in TEENS.items()},
-    **{compose(n * 10, EN): tens for n, tens in TENS.items()},
-}
+DIGIT_NAMES = {str(n): word for n, word in DIGITS.items()} | {"0": OH}
 
 
 def as_hundreds(expr: Expr) -> Expr:
@@ -134,8 +79,8 @@ def alternatives(ordinary: Expr) -> Iterator[Expr]:
 
 def decompositions(n: int) -> Iterator[Expr]:
     """Yield the ordinary short-scale tree before any alternative."""
-    check_magnitude(n, max(EN) * 1000)
-    yield from alternatives(compose(n, EN))
+    for _, expression in analyses(n):
+        yield expression
 
 
 def readings(source: int | str, *, context: Optional[str] = None,
@@ -206,7 +151,7 @@ def lexicalise(tree: Expr | Reading, *, scale: Mapping[int, Lexeme] = SCALE,
     if isinstance(tree, CardinalReading):
         tree = tree.expression
     if isinstance(tree, Neg):
-        return NegativePhrase(MINUS, _magnitude(tree.operand, scale))
+        return NegativePhrase(NEGATIVE, _magnitude(tree.operand, scale))
     return _magnitude(tree, scale)
 
 
@@ -225,63 +170,6 @@ def _magnitude(tree: Expr, scale: Mapping[int, Lexeme]) -> UnsignedNumeral:
             raise ValueError("unrecognised English constituent")
 
 
-T = TypeVar("T")
-
-
-@dataclass(frozen=True)
-class Lineariser(Generic[T]):
-    """Walk the same phrase structure for individual lexemes or Writer's grouped parts."""
-
-    word: Callable[[Lexeme], tuple[T, ...]]
-    compound: Callable[[Lexeme, Optional[Lexeme]], tuple[T, ...]]
-    negative: Callable[[Lexeme, tuple[T, ...]], tuple[T, ...]]
-    headed: Callable[[tuple[T, ...], Lexeme, Optional[UnsignedNumeral]], tuple[T, ...]]
-
-    def __call__(self, tree: LexicalTree, *, omit_initial_one: bool = False) -> tuple[T, ...]:
-        match tree:
-            case Lexeme() if tree in TENS.values():
-                return self.compound(tree, None)
-            case Lexeme():
-                return self.word(tree)
-            case NegativePhrase(marker, complement):
-                return self.negative(marker, self(complement))
-            case SequencePhrase(parts):
-                return tuple(item for part in parts for item in self(part))
-            case TensCompound(tens, units):
-                return self.compound(tens, units)
-            case NumeralPhrase(coefficient, head, tail):
-                omit = omit_initial_one and coefficient == DIGITS[1]
-                prefix = self.headed(() if omit else self(coefficient), head, tail)
-                return prefix if tail is None else (*prefix, *self(tail))
-            case _:
-                raise TypeError("expected an English lexical tree")
-
-
-def _headed(coefficient: tuple[Lexeme, ...], head: Lexeme,
-            tail: Optional[UnsignedNumeral]) -> tuple[Lexeme, ...]:
-    # 'one thousand and five', but 'one thousand five hundred'.
-    if isinstance(tail, (Lexeme, TensCompound)):
-        return (*coefficient, head, AND)
-    return (*coefficient, head)
-
-
-def linearise(tree: LexicalTree, *, inverted: bool = False,
-              omit_initial_one: bool = False) -> tuple[Lexeme, ...]:
-    """Order the lexemes and supply conjunctions from the phrase structure."""
-    def compound(tens: Lexeme, units: Optional[Lexeme]) -> tuple[Lexeme, ...]:
-        if units is None:
-            return (tens,)
-        return (units, AND, tens) if inverted else (tens, units)
-
-    order = Lineariser[Lexeme](
-        word=lambda word: (word,),
-        compound=compound,
-        negative=lambda marker, complement: (marker, *complement),
-        headed=_headed,
-    )
-    return order(tree, omit_initial_one=omit_initial_one)
-
-
 @dataclass(frozen=True)
 class FewestLexemes:
     """Count ordinary English lexemes using the vocabulary of the caller."""
@@ -293,42 +181,3 @@ class FewestLexemes:
 
 
 fewest_lexemes = FewestLexemes()
-
-
-def ordinal_form(lemma: str, *, zero: str = "zeroth") -> str:
-    return zero if lemma == "zero" else ((lemma,) + Ordinal())[0]
-
-
-@dataclass(frozen=True)
-class WordForm:
-    lexeme: Lexeme
-    form: str
-
-
-def inflect(lexemes: tuple[Lexeme, ...], *, ordinal: bool = False) -> tuple[WordForm, ...]:
-    """Only the last lexeme of an ordinal takes ordinal morphology."""
-    forms = [WordForm(item, item.lemma) for item in lexemes]
-    if ordinal:
-        last = lexemes[-1]
-        forms[-1] = WordForm(last, ordinal_form(last.lemma))
-    return tuple(forms)
-
-
-def orthography(words: tuple[WordForm, ...]) -> str:
-    """Hyphenate adjacent tens and units, including inflected units."""
-    pieces = []
-    for i, word in enumerate(words):
-        if i:
-            compound = words[i - 1].lexeme in TENS.values() and word.lexeme in DIGITS.values()
-            pieces.append("-" if compound else " ")
-        pieces.append(word.form)
-    return "".join(pieces)
-
-
-def segments(tree: LexicalTree) -> Iterator[LexicalTree]:
-    """Keep word joining and hyphenation local to each sequence member."""
-    if isinstance(tree, SequencePhrase):
-        for part in tree.parts:
-            yield from segments(part)
-    else:
-        yield tree

@@ -90,9 +90,22 @@ python3 -m numerals --parse -l ja --context age はたち 二十一歳
 
 ## How the inverse grammar works
 
-[The shared parser](../numerals/parsing/__init__.py) normalises the input and asks the selected language to recognise lexical constituents and open scale words. A lexical entry such as *eleven* already supplies a subtree. An open scale such as *hundred* needs a coefficient. The [shared reconstruction algorithm](../numerals/parsing/recognition.py) splits the expression at its largest overt scale into a coefficient and an optional remainder. Recursion on each side builds the `Mul` and `Add` nodes directly. A negative marker applies to the entire tree, including when it follows a Spanish numeral.
+[The shared parser](../numerals/parsing/__init__.py) normalises the input and asks the selected language to recognise a complete numeral. A negative marker applies to the entire tree, including when it follows a Spanish numeral.
 
-- [**English**](../numerals/english/parsing.py) recovers the cardinal lemma of a final ordinal using the same clitic as the generator. In *one and twenty* the units come first in speech but occupy the right branch of the addition. The parser tries both orders where appropriate.
+[English](../numerals/english/parsing.py) recovers the cardinal lemma of a final ordinal and tries the permissible word orders. Both *twenty-one* and *one and twenty* give the same `TensCompound`. The parser splits larger phrases at their highest scale head. It [interprets](../numerals/english/semantics.py) the resulting phrase, checks that the English generator licenses that structure for the value and verifies that writing it reproduces the input.
+
+```pycon
+>>> from numerals import english, parse_all
+>>> result, = parse_all("fifteen hundred", "en")
+>>> result.lexical_tree
+NumeralPhrase(coefficient=Lexeme(lemma='fifteen'), head=Lexeme(lemma='hundred'), tail=None)
+>>> english.interpret(result.lexical_tree) == result.tree
+True
+
+```
+
+Spanish and Japanese use the [shared reconstruction algorithm](../numerals/parsing/recognition.py). It splits at the largest overt scale and recursively builds the arithmetic product and optional remainder.
+
 - [**Spanish**](../numerals/spanish/parsing.py) indexes the outputs of the existing inflection rules. *Cien* and *ciento* supply the same subtree. Bare *mil* supplies an implicit coefficient of one. In *mil millones* that whole thousand is the coefficient of *millones*.
 - [**Japanese**](../numerals/japanese/parsing.py) uses a segmenter built from the kanji and the surface parts produced by the existing sound rules. In ろっぴゃく, ろっ contributes six and ぴゃく contributes the scale hundred. The segmenter tries all matching prefixes and bounds the search by the four available four-digit groups.
 

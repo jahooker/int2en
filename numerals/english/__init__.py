@@ -1,53 +1,64 @@
-"""English numeral grammar, reading preferences and configurable writer."""
+"""English numeral structure, interpretation and realisation."""
 
-from .grammar import (
-    AND,
-    DIGIT_NAMES,
-    DIGITS,
-    EN,
-    LEXICON,
-    MINUS,
-    SCALE,
-    TEENS,
-    TENS,
-    EnglishAnalysis,
-    FewestLexemes,
-    Lexeme,
-    LexicalTree,
-    Lineariser,
-    NegativePhrase,
-    NumeralPhrase,
-    ReadingAnalysis,
-    SequencePhrase,
-    TensCompound,
-    UnsignedNumeral,
-    WordForm,
-    alternatives,
-    as_hundreds,
-    decompositions,
-    inflect,
-    lexicalise,
-    linearise,
-    ordinal_form,
-    orthography,
-    prefer_hundreds,
-    prefer_sequence,
-    prefer_year,
-    readings,
-    segments,
-    year_readings,
-)
-from .scales import LongScale, Scale, ShortScale
-from .writer import (
-    Writer, analyse, asyndeton, minus, negative, nwise_from_back, polysyndeton, spell, syndeton,
-)
+from importlib import import_module
+from typing import TYPE_CHECKING
 
-__all__ = [
-    "AND", "DIGIT_NAMES", "DIGITS", "EN", "LEXICON", "MINUS", "SCALE", "TEENS", "TENS",
-    "EnglishAnalysis", "FewestLexemes", "Lexeme", "LexicalTree", "Lineariser", "LongScale", "NegativePhrase",
-    "NumeralPhrase", "ReadingAnalysis", "Scale", "SequencePhrase", "ShortScale", "TensCompound", "UnsignedNumeral",
-    "WordForm", "Writer", "alternatives", "analyse", "as_hundreds", "asyndeton", "decompositions", "inflect",
-    "lexicalise", "linearise", "minus", "negative", "nwise_from_back", "ordinal_form",
-    "orthography", "polysyndeton", "prefer_hundreds", "prefer_sequence", "prefer_year", "readings", "segments",
-    "spell", "syndeton", "year_readings",
-]
+from .lexicon import AND, MINUS, NEGATIVE, Lexeme
+
+if TYPE_CHECKING:
+    from .generation import generate
+    from .grammar import (
+        DIGIT_NAMES, EnglishAnalysis, FewestLexemes, ReadingAnalysis, alternatives, as_hundreds,
+        decompositions, lexicalise, prefer_hundreds, prefer_sequence, prefer_year, readings,
+        year_readings,
+    )
+    from .realisation import (
+        Lineariser, WordForm, inflect, linearise, ordinal_form, orthography, realise, segments,
+    )
+    from .scales import LongScale, Scale, ShortScale
+    from .semantics import DIGITS, EN, LEXICON, SCALE, TEENS, TENS, denote, interpret
+    from .syntax import (
+        Cardinal, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound,
+        UnsignedNumeral,
+    )
+    from .writer import (
+        Writer, analyse, asyndeton, minus, negative, nwise_from_back, polysyndeton, spell, syndeton,
+    )
+
+# Keep a direct import of English syntax independent of arithmetic and parsing.
+_EXPORTS = {
+    "generation": ("generate",),
+    "grammar": (
+        "DIGIT_NAMES", "EnglishAnalysis", "FewestLexemes", "ReadingAnalysis", "alternatives",
+        "as_hundreds", "decompositions", "lexicalise", "prefer_hundreds", "prefer_sequence",
+        "prefer_year", "readings", "year_readings",
+    ),
+    "realisation": (
+        "Lineariser", "WordForm", "inflect", "linearise", "ordinal_form", "orthography", "realise",
+        "segments",
+    ),
+    "scales": ("LongScale", "Scale", "ShortScale",),
+    "semantics": ("DIGITS", "EN", "LEXICON", "SCALE", "TEENS", "TENS", "denote", "interpret",),
+    "syntax": (
+        "Cardinal", "LexicalTree", "NegativePhrase", "NumeralPhrase", "SequencePhrase", "TensCompound",
+        "UnsignedNumeral",
+    ),
+    "writer": (
+        "Writer", "analyse", "asyndeton", "minus", "negative", "nwise_from_back", "polysyndeton",
+        "spell", "syndeton",
+    ),
+}
+_MODULES = {name: module for module, names in _EXPORTS.items() for name in names}
+__all__ = ["AND", "Lexeme", "MINUS", "NEGATIVE", *_MODULES]
+
+
+def __getattr__(name: str):
+    if name not in _MODULES:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+    module = import_module(f".{_MODULES[name]}", __name__)
+    value = globals()[name] = getattr(module, name)
+    return value
+
+
+def __dir__() -> list[str]:
+    return sorted(set(globals()) | set(__all__))

@@ -1,7 +1,8 @@
 """English options for the multilingual command line."""
 
 from ..expressions import compose
-from .grammar import DIGIT_CONTEXTS, EN, as_hundreds
+from .grammar import DIGIT_CONTEXTS, as_hundreds
+from .semantics import EN
 
 
 def contexts():

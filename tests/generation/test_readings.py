@@ -156,7 +156,7 @@ class Years(unittest.TestCase):
         self.assertEqual(writer.bunched("-0021", step=2), "minus nought nought one and twenty")
         self.assertEqual(writer.bunched("15002000", step=4), "fifteen hundred twenty hundred")
 
-    def test_writer_scale_limits_year_readings_and_is_local_to_each_group(self):
+    def test_writer_uses_the_same_scale_names_for_years_and_groups(self):
         class Custom(Scale):
             @classmethod
             def relevant_vocabulary(cls, n):
@@ -165,8 +165,8 @@ class Years(unittest.TestCase):
                 return {100: "H" if n < 500 else "hundred"}
 
         writer = Writer(two_part_strategy=Writer.tens_first, scale=Custom)
-        self.assertEqual(writer.yearlike(1900), "one K and nine hundred")
-        self.assertEqual(writer.bunched("100500", step=3), "one H five hundred")
+        self.assertEqual(writer.yearlike(1900), "one thousand and nine hundred")
+        self.assertEqual(writer.bunched("100500", step=3), "one hundred five hundred")
 
     def test_year_can_be_grouped_without_a_hundred_unit(self):
         class ThousandsOnly(Scale):

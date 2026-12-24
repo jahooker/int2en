@@ -20,6 +20,7 @@ from numerals import (
     as_hundreds,
     compose,
     decompositions,
+    english,
     evaluate,
     spanish,
 )
@@ -46,6 +47,18 @@ assert 'numerals.japanese.parsing' not in sys.modules
         proc = subprocess.run([sys.executable, "-E", "-S", "-B", "-c", script],
                               cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_english_parser_recovers_the_constituents(self):
+        for n in (11, 1500, 2000, -1521):
+            for phrase in english.generate(n):
+                for options in ({}, {"ordinal": True}, {"inverted": True}):
+                    text = english.realise(phrase, **options)
+                    result, = parse_all(text, "en", **options)
+                    self.assertEqual(result.lexical_tree, phrase)
+                    self.assertEqual(result.tree, english.interpret(phrase))
+                    self.assertEqual(result.value, n)
+        for text in ("zero hundred", "one thousand zero", "one hundred hundred", "ten thousand hundred"):
+            self.assertFalse(parse_all(text, "en"), text)
 
     def test_english_twenty_hundred(self):
         ordinary, hundreds = decompositions(2000, "en")

@@ -77,7 +77,7 @@ True
 
 ```
 
-The three languages share the same tree for eleven. A dictionary entry can cover a whole constituent. English and Spanish select a single word, while Japanese expresses the ten and the final one separately.
+The three languages share the same arithmetic representation for eleven. A dictionary entry can cover a whole constituent. English and Spanish select a single word, while Japanese expresses the ten and the final one separately.
 
 ```pycon
 >>> eleven = Add(Mul(Atom(1), Atom(10)), Atom(1))
@@ -256,13 +256,63 @@ python3 -m numerals -l en --context year --explain 1901 2012
 
 ### Inspect an English numeral phrase
 
-Ordinary English numeral analyses expose two trees. `.tree` records the arithmetic.
-`.lexical_tree` records the English constituents, with a `Lexeme` at each
-leaf. A single lexeme can cover an entire arithmetic expression, as in
-*eleven*. A scale word such as *hundred* heads a `NumeralPhrase`.
+An English phrase can stand on its own. Build one from lexemes, then ask
+what integer it denotes or how to write it. A scale word such as *hundred*
+heads a `NumeralPhrase`. Its coefficient is another numeral, here the single
+lexeme *fifteen*.
 
 ```pycon
->>> from numerals import EN, analyse, compose, english
+>>> from numerals import english
+>>> from numerals.english import Lexeme, NumeralPhrase
+>>> hundreds = NumeralPhrase(Lexeme("fifteen"), Lexeme("hundred"))
+>>> english.denote(hundreds)
+1500
+>>> english.realise(hundreds)
+'fifteen hundred'
+>>> english.realise(hundreds, ordinal=True)
+'fifteen hundredth'
+
+```
+
+Starting with an integer, `english.generate` yields the phrases licensed
+by the grammar in default-first order. Each phrase has its own constituent
+structure. Use `english.interpret` to inspect its arithmetic interpretation.
+
+```pycon
+>>> ordinary, alternative = english.generate(1500)
+>>> alternative == hundreds
+True
+>>> [english.realise(p) for p in (ordinary, alternative)]
+['one thousand five hundred', 'fifteen hundred']
+>>> english.denote(ordinary) == english.denote(alternative)
+True
+>>> english.interpret(ordinary) == english.interpret(alternative)
+False
+
+```
+
+Conversely, *one billion* has a single structure whose value depends on
+the scale. For a sequence such as *nineteen oh one*, `realise` preserves
+the groups and `denote` rejects a request for a single cardinal value.
+
+```pycon
+>>> billion = NumeralPhrase(Lexeme("one"), Lexeme("billion"))
+>>> english.denote(billion)
+1000000000
+>>> english.denote(billion, scale=english.LongScale)
+1000000000000
+>>> english.realise(english.analyse("1901", context="year").lexical_tree)
+'nineteen oh one'
+
+```
+
+An ordinary analysis records the selected phrase in `.lexical_tree` and
+its arithmetic interpretation in `.tree`. The expression interface also
+works in the other direction. For example, `lexicalise` maps the whole
+expression for eleven to one lexeme.
+
+```pycon
+>>> from numerals import EN, analyse, compose
 >>> english.lexicalise(compose(11, EN))
 Lexeme(lemma='eleven')
 >>> phrase = analyse(121, "en").lexical_tree
@@ -513,6 +563,21 @@ the unit at 10¹² different names.
 
 To customise a scale, subclass `english.Scale`, `english.ShortScale`,
 `english.LongScale` or `spanish.Scale` and override `vocabulary()`.
+English generation and interpretation share one vocabulary throughout a
+phrase. Each scale word must have a unique value. For example, a scale
+that calls 1,000 *grand* uses *grand* wherever that unit occurs.
+
+```pycon
+>>> class Grand(english.Scale):
+...     @classmethod
+...     def vocabulary(cls):
+...         return {100: "hundred", 1000: "grand"}
+>>> phrases = list(english.generate(1500, scale=Grand))
+>>> [(english.realise(p), english.denote(p, scale=Grand)) for p in phrases]
+[('one grand five hundred', 1500), ('fifteen hundred', 1500)]
+
+```
+
 Keep *ciento* and *mil* in the Spanish inventory because the grammar
 uses them to form hundreds and thousands. Removing *millardo* leaves
 only *mil millones* for 10⁹, even when the writer prefers the largest unit.
@@ -532,7 +597,7 @@ only *mil millones* for 10⁹, even when the writer prefers the largest unit.
 
 ### English
 
-[Writer](numerals/english/writer.py) and `numerals` use the same [English grammar](numerals/english/grammar.py).
+[Writer](numerals/english/writer.py) and `numerals` use the same [English phrase generator](numerals/english/generation.py).
 Use `Writer` to customise the scale, word order, punctuation and negative
 marker, or to read years and digit strings. Use `english.analyse()` to
 inspect a complete analysis.
@@ -552,6 +617,8 @@ joining strategy supplies punctuation and conjunctions.
 True
 >>> tuple(writer.parts(1521))
 ('one thousand', 'five hundred', 'twenty-one')
+>>> writer.realise(result.lexical_tree)
+'one thousand, five hundred and twenty-one'
 >>> writer.cardinal(1521)
 'one thousand, five hundred and twenty-one'
 >>> result.text
@@ -589,13 +656,25 @@ oh oh forty-four oh five
 Pass a preference to `Writer` to reuse it across calls. An explicit
 `vocabulary_item_choice_function` on `parts()` or `lexicalise()` takes
 precedence over that preference. It receives the magnitude even for a
-negative number. The writer applies the sign to the resulting phrase.
+negative number. A one-off name supplied this way needs a matching
+entry in the scale for `denote()` to interpret it. A writer subclass can
+override `default_choice_function(scale, i)` to select the default unit
+at each step.
 
-A custom scale can restrict the available units for a particular magnitude
-through `relevant_vocabulary()`. For example, a scale could allow *hundred*
-for 500 but exclude it as the leading unit for 1,500. The writer ranks
-only the available alternatives and uses its own scale when counting
-lexemes with `prefer_fewest_lexemes("en")`.
+When you pass a phrase directly to `Writer.realise()`, the built-in
+formatting strategies preserve its chosen sign word. The lexemes
+`english.NEGATIVE` and `english.MINUS` give *negative* and *minus*
+respectively.
+
+When several units fit, `relevant_vocabulary()` can narrow the choice of
+leading unit. Only its keys participate in selection. The names come from
+`vocabulary()`. If the filter leaves no eligible unit, the writer uses the
+full set that fits. This keeps *hundred* available for 500 both by itself
+and in *one thousand five hundred*. A scale can omit a unit entirely by
+leaving it out of `vocabulary()`.
+
+The built-in `prefer_fewest_lexemes("en")` counts the writer's own lexemes.
+Pass `english.FewestLexemes(read=...)` to supply a custom reading function.
 
 ```pycon
 >>> from numerals import prefer_hundreds
@@ -728,7 +807,8 @@ The [experiments](experiments/) explore alternative representations of integers.
 - [Expressions](numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. `Neg` scopes over the whole magnitude. Zero remainders are omitted. The coefficient one survives until lexicalisation.
 - [Analysis](numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. The [Japanese analysis](numerals/japanese/grammar.py) also exposes `.kanji` and `.hiragana`.
 - [Scales](numerals/scales.py) computes short- and long-scale exponents and selects units by magnitude. [English](numerals/english/scales.py) supplies scale names and [Spanish](numerals/spanish/scales.py) supplies singular and plural forms.
-- [English](numerals/english/grammar.py) supplies the vocabulary, lexical trees, linearisation and [ordinal rules](numerals/english/clitics.py) for both interfaces. [Writer](numerals/english/writer.py) configures the [English scale](numerals/english/scales.py) and how the parts are joined. The British grammar in `numerals` uses the short scale and inserts *and* before an additive remainder below 100. It supports inverted order for cardinals.
+- [English syntax](numerals/english/syntax.py) combines [lexemes](numerals/english/lexicon.py) into phrases. [Semantics](numerals/english/semantics.py) assigns cardinal values. [Realisation](numerals/english/realisation.py) orders, inflects and spells the constituents. Each can operate independently of the other.
+- The [English generator](numerals/english/generation.py) builds phrases for an integer. [Writer](numerals/english/writer.py) supplies preferences and formatting. The [reading and expression interface](numerals/english/grammar.py) connects phrases to the shared arithmetic trees and digit-string readings.
 - [Spanish](numerals/spanish/grammar.py) reuses the [Spanish lexicon](numerals/spanish/lexicon.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` to compose a tree with that unit, or pass `millardo=True` when spelling an integer.
 - [Japanese](numerals/japanese/grammar.py) translates arithmetic nodes directly to [Place](numerals/japanese/realisation.py) and shares its lexical trees, linearisation and [sound rules](docs/japanese.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
 

@@ -1,0 +1,131 @@
+"""Linearisation, inflection and orthography of English phrases."""
+
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass
+from typing import Generic, Optional, TypeVar
+
+from .clitics import Ordinal
+from .lexicon import AND, DIGIT_WORDS, ONE, TENS_WORDS, Lexeme
+from .syntax import (
+    LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound, UnsignedNumeral,
+)
+
+
+T = TypeVar("T")
+
+
+@dataclass(frozen=True)
+class Lineariser(Generic[T]):
+    """Walk the same phrase structure for individual lexemes or Writer's grouped parts."""
+
+    word: Callable[[Lexeme], tuple[T, ...]]
+    compound: Callable[[Lexeme, Optional[Lexeme]], tuple[T, ...]]
+    negative: Callable[[Lexeme, tuple[T, ...]], tuple[T, ...]]
+    headed: Callable[[tuple[T, ...], Lexeme, Optional[UnsignedNumeral]], tuple[T, ...]]
+
+    def __call__(self, tree: LexicalTree, *, omit_initial_one: bool = False) -> tuple[T, ...]:
+        match tree:
+            case Lexeme() if tree in TENS_WORDS:
+                return self.compound(tree, None)
+            case Lexeme():
+                return self.word(tree)
+            case NegativePhrase(marker, complement):
+                return self.negative(marker, self(complement))
+            case SequencePhrase(parts):
+                return tuple(item for part in parts for item in self(part))
+            case TensCompound(tens, units):
+                return self.compound(tens, units)
+            case NumeralPhrase(coefficient, head, tail):
+                omit = omit_initial_one and coefficient == ONE
+                prefix = self.headed(() if omit else self(coefficient), head, tail)
+                return prefix if tail is None else (*prefix, *self(tail))
+            case _:
+                raise TypeError("expected an English lexical tree")
+
+
+def _headed(coefficient: tuple[Lexeme, ...], head: Lexeme,
+            tail: Optional[UnsignedNumeral]) -> tuple[Lexeme, ...]:
+    # 'one thousand and five', but 'one thousand five hundred'.
+    if isinstance(tail, (Lexeme, TensCompound)):
+        return (*coefficient, head, AND)
+    return (*coefficient, head)
+
+
+def linearise(tree: LexicalTree, *, inverted: bool = False,
+              omit_initial_one: bool = False) -> tuple[Lexeme, ...]:
+    """Order the lexemes and supply conjunctions from the phrase structure."""
+    def compound(tens: Lexeme, units: Optional[Lexeme]) -> tuple[Lexeme, ...]:
+        if units is None:
+            return (tens,)
+        return (units, AND, tens) if inverted else (tens, units)
+
+    order = Lineariser[Lexeme](
+        word=lambda word: (word,),
+        compound=compound,
+        negative=lambda marker, complement: (marker, *complement),
+        headed=_headed,
+    )
+    return order(tree, omit_initial_one=omit_initial_one)
+
+
+def ordinal_form(lemma: str, *, zero: str = "zeroth") -> str:
+    return zero if lemma == "zero" else ((lemma,) + Ordinal())[0]
+
+
+@dataclass(frozen=True)
+class WordForm:
+    lexeme: Lexeme
+    form: str
+
+
+def inflect(lexemes: tuple[Lexeme, ...], *, ordinal: bool = False) -> tuple[WordForm, ...]:
+    """Only the last lexeme of an ordinal takes ordinal morphology."""
+    forms = [WordForm(item, item.lemma) for item in lexemes]
+    if ordinal:
+        last = lexemes[-1]
+        forms[-1] = WordForm(last, ordinal_form(last.lemma))
+    return tuple(forms)
+
+
+def orthography(words: tuple[WordForm, ...]) -> str:
+    """Hyphenate adjacent tens and units, including inflected units."""
+    pieces = []
+    for i, word in enumerate(words):
+        if i:
+            compound = words[i - 1].lexeme in TENS_WORDS and word.lexeme in DIGIT_WORDS
+            pieces.append("-" if compound else " ")
+        pieces.append(word.form)
+    return "".join(pieces)
+
+
+def segments(tree: LexicalTree) -> Iterator[LexicalTree]:
+    """Keep word joining and hyphenation local to each sequence member."""
+    if isinstance(tree, SequencePhrase):
+        for part in tree.parts:
+            yield from segments(part)
+    else:
+        yield tree
+
+
+def render(phrase: LexicalTree, *, inverted: bool = False, ordinal: bool = False,
+           omit_initial_one: bool = False) -> tuple[tuple[str, ...], str, tuple[str, ...]]:
+    """Keep the lemmas and inflection of one segment alongside the written form."""
+    lexemes = linearise(phrase, inverted=inverted, omit_initial_one=omit_initial_one)
+    words = inflect(lexemes, ordinal=ordinal)
+    changes = ()
+    if ordinal:
+        last = words[-1]
+        changes = (f"{last.lexeme.lemma} → {last.form} (ordinal)",)
+    return tuple(word.lemma for word in lexemes), orthography(words), changes
+
+
+def realise(phrase: LexicalTree, *, inverted: bool = False, ordinal: bool = False) -> str:
+    """Write a phrase directly, without computing or selecting a denotation."""
+    if not isinstance(ordinal, bool) or not isinstance(inverted, bool):
+        raise TypeError("ordinal and inverted must be booleans")
+    if ordinal and (inverted or isinstance(phrase, SequencePhrase)):
+        raise ValueError("ordinal requires an ordinary English numeral")
+    return " ".join(
+        render(part, inverted=inverted, ordinal=ordinal)[1]
+        for part in segments(phrase)
+    )
