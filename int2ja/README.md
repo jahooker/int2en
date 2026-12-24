@@ -4,7 +4,7 @@ Read a Japanese integer or inspect how it was formed. The converter and tests us
 
 ```sh
 python3 -m int2ja --both -1_000 1_2345_6789
-python3 -m unittest -v
+python3 -m unittest -v tests.test_japanese
 ```
 
 Inside the `int2ja` directory, run
@@ -15,7 +15,6 @@ python3 int2ja.py --both 300 600 800 3000 8000
 python3 int2ja.py --kanji 123456789
 python3 int2ja.py --explain 3608
 python3 int2ja.py --context age --explain 20 21
-python3 -m unittest -v
 ```
 
 Use plain integers or underscores as digit separators, e.g. `1_2345_6789`. The default output is unspaced hiragana, one reading per line. Use `--help` for the complete command syntax.
@@ -165,6 +164,6 @@ For a counter with sound changes, test a productive form, a compound ending in t
 
 ## Verification and reading
 
-Run `python3 -m unittest -v` from either directory. To test the module examples, run `python3 -m doctest int2ja.py` inside the `int2ja` directory. The tests compare 0–9,999 with an independent grid of place readings. A separate left-to-right kanji reader checks numerical round trips, including 1,000 reproducible random signed integers. Selected examples check the exact spelling and pronunciation of the higher units.
+Run `python3 -m unittest -v tests.test_japanese` from the repository root. To test the module examples, run `python3 -m doctest int2ja.py` inside the `int2ja` directory. The tests compare 0–9,999 with an independent grid of place readings. A separate left-to-right kanji reader checks numerical round trips, including 1,000 reproducible random signed integers. Selected examples check the exact spelling and pronunciation of the higher units.
 
 The examples follow sets 1–4 and 12 of *Japanese numbers · Numerals, counters and dates*. Further references include the [University of Duisburg-Essen lesson on large numbers](https://www.uni-due.de/imperia/md/content/japan/grammar_9.pdf#page=15) for the two readings of ten million and the [Japanese–Lao dictionary numeral list](https://tetchan.net/home/lao/dic/ver2.0-web.pdf#page=321) for multiples of 兆.

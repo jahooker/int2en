@@ -370,7 +370,7 @@ class Japanese(unittest.TestCase):
 class CommandLine(unittest.TestCase):
     def cli(self, *args):
         return subprocess.run([sys.executable, "-m", "numerals", *args],
-                              cwd=Path(__file__).parent, text=True,
+                              cwd=Path(__file__).resolve().parents[1], text=True,
                               capture_output=True, check=False)
 
     def test_compare_and_explain(self):

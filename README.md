@@ -697,12 +697,12 @@ python3 -m doctest README.md
 python3 -m doctest int2ja/int2ja.py
 ```
 
-[The shared tests](test_numerals.py) check structural equality, meaning-preserving transformations, context-sensitive realisation and CLI behaviour. They also compare the new readings with the original converters across the first thousand integers.
+[The shared tests](tests/test_numerals.py) check structural equality, meaning-preserving transformations, context-sensitive realisation and CLI behaviour. They also compare the new readings with the original converters across the first thousand integers.
 
-[The reading tests](test_readings.py) check grouping, recovery of the original
+[The reading tests](tests/test_readings.py) check grouping, recovery of the original
 digits and speaker preferences across English year readings.
 
-[The parsing tests](test_parsing.py) check hand-built structures, invalid forms,
+[The parsing tests](tests/test_parsing.py) check hand-built structures, invalid forms,
 counter extensions and ambiguity. For a generated arithmetic analysis `a`, the results of
 `parse_all(a.text, language)` must include `a`. When the reading determines a
 unique tree, `parse(a.text, language)` must recover `a.tree`.
@@ -710,10 +710,12 @@ unique tree, `parse(a.text, language)` must recover `a.tree`.
 To run just one suite, choose the corresponding command.
 
 ```sh
-python3 -m unittest -v test_numerals
-python3 -m unittest -v test_parsing
-python3 -m unittest -v test_int2en
-python3 -m unittest -v test_int2es
-python3 -m unittest -v int2ja.test_int2ja
-python3 -m unittest -v test_decompose10
+python3 -m unittest -v tests.test_numerals
+python3 -m unittest -v tests.test_decompositions
+python3 -m unittest -v tests.test_readings
+python3 -m unittest -v tests.test_parsing
+python3 -m unittest -v tests.test_english
+python3 -m unittest -v tests.test_spanish
+python3 -m unittest -v tests.test_japanese
+python3 -m unittest -v tests.test_decompose10
 ```

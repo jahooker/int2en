@@ -259,7 +259,7 @@ class Contexts(unittest.TestCase):
 
 class CommandLine(unittest.TestCase):
     def cli(self, *args):
-        path = Path(__file__).with_name("int2ja.py")
+        path = Path(__file__).resolve().parents[1] / "int2ja" / "int2ja.py"
         return subprocess.run([sys.executable, str(path), *args],
                               text=True, capture_output=True, check=False)
 
