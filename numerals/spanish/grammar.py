@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Optional
+from typing import TYPE_CHECKING, Generic, Optional, TypeAlias, TypeVar, Union
 
 from .converter import Scale
 from .lexicon import (
@@ -27,33 +27,44 @@ class Lexeme:
     lemma: str
 
 
+T = TypeVar("T")
+
+
 @dataclass(frozen=True)
-class TensCompound:
+class TensCompound(Generic[T]):
     """The two lexemes in 'treinta y uno'. 'Veintiuno' is a single lexeme."""
 
-    tens: Lexeme
-    units: Lexeme
+    tens: T
+    units: T
 
 
 @dataclass(frozen=True)
-class NumeralPhrase:
+class NumeralPhrase(Generic[T]):
     """Bare mil and lexical hundreds such as quinientos have no overt coefficient."""
 
-    coefficient: Optional[UnsignedNumeral]
-    head: Lexeme
-    tail: Optional[UnsignedNumeral] = None
+    coefficient: Optional[Unsigned[T]]
+    head: T
+    tail: Optional[Unsigned[T]] = None
 
 
-UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase
+Unsigned: TypeAlias = Union[T, TensCompound[T], NumeralPhrase[T]]
 
 
 @dataclass(frozen=True)
-class NegativePhrase:
-    marker: Lexeme
-    complement: UnsignedNumeral
+class NegativePhrase(Generic[T]):
+    marker: T
+    complement: Unsigned[T]
 
 
-LexicalTree = UnsignedNumeral | NegativePhrase
+Tree: TypeAlias = Union[Unsigned[T], NegativePhrase[T]]
+
+if TYPE_CHECKING:
+    UnsignedNumeral: TypeAlias = Unsigned[Lexeme]
+    LexicalTree: TypeAlias = Tree[Lexeme]
+else:
+    # The existing public unions can also be used in isinstance checks.
+    UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase
+    LexicalTree = UnsignedNumeral | NegativePhrase
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -124,7 +135,7 @@ def _magnitude(tree: Expr) -> UnsignedNumeral:
             raise ValueError("unrecognised Spanish constituent")
 
 
-def _scale_phrase(q: Expr, unit: int, tail: Optional[UnsignedNumeral] = None) -> NumeralPhrase:
+def _scale_phrase(q: Expr, unit: int, tail: Optional[UnsignedNumeral] = None) -> NumeralPhrase[Lexeme]:
     head = SCALE[unit]
     coefficient = None if head == MIL and q == Atom(1) else _magnitude(q)
     return NumeralPhrase(coefficient, head, tail)
@@ -140,6 +151,19 @@ class Occurrence:
     plural: bool = False
 
 
+def coefficient_gender(head: Lexeme, gender: str) -> str:
+    """Feminine agreement passes through mil, but millón is masculine."""
+    return "feminine" if head == MIL and gender == "feminine" else "masculine"
+
+
+def head_occurrence(phrase: NumeralPhrase[Lexeme], gender: str) -> Occurrence:
+    """Only the head's own coefficient and tail affect number and continuation."""
+    if phrase.coefficient is None:
+        return Occurrence(phrase.head, gender, continuing=phrase.tail is not None)
+    plural = phrase.head in PLURALS and phrase.coefficient != ONE
+    return Occurrence(phrase.head, plural=plural)
+
+
 def linearise(tree: LexicalTree, *, gender: str = "standalone") -> tuple[Occurrence, ...]:
     """Supply y and keep the agreement of each coefficient local to its head."""
     match tree:
@@ -153,14 +177,9 @@ def linearise(tree: LexicalTree, *, gender: str = "standalone") -> tuple[Occurre
         case TensCompound(tens, units):
             return (Occurrence(tens), Occurrence(AND), Occurrence(units, gender))
         case NumeralPhrase(coefficient, head, tail):
-            if coefficient is None:
-                phrase = (Occurrence(head, gender, continuing=tail is not None),)
-            else:
-                # Feminine agreement passes through mil, but millón is masculine.
-                agreement = "feminine" if head == MIL and gender == "feminine" else "masculine"
-                prefix = linearise(coefficient, gender=agreement)
-                plural = head in PLURALS and coefficient != ONE
-                phrase = (*prefix, Occurrence(head, plural=plural))
+            prefix = () if coefficient is None else linearise(
+                coefficient, gender=coefficient_gender(head, gender))
+            phrase = (*prefix, head_occurrence(tree, gender))
             if tail is None:
                 return phrase
             return (*phrase, *linearise(tail, gender=gender))
