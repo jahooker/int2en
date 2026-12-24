@@ -1,10 +1,12 @@
 """Algebraic invariants, independent examples, and legacy compatibility."""
 
 import random
+import shutil
 import subprocess
 import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from int2en import Writer
 from int2es import int2es
@@ -30,6 +32,28 @@ from numerals import (
     spanish,
     spell,
 )
+
+
+class PackageLayout(unittest.TestCase):
+    def test_original_interfaces_use_the_language_packages(self):
+        self.assertIs(Writer, english.Writer)
+        self.assertIs(int2es, spanish.int2es)
+        self.assertIs(int2ja, japanese.int2ja)
+        self.assertIs(analyse_japanese, japanese.realisation.analyse)
+
+    def test_package_runs_without_the_top_level_converters(self):
+        root = Path(__file__).resolve().parents[1]
+        with TemporaryDirectory() as directory:
+            shutil.copytree(root / "numerals", Path(directory) / "numerals",
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            proc = subprocess.run([sys.executable, "-E", "-S", "-B", "-m", "numerals", "306"],
+                                  cwd=directory, text=True, capture_output=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), [
+            "306  en  three hundred and six",
+            "306  es  trescientos seis",
+            "306  ja  さんびゃくろく",
+        ])
 
 
 class Arithmetic(unittest.TestCase):

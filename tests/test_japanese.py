@@ -258,6 +258,15 @@ class Contexts(unittest.TestCase):
 
 
 class CommandLine(unittest.TestCase):
+    def test_module_and_direct_script_agree(self):
+        root = Path(__file__).resolve().parents[1]
+        for cwd, command in [(root, ["-m", "int2ja"]), (root / "int2ja", ["int2ja.py"])]:
+            with self.subTest(command=command):
+                proc = subprocess.run([sys.executable, *command, "--both", "600"],
+                                      cwd=cwd, text=True, capture_output=True)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                self.assertEqual(proc.stdout.strip(), "六百  ろっぴゃく")
+
     def cli(self, *args):
         path = Path(__file__).resolve().parents[1] / "int2ja" / "int2ja.py"
         return subprocess.run([sys.executable, str(path), *args],

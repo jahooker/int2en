@@ -498,16 +498,16 @@ python3 -m numerals -l ja --kanji 3608
 
 ## Individual converters
 
-You can also use each converter directly. For example, English speakers
+Each language package exposes its converter. For example, English speakers
 can read 1901 as “one thousand, nine hundred and one” or, as a year,
 “nineteen oh one”.
 
 ```pycon
->>> from int2en import Writer
->>> from int2es import int2es
->>> from int2ja import int2ja
->>> english = Writer(two_part_strategy=Writer.tens_first)
->>> print(english.cardinal(306))
+>>> from numerals.english import Writer
+>>> from numerals.spanish import int2es
+>>> from numerals.japanese import int2ja
+>>> writer = Writer(two_part_strategy=Writer.tens_first)
+>>> print(writer.cardinal(306))
 three hundred and six
 >>> print(int2es(306))
 trescientos seis
@@ -517,6 +517,10 @@ trescientos seis
 三百六
 
 ```
+
+The original imports `from int2en import Writer`, `from int2es import int2es`
+and `from int2ja import int2ja` still work. Each refers to the same object
+as its counterpart above.
 
 ### English
 
@@ -530,7 +534,8 @@ Both interfaces can select the same lexical tree and punctuate it differently.
 joining strategy supplies punctuation and conjunctions.
 
 ```pycon
->>> from int2en import Writer, LongScale, asyndeton, minus
+>>> from numerals.english import Writer, asyndeton, minus
+>>> from numerals.scales import LongScale
 >>> from numerals import analyse
 >>> writer = Writer(two_part_strategy=Writer.tens_first)
 >>> result = analyse(1521, "en")
@@ -662,6 +667,18 @@ python3 -m int2ja --explain 3608
 
 The [Japanese converter guide](docs/japanese.md) lists the ranges for each
 context and explains how to inspect the derivation in Python.
+
+## Repository layout
+
+The [numerals package](numerals/) contains the shared machinery and the
+[English](numerals/english/), [Spanish](numerals/spanish/) and
+[Japanese](numerals/japanese/) grammars. Each language has a `grammar.py`
+that works with the shared arithmetic trees. The top-level converters
+provide the original imports and command-line entry points.
+
+The [tests](tests/) cover the package and the original interfaces.
+The [guides and design notes](docs/) include the [style guide](docs/style.md).
+The [experiments](experiments/) explore alternative representations of integers.
 
 ## Implementation and scope
 

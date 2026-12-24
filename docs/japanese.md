@@ -21,6 +21,11 @@ Use plain integers or underscores as digit separators, e.g. `1_2345_6789`. The d
 
 ## From Python
 
+Use `from numerals.japanese import int2ja` for conversion. The examples below
+use the original `int2ja` interface to inspect Japanese `Composition` and
+`Place` objects. For the shared arithmetic trees, see the
+[Japanese counter example](../README.md#inspect-a-japanese-counter-phrase).
+
 ```python
 from int2ja import analyse, int2ja
 
