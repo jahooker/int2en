@@ -6,11 +6,16 @@ from collections.abc import Generator, Iterable
 from operator import index
 from typing import ClassVar, Optional
 
-from numerals import Expr, Preference, english, select
+from numerals import (
+    CardinalReading, DigitReading, Expr, Preference, Reading, ReadingPreference,
+    SequenceReading, english, select,
+)
 from numerals.expressions import compose_by
+from numerals.reading import bunches as _bunches, digit_reading, grouped_reading
 from scales import LongScale, Scale, ShortScale
 
 NumType = int
+Vocabularies = dict[Expr, dict[int, english.Lexeme]]
 
 Cardinal, Ordinal = 0, 1
 
@@ -81,19 +86,14 @@ def minus(x: str) -> str:
     return f'minus {x}'
 
 
-def _bunches(xs: str | list[str], *, step: int, start: int = 0):
-    if step <= 0 or start < 0:
-        raise ValueError('step must be positive and start must be nonnegative')
-    if start:
-        yield xs[:start]
-    for i in range(start, len(xs), step):
-        yield xs[i:i+step]
-
-
 def nwise_from_back(xs: str | list[str], *, step: int):
     if step <= 0:
         raise ValueError('step must be positive')
     yield from _bunches(xs, step=step, start=len(xs) % step)
+
+
+class _MissingUnit(ValueError):
+    """The writer's scale cannot express this magnitude as a cardinal."""
 
 
 class Writer:
@@ -109,7 +109,8 @@ class Writer:
                  two_part_strategy,
                  join_strategy=syndeton,
                  negative_strategy=negative,
-                 preference: Optional[Preference] = None):
+                 preference: Optional[Preference] = None,
+                 reading_preference: Optional[ReadingPreference] = None):
         '''
         `two_part_strategy`: How does this `Writer` express integers
             in terms of a 'tens' component and a 'ones' component?
@@ -123,9 +124,14 @@ class Writer:
         `negative_strategy`: How to handle negative numbers.
 
         `preference`: Rank alternative arithmetic trees before choosing words.
+
+        `reading_preference`: Rank cardinal and sequential year readings.
         '''
         if preference is not None and not callable(preference):
             raise TypeError("preference must be callable")
+        if reading_preference is not None and not callable(reading_preference):
+            raise TypeError("reading_preference must be callable")
+        self.reading_preference = reading_preference
         self.scale = scale
         self.two_part_strategy = two_part_strategy
         self.join_strategy = join_strategy
@@ -162,21 +168,27 @@ class Writer:
         digits = text.removeprefix('-')
         if not digits.isascii() or not digits.isdecimal():
             raise ValueError('expected decimal digits with an optional minus sign')
-        groups = _bunches(digits, start=start, step=step)
-        reading = ' '.join(map(self.writeslice, groups))
-        return self.negative_strategy(reading) if text.startswith('-') else reading
+        vocabularies = {}
+        reading = grouped_reading(digits, lambda n: self._choose(n, vocabularies), step=step, start=start)
+        words = self._write_reading(reading, vocabularies)
+        return self.negative_strategy(words) if text.startswith('-') else words
 
     def digitwise(self, i: int, step: int = 1) -> str:
         ''' Retain the original positional step and cardinal readings of groups. '''
         groups = _bunches(str(abs(i)), step=step)
-        reading = ' '.join(self.cardinal(int(group)) for group in groups)
-        return self.negative_strategy(reading) if i < 0 else reading
+        vocabularies = {}
+        reading = SequenceReading(tuple(CardinalReading(self._choose(int(g), vocabularies)) for g in groups))
+        words = self._write_reading(reading, vocabularies)
+        return self.negative_strategy(words) if i < 0 else words
 
     @staticmethod
     def default_choice_function(scale: Scale, i: int):
         ''' Use the greatest relevant vocabulary item first.
         '''
-        return max(scale.relevant_vocabulary(i).items())
+        vocabulary = scale.relevant_vocabulary(i)
+        if not vocabulary:
+            raise _MissingUnit(f"no scale unit available for {i}")
+        return max(vocabulary.items())
 
     @staticmethod
     def prefer_hundreds(scale: Scale, i: int):
@@ -187,47 +199,60 @@ class Writer:
         k = 100
         return k, scale.vocabulary()[k]
 
+    def _compose(self, value: int, scale: dict[int, english.Lexeme]) -> Expr:
+        def split(n: int) -> tuple[int, int, int]:
+            if n < 100:
+                unit = 10
+            else:
+                unit, name = self.default_choice_function(self.scale, n)
+                scale[unit] = english.Lexeme(name)
+            q, r = self.divmod(n, unit)
+            return q, unit, r
+
+        return compose_by(value, split)
+
+    def _choices(self, value: int, vocabularies: Vocabularies) -> Iterable[Expr]:
+        """Keep each expression's scale local to its group and magnitude."""
+        scale = {}
+        try:
+            ordinary = self._compose(value, scale)
+        except _MissingUnit:
+            # A year can still be read in pairs without a whole cardinal.
+            return
+        vocabularies[ordinary] = scale
+        yield ordinary
+        if 1000 <= abs(value) < 10_000:
+            hundred = self.scale.relevant_vocabulary(abs(value)).get(100)
+            if hundred is not None:
+                for tree in english.alternatives(ordinary):
+                    if tree != ordinary:
+                        vocabularies[tree] = scale | {100: english.Lexeme(hundred)}
+                        yield tree
+
+    def _choose(self, value: int, vocabularies: Vocabularies) -> Expr:
+        preference = self.preference
+        if isinstance(preference, english.FewestLexemes):
+            preference = english.FewestLexemes(
+                lambda tree: english.lexicalise(tree, scale=vocabularies[tree]))
+        return select(self._choices(value, vocabularies), preference)
+
     def lexicalise(self, i: int, *, vocabulary_item_choice_function=None) -> english.LexicalTree:
         """Select a lexical tree using this writer's scale and optional initial unit."""
         i = index(i)  # Also accept integer scalars, as used in demo().
-        scale = {}
-
-        def split(value: int) -> tuple[int, int, int]:
-            if value < 100:
-                unit = 10
-            else:
-                unit, name = self.default_choice_function(self.scale, value)
-                scale[unit] = english.Lexeme(name)
-            q, r = self.divmod(value, unit)
-            return q, unit, r
-
         magnitude = abs(i)
         if magnitude >= 100 and vocabulary_item_choice_function is not None:
             # An explicit initial unit takes precedence over speaker preferences.
+            scale = {}
             unit, name = vocabulary_item_choice_function(self.scale, magnitude)
             q, r = self.divmod(magnitude, unit)
-            coefficient = english.lexicalise(compose_by(q, split), scale=scale)
-            tail = english.lexicalise(compose_by(r, split), scale=scale) if r else None
+            coefficient = english.lexicalise(self._compose(q, scale), scale=scale)
+            tail = english.lexicalise(self._compose(r, scale), scale=scale) if r else None
             phrase = english.NumeralPhrase(coefficient, english.Lexeme(name), tail)
             return english.NegativePhrase(english.MINUS, phrase) if i < 0 else phrase
 
-        ordinary = compose_by(i, split)
-        preference = self.preference
-        if preference is None:
-            return english.lexicalise(ordinary, scale=scale)
-
-        # A hundred may be available inside the remainder but excluded as head.
-        hundred = self.scale.relevant_vocabulary(magnitude).get(100)
-        if hundred is None:
-            return english.lexicalise(ordinary, scale=scale)
-
-        def read(candidate: Expr) -> english.LexicalTree:
-            vocabulary = scale if candidate == ordinary else scale | {100: english.Lexeme(hundred)}
-            return english.lexicalise(candidate, scale=vocabulary)
-
-        if isinstance(preference, english.FewestLexemes):
-            preference = english.FewestLexemes(read)
-        return read(select(english.alternatives(ordinary), preference))
+        vocabularies = {}
+        tree = self._choose(i, vocabularies)
+        return english.lexicalise(tree, scale=vocabularies[tree])
 
     def parts(self, i: int, *,
               omit_initial_one: bool = False,
@@ -236,6 +261,9 @@ class Writer:
         """Yield the groups passed to the joining strategy, e.g. 'one hundred', 'two'."""
         tree = self.lexicalise(i, vocabulary_item_choice_function=vocabulary_item_choice_function)
 
+        yield from self._parts(tree, omit_initial_one=omit_initial_one)
+
+    def _parts(self, tree: english.LexicalTree, *, omit_initial_one: bool = False):
         def compound(tens, units):
             return tuple(self.two_part_strategy(tens.lemma, units.lemma if units else None))
 
@@ -259,32 +287,37 @@ class Writer:
     def write_digit(self, digit: str) -> str:
         return self.digit_names[digit]
 
+    def _write_reading(self, reading: Reading, vocabularies: Vocabularies) -> str:
+        """Apply Writer strategies inside cardinals and keep adjacent groups separate."""
+        match reading:
+            case DigitReading(digit):
+                return self.write_digit(digit)
+            case CardinalReading(expression):
+                tree = english.lexicalise(expression, scale=vocabularies.get(expression, {}))
+                return ' '.join(self.join_strategy(tuple(self._parts(tree))))
+            case SequenceReading(parts):
+                return ' '.join(self._write_reading(part, vocabularies) for part in parts)
+
     def phonenumberlike(self, digits: str) -> str:
-        return ' '.join(map(self.write_digit, digits))
+        return self._write_reading(digit_reading(digits), {}) if digits else ''
 
     def writeslice(self, digits: str) -> str:
-        ''' Read leading zeros individually, then the remaining cardinal. '''
-        rest = digits.lstrip('0')
-        words = [self.write_digit('0')] * (len(digits) - len(rest))
-        if rest:
-            words.append(self.cardinal(int(rest)))
-        return ' '.join(words)
+        """Read leading zeros individually, then the remaining cardinal."""
+        return self.bunched(digits, step=len(digits)) if digits else ''
 
     def yearlike(self, i: int) -> str:
-        ''' e.g. 1028 -> 'ten twenty-eight'
-                 1901 -> 'nineteen oh one'
-        '''
-        digits = str(i)
-        assert i >= 0 and len(digits) <= 4
-
-        if i < 100:
+        """Rank cardinal and paired readings of a year, e.g. 1901 → nineteen oh one."""
+        i = index(i)
+        if i < 0:
+            raise ValueError("expected an unsigned year")
+        # Preserve an existing arithmetic preference for whole thousands.
+        if (self.reading_preference is None and self.preference is not None
+                and i % 1000 == 0 and i < 10_000):
             return self.cardinal(i)
-        if i % 1_000 == 0:
-            return self.cardinal(i)
-        if i % 100 == 0:
-            return ' '.join(self.parts(i,
-                                       vocabulary_item_choice_function=self.prefer_hundreds))
-        return ' '.join(map(self.writeslice, nwise_from_back(digits, step=2)))
+        vocabularies = {}
+        choices = english.year_readings(str(i), lambda n: self._choices(n, vocabularies))
+        ranking = self.reading_preference if self.reading_preference is not None else english.prefer_year
+        return self._write_reading(select(choices, ranking), vocabularies)
 
     def divmod(self, dividend: int, divisor: int) -> tuple[int, int]:
         quotient, remainder = divmod(dividend, divisor)
@@ -325,7 +358,7 @@ class Writer:
         for n, word in english.TEENS.items()
     }
     tens = {1: english.TEENS[0].lemma, **{n: word.lemma for n, word in english.TENS.items()}}
-    digit_names = {str(n): word.lemma for n, word in english.DIGITS.items()} | {"0": "oh"}
+    digit_names = {digit: word.lemma for digit, word in english.DIGIT_NAMES.items()}
 
     def tens_first(tens_part: str, ones_part: Optional[str], *,
                 linker: str = '-') -> Generator[str, None, None]:

@@ -1,6 +1,7 @@
 # Numerals in natural language
 
-The code herein supplies a means to convert integers to words and to inspect how certain languages construct numerals.
+Convert integers to words, [read English digit strings and years](#read-english-digit-strings-and-years)
+and inspect how languages construct numerals.
 Use the [shared interface](#experiment-with-the-trees) to compare readings,
 [parse words back into trees](#parse-words-back-into-trees) to recover their
 structure, or use the [individual converters](#individual-converters) for
@@ -166,9 +167,94 @@ the admissible decompositions and preserves it, including when it came
 from `parse`. An incompatible tree raises `ValueError`. Use
 `regroup(tree, JA)` to request a new Japanese factorisation explicitly.
 
+### Read English digit strings and years
+
+An integer supplies a value. A digit string also preserves the positions
+of zeros. In English, an integer defaults to a cardinal and a string to
+individual digits. Use `context="pairs"` to take groups of two from the
+left. Each group keeps its leading zeros and reads any remaining digits
+as a cardinal.
+
+```pycon
+>>> from numerals import analyse, digits, readings, spell
+>>> spell(2012, "en")
+'two thousand and twelve'
+>>> spell("2012", "en", context="digits")
+'two oh one two'
+>>> spell("2012", "en", context="pairs")
+'twenty twelve'
+>>> spell("004405", "en", context="pairs")
+'oh oh forty-four oh five'
+>>> result = analyse("1901", "en", context="pairs")
+>>> result.text, digits(result.reading)
+('nineteen oh one', '1901')
+
+```
+
+The [reading tree](numerals/reading.py) records how the digits are
+grouped. A `CardinalReading` contains an arithmetic tree. A `DigitReading`
+names a single digit, so the digit `"0"` can be *oh* while the cardinal
+zero is *zero*. A `SequenceReading` concatenates its parts. In *nineteen
+oh one* the first group is the cardinal 19 and the second group is
+itself a sequence.
+
+```pycon
+>>> from numerals import Atom, CardinalReading, DigitReading, SequenceReading
+>>> result.reading.parts[1] == SequenceReading((DigitReading("0"), CardinalReading(Atom(1))))
+True
+>>> result.lexemes
+('nineteen', 'oh', 'one')
+
+```
+
+A year can be read in several ways. `readings` offers the arithmetic
+decompositions first, followed by the grouping into pairs from the right.
+In *twenty twelve*, 20 and 12 are adjacent cardinals. Their decimal
+representations concatenate to give `"2012"`.
+
+```pycon
+>>> for reading in readings(2012, "en", context="year"):
+...     print(spell(reading, "en"))
+two thousand and twelve
+twenty hundred and twelve
+twenty twelve
+>>> [spell(n, "en", context="year") for n in (101, 1900, 1901, 2000, 2012)]
+['one oh one', 'nineteen hundred', 'nineteen oh one', 'two thousand', 'twenty twelve']
+
+```
+
+The default `prefer_year` follows `Writer.yearlike()`. Supply
+`reading_preference` to rank whole readings, or select one explicitly.
+Higher scores win and ties preserve the order above. The original
+`preference` option still ranks arithmetic trees.
+
+```pycon
+>>> from numerals import prefer_sequence, select
+>>> spell(2000, "en", context="year", reading_preference=prefer_sequence)
+'twenty oh oh'
+>>> def prefer_cardinals(reading):
+...     return int(isinstance(reading, CardinalReading))
+>>> chosen_year = select(readings(2012, "en", context="year"), prefer_cardinals)
+>>> spell(chosen_year, "en")
+'two thousand and twelve'
+
+```
+
+The three contexts accept unsigned integers or nonempty strings of ASCII
+digits. Years take at most four digits. A padded year such as `"0012"`
+has only a grouped reading because a single cardinal would lose the zeros.
+`analyse` exposes `.reading`, `.digits` and `.lexical_tree` for these contexts.
+`digits()` recovers the input from a reading tree. Speech can leave the
+grouping ambiguous, so `parse` continues to recognise arithmetic numerals.
+
+```sh
+python3 -m numerals -l en --context pairs 004405
+python3 -m numerals -l en --context year --explain 1901 2012
+```
+
 ### Inspect an English numeral phrase
 
-English analyses expose two trees. `.tree` records the arithmetic.
+Ordinary English numeral analyses expose two trees. `.tree` records the arithmetic.
 `.lexical_tree` records the English constituents, with a `Lexeme` at each
 leaf. A single lexeme can cover an entire arithmetic expression, as in
 *eleven*. A scale word such as *hundred* heads a `NumeralPhrase`.
@@ -510,7 +596,11 @@ lexemes with `prefer_fewest_lexemes("en")`.
 ```
 
 Use a string with `bunched()` to preserve leading zeros. Set `step` to the
-group size and `start` to the length of a shorter first group.
+group size and `start` to the length of a shorter first group. For
+compatibility, `digitwise(101)` reads each group as a cardinal, giving
+*one zero one*. `phonenumberlike("101")` uses the digit names and gives
+*one oh one*. Pass `reading_preference` to `Writer` to rank year readings.
+
 The [notes on English numerals](int2en.md) explore how to decompose an
 integer into digits.
 
@@ -581,7 +671,7 @@ context and explains how to inspect the derivation in Python.
 - [Spanish](numerals/spanish.py) reuses the [Spanish lexicon](int2es.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` to compose a tree with that unit, or pass `millardo=True` when spelling an integer.
 - [Japanese](numerals/japanese.py) translates arithmetic nodes directly to [Place](int2ja/int2ja.py) and shares its lexical trees, linearisation and [sound rules](int2ja/README.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
 
-The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. Generation and parsing cover complete signed integer expressions in these grammars. The parser does not extract numbers from running prose or accept arbitrary dialectal variants. Digit strings with leading zeros, telephone numbers and years still have their own methods on `Writer`. The existing converters and [decimal decomposition experiments](decompose10.py) can be used independently.
+The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. Generation and parsing cover complete signed integer expressions in these grammars. The parser does not extract numbers from running prose or accept arbitrary dialectal variants. The existing converters and [decimal decomposition experiments](decompose10.py) can be used independently.
 
 The design note [Should `LexicalTree` be `Tree[Lexeme]`?](lexical-trees.md)
 explores a possible way to preserve grammatical roles through inflection.
@@ -609,8 +699,11 @@ python3 -m doctest int2ja/int2ja.py
 
 [The shared tests](test_numerals.py) check structural equality, meaning-preserving transformations, context-sensitive realisation and CLI behaviour. They also compare the new readings with the original converters across the first thousand integers.
 
+[The reading tests](test_readings.py) check grouping, recovery of the original
+digits and speaker preferences across English year readings.
+
 [The parsing tests](test_parsing.py) check hand-built structures, invalid forms,
-counter extensions and ambiguity. For a generated analysis `a`, the results of
+counter extensions and ambiguity. For a generated arithmetic analysis `a`, the results of
 `parse_all(a.text, language)` must include `a`. When the reading determines a
 unique tree, `parse(a.text, language)` must recover `a.tree`.
 

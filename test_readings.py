@@ -1,0 +1,181 @@
+"""English readings of decimal notation and years."""
+
+import unittest
+from itertools import product
+
+from int2en import Scale, Writer, minus
+from numerals import (
+    EN,
+    Add,
+    Atom,
+    CardinalReading,
+    DigitReading,
+    Neg,
+    ReadingAnalysis,
+    SequenceReading,
+    analyse,
+    compose,
+    decompositions,
+    digits,
+    english,
+    parse_all,
+    prefer_hundreds,
+    prefer_sequence,
+    prefer_year,
+    readings,
+    select,
+    spell,
+)
+
+
+class DecimalReadings(unittest.TestCase):
+    def test_cardinal_and_digit_zero(self):
+        self.assertEqual(spell(0, "en"), "zero")
+        self.assertEqual(spell("0", "en"), "oh")
+        self.assertEqual(spell("2012", "en"), "two oh one two")
+        self.assertEqual(spell(2012, "en", context="digits"), "two oh one two")
+        self.assertEqual(analyse("01", "en").reading,
+                         SequenceReading((DigitReading("0"), DigitReading("1"))))
+        self.assertEqual(spell(CardinalReading(Atom(0)), "en"), "zero")
+        self.assertEqual(spell(DigitReading("0"), "en"), "oh")
+
+    def test_nineteen_oh_one(self):
+        result = analyse("1901", "en", context="pairs")
+        self.assertIsInstance(result, ReadingAnalysis)
+        self.assertEqual(result.reading, SequenceReading((
+            CardinalReading(compose(19, EN)),
+            SequenceReading((DigitReading("0"), CardinalReading(Atom(1)))),
+        )))
+        self.assertEqual(result.lexical_tree, english.SequencePhrase((
+            english.Lexeme("nineteen"),
+            english.SequencePhrase((english.Lexeme("oh"), english.Lexeme("one"))),
+        )))
+        self.assertEqual(result.lexemes, ("nineteen", "oh", "one"))
+        self.assertEqual(result.text, "nineteen oh one")
+        self.assertEqual(result.digits, "1901")
+        self.assertIn("('0' ⧺ 1)", result.explain())
+
+    def test_group_boundaries(self):
+        self.assertEqual(spell("004405", "en", context="pairs"), "oh oh forty-four oh five")
+        self.assertEqual(spell("201", "en", context="pairs"), "twenty one")
+        self.assertEqual(spell("21", "en", context="pairs"), "twenty-one")
+        reading = SequenceReading((CardinalReading(compose(101, EN)), DigitReading("2")))
+        self.assertEqual(spell(reading, "en"), "one hundred and one two")
+
+    def test_every_reading_preserves_the_input(self):
+        for length in range(1, 5):
+            for chars in product("012", repeat=length):
+                text = "".join(chars)
+                for context in ("digits", "pairs", "year"):
+                    choices = list(readings(text, "en", context=context))
+                    self.assertTrue(choices)
+                    for choice in choices:
+                        self.assertEqual(digits(choice), text)
+                        self.assertEqual(analyse(choice, "en").reading, choice)
+
+    def test_invalid_sources(self):
+        for source in ("", " 1", "-1", "+1", "１２", "1.0", "1_2"):
+            for context in ("digits", "pairs", "year"):
+                with self.subTest(source=source, context=context), self.assertRaises(ValueError):
+                    spell(source, "en", context=context)
+        for source in (True, 1.5, None):
+            with self.assertRaises(TypeError):
+                spell(source, "en", context="digits")
+        for source, context in [(-1, "pairs"), (10000, "year"), (1, "unknown")]:
+            with self.assertRaises(ValueError):
+                spell(source, "en", context=context)
+        with self.assertRaises(TypeError):
+            spell("001", "en", context="number")
+        for option in ({"ordinal": True}, {"inverted": True}, {"preference": prefer_hundreds}):
+            with self.assertRaises(ValueError):
+                spell(2012, "en", context="year", **option)
+
+    def test_invalid_readings(self):
+        for digit in ("", "10", "a", "０"):
+            with self.assertRaises(ValueError):
+                DigitReading(digit)
+        with self.assertRaises(TypeError):
+            CardinalReading(1)
+        with self.assertRaises(TypeError):
+            DigitReading(1)
+        with self.assertRaises(TypeError):
+            SequenceReading((Atom(1),))
+        with self.assertRaises(ValueError):
+            SequenceReading(())
+        with self.assertRaises(ValueError):
+            SequenceReading((CardinalReading(Neg(Atom(1))),))
+        with self.assertRaises(ValueError):
+            spell(SequenceReading((CardinalReading(Add(Atom(7), Atom(4))),)), "en")
+
+    def test_arithmetic_parser_is_unchanged(self):
+        self.assertFalse(list(parse_all("nineteen oh one", "en")))
+        self.assertFalse(list(parse_all("twenty twelve", "en")))
+
+
+class Years(unittest.TestCase):
+    def test_same_year_different_readings(self):
+        ordinary, hundreds, pairs = readings(2012, "en", context="year")
+        self.assertEqual([ordinary.expression, hundreds.expression], list(decompositions(2012, "en")))
+        self.assertEqual(pairs, SequenceReading((CardinalReading(compose(20, EN)),
+                                                CardinalReading(compose(12, EN)))))
+        self.assertEqual([spell(r, "en") for r in (ordinary, hundreds, pairs)],
+                         ["two thousand and twelve", "twenty hundred and twelve", "twenty twelve"])
+        self.assertEqual(spell(2012, "en"), "two thousand and twelve")
+        self.assertEqual(spell(2012, "en", context="year"), "twenty twelve")
+        self.assertEqual(list(readings(2012, "en")), [ordinary, hundreds])
+
+    def test_defaults_and_alignment(self):
+        for year, expected in [(0, "zero"), (12, "twelve"), (101, "one oh one"),
+                               (1900, "nineteen hundred"), (1901, "nineteen oh one"),
+                               (2000, "two thousand"), ("0012", "oh oh twelve")]:
+            self.assertEqual(spell(year, "en", context="year"), expected)
+            choice = select(readings(year, "en", context="year"), prefer_year)
+            self.assertEqual(spell(choice, "en"), expected)
+
+    def test_speaker_ranks_only_available_readings(self):
+        def favour_hundreds(reading):
+            return isinstance(reading, CardinalReading) and prefer_hundreds(reading.expression)
+
+        self.assertEqual(spell(2012, "en", context="year", reading_preference=favour_hundreds),
+                         "twenty hundred and twelve")
+        self.assertEqual(spell(2012, "en", context="year", reading_preference=lambda r: 0),
+                         "two thousand and twelve")
+        self.assertEqual(spell(2000, "en", context="year", reading_preference=prefer_sequence),
+                         "twenty oh oh")
+        explicit = next(readings(2012, "en", context="year"))
+        for source in (explicit, 12):
+            spell(source, "en", context="year", reading_preference=self.fail)
+
+    def test_writer_strategies(self):
+        writer = Writer(two_part_strategy=Writer.tens_last, reading_preference=prefer_sequence,
+                        negative_strategy=minus, preference=prefer_hundreds)
+        writer.digit_names = writer.digit_names | {"0": "nought"}
+        self.assertEqual(writer.yearlike(2000), "twenty nought nought")
+        self.assertEqual(writer.phonenumberlike("001"), "nought nought one")
+        self.assertEqual(writer.digitwise(101), "one zero one")
+        self.assertEqual(writer.bunched("-0021", step=2), "minus nought nought one and twenty")
+        self.assertEqual(writer.bunched("15002000", step=4), "fifteen hundred twenty hundred")
+
+    def test_writer_scale_limits_year_readings_and_is_local_to_each_group(self):
+        class Custom(Scale):
+            @classmethod
+            def relevant_vocabulary(cls, n):
+                if n >= 1000:
+                    return {1000: "K"}
+                return {100: "H" if n < 500 else "hundred"}
+
+        writer = Writer(two_part_strategy=Writer.tens_first, scale=Custom)
+        self.assertEqual(writer.yearlike(1900), "one K and nine hundred")
+        self.assertEqual(writer.bunched("100500", step=3), "one H five hundred")
+
+    def test_year_can_be_grouped_without_a_hundred_unit(self):
+        class ThousandsOnly(Scale):
+            @classmethod
+            def vocabulary(cls):
+                return {1000: "K"}
+
+        writer = Writer(two_part_strategy=Writer.tens_first, scale=ThousandsOnly,
+                        reading_preference=self.fail)
+        self.assertEqual(writer.yearlike(1901), "nineteen oh one")
+        with self.assertRaises(ValueError):
+            writer.cardinal(1901)

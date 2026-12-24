@@ -383,6 +383,9 @@ class CommandLine(unittest.TestCase):
     def test_single_language(self):
         for args, expected in [
             (("en", "--hundreds", "1500"), "fifteen hundred"),
+            (("en", "--context", "pairs", "004405"), "oh oh forty-four oh five"),
+            (("en", "--context", "year", "1901"), "nineteen oh one"),
+            (("en", "--context", "digits", "01"), "oh one"),
             (("es", "--gender", "feminine", "21"), "veintiuna"),
             (("ja", "--kanji", "-1_000"), "−千"),
         ]:
@@ -392,7 +395,10 @@ class CommandLine(unittest.TestCase):
 
     def test_errors(self):
         for args in [("--kanji", "4"), ("-l", "en", "--gender", "feminine", "1"),
-                     ("-l", "ja", "--context", "month", "30"), ("-1__000",)]:
+                     ("-l", "ja", "--context", "month", "30"), ("-1__000",),
+                     ("-l", "ja", "--context", "pairs", "12"),
+                     ("-l", "en", "--context", "digits", "--parse", "one"),
+                     ("-l", "en", "--context", "year", "--hundreds", "1900")]:
             proc = self.cli(*args)
             self.assertEqual(proc.returncode, 2)
             self.assertNotIn("Traceback", proc.stderr)

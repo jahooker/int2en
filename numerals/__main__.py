@@ -12,11 +12,13 @@ from . import EN, analyse, as_hundreds, compose, evaluate, formula, parse_all
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("numbers", metavar="N", nargs="+",
-                        help="integers, or quoted numeral expressions with --parse")
+                        help="integers, digit strings, or quoted numeral expressions with --parse")
     parser.add_argument("--parse", action="store_true",
                         help="recover values and trees in the selected language")
     parser.add_argument("-l", "--language", choices=("en", "es", "ja"))
     parser.add_argument("-e", "--explain", action="store_true")
+    parser.add_argument("--context", choices=["number", "digits", "pairs", "year", *CONTEXTS],
+                        help="English digits, pairs or year, or a Japanese counter context")
     en = parser.add_argument_group("English (-l en)")
     en.add_argument("--ordinal", action="store_true")
     en.add_argument("--inverted", action="store_true", help="one and twenty")
@@ -26,7 +28,6 @@ def main():
     es.add_argument("--millardo", action="store_true", help="use millardo for 10⁹")
     ja = parser.add_argument_group("Japanese (-l ja)")
     ja.add_argument("--kanji", action="store_true")
-    ja.add_argument("--context", choices=["number", *CONTEXTS])
     args = parser.parse_args([
         arg.replace("_", "") if re.fullmatch(r"-\d+(?:_\d+)+", arg) else arg
         for arg in sys.argv[1:]
@@ -35,8 +36,15 @@ def main():
     options = {
         "en": {"ordinal": args.ordinal, "inverted": args.inverted},
         "es": {"gender": args.gender, "millardo": args.millardo},
-        "ja": {"kanji": args.kanji, "context": args.context},
+        "ja": {"kanji": args.kanji},
     }
+    preserve_digits = args.context in ("digits", "pairs", "year")
+    if preserve_digits:
+        if args.language != "en" or args.parse or args.hundreds:
+            parser.error("digits, pairs and year require -l en without --parse or --hundreds")
+        options["en"]["context"] = args.context
+    elif args.context and not (args.context == "number" and args.language == "en"):
+        options["ja"]["context"] = args.context
     for lang, settings in options.items():
         if args.language != lang and (any(settings.values()) or (lang == "en" and args.hundreds)):
             parser.error(f"select -l {lang} to use its language-specific options")
@@ -64,7 +72,7 @@ def main():
 
     languages = [args.language] if args.language else list(options)
     try:
-        numbers = [int(raw) for raw in args.numbers]
+        numbers = args.numbers if preserve_digits else [int(raw) for raw in args.numbers]
     except ValueError as error:
         parser.error(str(error))
     for n in numbers:

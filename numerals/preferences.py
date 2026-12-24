@@ -1,15 +1,16 @@
-"""Rank arithmetic trees without changing which ones a grammar licenses."""
+"""Rank alternatives without changing which ones a grammar licenses."""
 
 from collections.abc import Callable, Iterable
 from itertools import chain
-from typing import Optional
+from typing import Optional, TypeVar
 
 from .expressions import Add, Atom, Expr, Mul, Neg
 
 Preference = Callable[[Expr], int]
+T = TypeVar("T")
 
 
-def select(alternatives: Iterable[Expr], preference: Optional[Preference] = None) -> Expr:
+def select(alternatives: Iterable[T], preference: Optional[Callable[[T], int]] = None) -> T:
     """Rank genuine choices only. Higher scores win, with ties in grammar order."""
     if preference is not None and not callable(preference):
         raise TypeError("preference must be callable")
@@ -20,8 +21,9 @@ def select(alternatives: Iterable[Expr], preference: Optional[Preference] = None
         raise ValueError("no decompositions to choose from") from None
     if preference is None:
         return first
-    second = next(choices, None)
-    if second is None:
+    try:
+        second = next(choices)
+    except StopIteration:
         return first
     return max(chain((first, second), choices), key=preference)
 
