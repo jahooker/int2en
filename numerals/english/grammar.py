@@ -20,8 +20,8 @@ from ..reading import (
     digits,
     grouped_reading,
 )
-from ..scales import ShortScale
 from .clitics import Ordinal
+from .scales import ShortScale
 from .suffixes import teen, ty
 
 

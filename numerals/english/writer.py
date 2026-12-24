@@ -17,8 +17,8 @@ from ..reading import (
     digit_reading,
     grouped_reading,
 )
-from ..scales import Scale, ShortScale
 from . import grammar
+from .scales import Scale, ShortScale
 
 Source = int | Expr | str | Reading
 Result = grammar.EnglishAnalysis | grammar.ReadingAnalysis
@@ -95,7 +95,7 @@ class Writer:
     do_warn: bool = True
 
     def __init__(self, *,
-                 scale: type = ShortScale,
+                 scale: type[Scale] = ShortScale,
                  inverted: bool = False,
                  two_part_strategy=None,
                  join_strategy=None,
@@ -121,6 +121,8 @@ class Writer:
 
         `reading_preference`: Rank cardinal and sequential year readings.
         '''
+        if not isinstance(scale, type) or not issubclass(scale, Scale):
+            raise TypeError("scale must be an English scale class")
         if not isinstance(inverted, bool):
             raise TypeError("inverted must be a boolean")
         if inverted and two_part_strategy is not None:
@@ -223,7 +225,7 @@ class Writer:
         return self.negative_strategy(words) if i < 0 else words
 
     @staticmethod
-    def default_choice_function(scale: Scale, i: int):
+    def default_choice_function(scale: type[Scale], i: int):
         ''' Use the greatest relevant vocabulary item first.
         '''
         vocabulary = scale.relevant_vocabulary(i)
@@ -232,7 +234,7 @@ class Writer:
         return max(vocabulary.items())
 
     @staticmethod
-    def prefer_hundreds(scale: Scale, i: int):
+    def prefer_hundreds(scale: type[Scale], i: int):
         '''
         On occasion, one may choose to write
         e.g. 'fifteen hundred' rather than 'one thousand five hundred'.

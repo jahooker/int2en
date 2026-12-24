@@ -1,72 +1,10 @@
 """Standalone Spanish cardinal conversion with a configurable scale."""
 
-from typing import ClassVar
-
-from ..scales import Scale as BaseScale
-
-from .lexicon import (
-    PL,
-    SG,
-    GrammaticalNumber,
-    _0_to_9,
-    _10_to_19,
-    _20_to_29,
-    ciento,
-    cientos_compounds,
-    grammatical_number,
-    maybe_apocopate,
-    mil,
-    tens,
-)
+from .lexicon import _0_to_9, _10_to_19, _20_to_29, tens
+from .scales import Scale
 
 
-class Scale(BaseScale):
-
-    prefixes: ClassVar = {
-        1: 'm',
-        2: 'b',
-        3: 'tr',
-        4: 'cuatr',
-        5: 'quint',
-        6: 'sext',
-        7: 'sept',
-        8: 'oct',
-        9: 'non',
-        10: 'dec',
-        11: 'undec',
-        12: 'duodec',
-    }
-
-    @classmethod
-    def vocabulary(cls):
-        # Like the English long scale
-        return {100: ciento, 1000: mil} | {
-            10 ** (6 * n): {SG: f'{prefix}illón', PL: f'{prefix}illones'}
-            for n, prefix in cls.prefixes.items()
-        } | {10 ** 9: {SG: 'millardo', PL: 'millardos'}}  # i.e. "mil millones"
-
-    @classmethod
-    def express(cls, i: int, power_of_ten: int, noun: dict[GrammaticalNumber, str]):
-        q, r = divmod(i, power_of_ten)
-        num = grammatical_number(q)
-        if noun is ciento and q in cientos_compounds:
-            part1 = cientos_compounds[q]  # e.g. "doscientos"
-        elif noun is ciento and q == 1:
-            part1 = noun[num]  # "cien" (not "un ciento")
-        elif noun is mil:
-            num = SG
-            part1 = noun[num] if q == 1 else f'{maybe_apocopate(cardinal(q, scale=cls))} {noun[num]}'
-            # "mil" (not "un mil")
-            # "dos mil" (not "dos miles")
-        else:
-            part1 = f'{maybe_apocopate(cardinal(q, scale=cls))} {noun[num]}'
-            # e.g. "veintiún millones"
-        if not r: return maybe_apocopate(part1)  # e.g. "cien" (not "ciento")
-        part2 = cardinal(r, scale=cls)
-        return f'{part1} {part2}'
-
-
-def cardinal(i: int, *, scale: type = Scale, menos_or_negativo: str = 'menos') -> str:
+def cardinal(i: int, *, scale: type[Scale] = Scale, menos_or_negativo: str = 'menos') -> str:
     ''' Return a written-Spanish representation of the integer `i`.
 
         `menos_or_negativo`: Whether we say e.g. "menos uno" or "uno negativo".

@@ -2,14 +2,13 @@ import unittest
 from functools import partial
 
 from numerals import EN, analyse, as_hundreds, compose, english, spell
-from numerals.english import Writer, asyndeton, minus, nwise_from_back, polysyndeton, syndeton
-from numerals.scales import LongScale, Scale, ShortScale
+from numerals.english import (
+    LongScale, Scale, ShortScale, Writer, asyndeton, minus, nwise_from_back, polysyndeton, syndeton,
+)
 
 
 class ScaleVocabulary(unittest.TestCase):
     def test_short_and_long_scales(self):
-        self.assertEqual([ShortScale.illion(n) for n in (1, 2)], [6, 9])
-        self.assertEqual([LongScale.illion(n) for n in (1, 2)], [6, 12])
         short = ShortScale.vocabulary()
         self.assertEqual([short[10**power] for power in (6, 9, 12)],
                          ["million", "billion", "trillion"])

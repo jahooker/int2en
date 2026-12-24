@@ -1,81 +1,47 @@
-"""Decimal scale vocabularies for the numeral converters."""
+"""Scale arithmetic and vocabulary selection shared across languages."""
 
-from typing import ClassVar
+from abc import ABC, abstractmethod
+from typing import Generic, TypeVar
+
+Entry = TypeVar("Entry")
 
 
-class Scale:
-    # https://en.wikipedia.org/wiki/Long_and_short_scales
+class Scale(ABC, Generic[Entry]):
+    """A language supplies the entries for its decimal units."""
 
     base = 10
+
+    @classmethod
+    @abstractmethod
+    def vocabulary(cls) -> dict[int, Entry]:
+        """Map each available unit to its lexical entry."""
+        raise NotImplementedError
+
+    @classmethod
+    def relevant_vocabulary(cls, x: int) -> dict[int, Entry]:
+        """Keep units no greater than the magnitude being decomposed."""
+        return {unit: entry for unit, entry in cls.vocabulary().items() if unit <= x}
+
+
+class ShortScale:
+    """Decimal exponents of successive short-scale units."""
+
     grouping = 3
 
     @classmethod
-    def vocabulary(cls):
-        return {100: 'hundred', 1000: 'thousand'}
-
-    # million, billion, etc.
-    prefixes: ClassVar = {
-        1: 'm',
-        2: 'b',
-        3: 'tr',
-        4: 'quadr',
-        5: 'quint',
-        6: 'sext',
-        7: 'sept',
-        8: 'oct',
-        9: 'non',
-        10: 'dec',
-        11: 'undec',
-        12: 'duodec',
-    }
-
-    @classmethod
-    def relevant_vocabulary(cls, x: int) -> dict:
-        ''' Which vocabulary items are no greater than the integer `x`?
-        '''
-        return {
-            power_of_ten: name for power_of_ten, name in cls.vocabulary().items()
-            if power_of_ten <= x
-        }
+    def illion(cls, n: int) -> int:
+        return cls.grouping * (n + 1)
 
 
-class ShortScale(Scale):
+class LongScale:
+    """Decimal exponents of long-scale units and their intermediate thousands."""
+
+    grouping = 3
 
     @classmethod
     def illion(cls, n: int) -> int:
-        ''' An `n`-illion is `10 ** (3 * n + 3)`.
-        '''
-        return cls.grouping * n + cls.grouping
-
-    @classmethod
-    def vocabulary(cls):
-        return super().vocabulary() | {
-            10 ** cls.illion(n): f'{prefix}illion'
-            for n, prefix in cls.prefixes.items()
-        }
-
-
-class LongScale(Scale):
-
-    @classmethod
-    def illion(cls, n: int) -> int:
-        ''' An `n`-illion is `10 ** (6 * n)`.
-        '''
         return 2 * cls.grouping * n
 
     @classmethod
     def illiard(cls, n: int) -> int:
-        ''' An `n`-illiard is `10 ** (6 * n + 3)`,
-            i.e. a thousand `n`-illion.
-        '''
-        return 2 * cls.grouping * n + cls.grouping
-
-    @classmethod
-    def vocabulary(cls):
-        return super().vocabulary() | {
-            10 ** cls.illion(n): f'{prefix}illion'
-            for n, prefix in cls.prefixes.items()
-        } | {
-            10 ** cls.illiard(n): f'{prefix}illiard'
-            for n, prefix in cls.prefixes.items()
-        }
+        return cls.illion(n) + cls.grouping

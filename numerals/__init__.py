@@ -93,6 +93,8 @@ def prefer_fewest_lexemes(language: str) -> Preference:
     grammar = _grammar(language)
     if grammar is english:
         return english.FewestLexemes()
+    if grammar is spanish:
+        return spanish.grammar.fewest_lexemes
 
     def score(tree: Expr) -> int:
         return -len(grammar.linearise(grammar.lexicalise(tree)))

@@ -17,7 +17,6 @@ from numerals import (
     spanish,
     spell,
 )
-from numerals.scales import LongScale
 
 
 class WriterInterfaces(unittest.TestCase):
@@ -89,7 +88,7 @@ class EnglishWriter(unittest.TestCase):
         self.assertEqual(writer.spell(reading), "two thousand")
 
     def test_writer_analysis_uses_its_scale_and_style(self):
-        writer = english.Writer(scale=LongScale, negative_strategy=english.minus,
+        writer = english.Writer(scale=english.LongScale, negative_strategy=english.minus,
                                 join_strategy=english.asyndeton)
         result = writer.analyse(-(10**12 + 21))
         self.assertEqual(result.text, "minus one billion twenty-one")

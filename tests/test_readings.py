@@ -25,8 +25,7 @@ from numerals import (
     select,
     spell,
 )
-from numerals.english import Writer, minus
-from numerals.scales import Scale
+from numerals.english import Scale, Writer, minus
 
 
 class DecimalReadings(unittest.TestCase):

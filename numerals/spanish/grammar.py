@@ -2,29 +2,32 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator
-from dataclasses import dataclass
+from collections.abc import Iterator, Mapping
+from dataclasses import dataclass, field
 from typing import Optional
 
-from .converter import Scale
+from ..analysis import Analysis, check_magnitude
+from ..expressions import Add, Atom, Expr, Mul, Neg, compose
 from .lexicon import (
     PL,
     SG,
     _0_to_9,
     _10_to_19,
     _20_to_29,
+    ciento,
     cientos_compounds,
     maybe_apocopate,
+    mil,
     tens,
 )
-
-from ..analysis import Analysis, check_magnitude
-from ..expressions import Add, Atom, Expr, Mul, Neg, compose
+from .scales import MILLARDO, Scale
 
 
 @dataclass(frozen=True)
 class Lexeme:
     lemma: str
+    # A writer can supply a different plural for the same lemma.
+    plural_form: Optional[str] = field(default=None, repr=False, compare=False)
 
 
 @dataclass(frozen=True)
@@ -65,14 +68,23 @@ MINUS = Lexeme("menos")
 NEGATIVO = Lexeme("negativo")
 AND = Lexeme("y")
 GENDERS = ("standalone", "masculine", "feminine")
-_SCALE_FORMS = Scale.vocabulary()
-SCALE = {n: Lexeme(forms[SG]) for n, forms in _SCALE_FORMS.items()}
-# Only millón and higher scale nouns take a plural in a cardinal.
-PLURALS = {SCALE[n]: forms[PL] for n, forms in _SCALE_FORMS.items() if n > 1000}
+
+
+def scale_lexemes(scale: type[Scale]) -> dict[int, Lexeme]:
+    """Only nouns above mil take a plural in a cardinal."""
+    vocabulary = scale.vocabulary()
+    # Lexical hundreds and bare mil have fixed roles in the grammar below.
+    if vocabulary.get(100) != ciento or vocabulary.get(1000) != mil:
+        raise ValueError("a Spanish writer's scale must retain ciento and mil")
+    return {n: Lexeme(forms[SG], forms[PL] if n > 1000 else None)
+            for n, forms in vocabulary.items()}
+
+
+SCALE = scale_lexemes(Scale)
+PLURALS = {head: head.plural_form for head in SCALE.values() if head.plural_form is not None}
 MIL = SCALE[1000]
-# Default to mil millones. The alternative makes millardo a lexical unit.
-ES = (10, *sorted(u for u in SCALE if u != 10**9))
 ES_MILLARDO = (10, *sorted(SCALE))
+ES = tuple(u for u in ES_MILLARDO if u != MILLARDO)
 
 LEXICON = {
     compose(n, ES): Lexeme(word)
@@ -81,52 +93,55 @@ LEXICON = {
         **{10 + i: word for i, word in _10_to_19.items()},
         **{20 + i: word for i, word in _20_to_29.items()},
         **{i * 10: word for i, word in tens.items()},
-        100: "ciento",
+        100: ciento[SG],
         **{i * 100: word for i, word in cientos_compounds.items()},
     }.items()
 }
 ONE = LEXICON[Atom(1)]
 
 
-def decompositions(n: int, *, millardo: Optional[bool] = None) -> Iterator[Expr]:
-    """Offer both scale inventories unless the caller explicitly fixes one."""
+def decompositions(n: int, *, millardo: Optional[bool] = None,
+                   scale: Mapping[int, Lexeme] = SCALE) -> Iterator[Expr]:
+    """Offer mil millones first and millardo only if the scale includes it."""
     if millardo is not None and not isinstance(millardo, bool):
         raise TypeError("millardo must be a boolean")
-    check_magnitude(n, max(ES) * 10**6)
-    ordinary = compose(n, ES_MILLARDO if millardo else ES)
+    if millardo and MILLARDO not in scale:
+        raise ValueError("the selected scale does not include millardo")
+    units = ES_MILLARDO if scale is SCALE else (10, *sorted(scale))
+    ordinary_units = ES if scale is SCALE else tuple(u for u in units if u != MILLARDO)
+    check_magnitude(n, max(ordinary_units) * 10**6)
+    ordinary = compose(n, units if millardo else ordinary_units)
     yield ordinary
-    if millardo is None and abs(n) >= 10**9:
-        alternative = compose(n, ES_MILLARDO)
+    if millardo is None and MILLARDO in scale and abs(n) >= MILLARDO:
+        alternative = compose(n, units)
         if alternative != ordinary:
             yield alternative
 
 
-def lexicalise(tree: Expr, *, negative: Lexeme = MINUS) -> LexicalTree:
+def lexicalise(tree: Expr, *, negative: Lexeme = MINUS,
+               scale: Mapping[int, Lexeme] = SCALE) -> LexicalTree:
     """Select constituents before resolving agreement or choosing word forms."""
     if isinstance(tree, Neg):
-        return NegativePhrase(negative, _magnitude(tree.operand))
-    return _magnitude(tree)
+        return NegativePhrase(negative, _magnitude(tree.operand, scale))
+    return _magnitude(tree, scale)
 
 
-def _magnitude(tree: Expr) -> UnsignedNumeral:
+def _magnitude(tree: Expr, scale: Mapping[int, Lexeme]) -> UnsignedNumeral:
     if tree in LEXICON:
         return LEXICON[tree]
     match tree:
         case Add(Mul(_, Atom(10)) as tens, ones):
             return TensCompound(LEXICON[tens], LEXICON[ones])
         case Add(Mul(_, Atom(100)) as hundreds, rest):
-            return NumeralPhrase(None, LEXICON[hundreds], _magnitude(rest))
+            return NumeralPhrase(None, LEXICON[hundreds], _magnitude(rest, scale))
         case Add(Mul(q, Atom(unit)), rest):
-            return _scale_phrase(q, unit, _magnitude(rest))
+            tail = _magnitude(rest, scale)
         case Mul(q, Atom(unit)):
-            return _scale_phrase(q, unit)
+            tail = None
         case _:
             raise ValueError("unrecognised Spanish constituent")
-
-
-def _scale_phrase(q: Expr, unit: int, tail: Optional[UnsignedNumeral] = None) -> NumeralPhrase:
-    head = SCALE[unit]
-    coefficient = None if head == MIL and q == Atom(1) else _magnitude(q)
+    head = scale[unit]
+    coefficient = None if head == MIL and q == Atom(1) else _magnitude(q, scale)
     return NumeralPhrase(coefficient, head, tail)
 
 
@@ -159,13 +174,18 @@ def linearise(tree: LexicalTree, *, gender: str = "standalone") -> tuple[Occurre
                 # Feminine agreement passes through mil, but millón is masculine.
                 agreement = "feminine" if head == MIL and gender == "feminine" else "masculine"
                 prefix = linearise(coefficient, gender=agreement)
-                plural = head in PLURALS and coefficient != ONE
+                plural = coefficient != ONE and (head.plural_form is not None or head in PLURALS)
                 phrase = (*prefix, Occurrence(head, plural=plural))
             if tail is None:
                 return phrase
             return (*phrase, *linearise(tail, gender=gender))
         case _:
             raise TypeError("expected a Spanish lexical tree")
+
+
+def fewest_lexemes(tree: Expr, *, scale: Mapping[int, Lexeme] = SCALE) -> int:
+    """Score a decomposition using the writer's own scale nouns."""
+    return -len(linearise(lexicalise(tree, scale=scale)))
 
 
 @dataclass(frozen=True)
@@ -180,7 +200,7 @@ def inflect_one(item: Occurrence) -> WordForm:
     lexeme = item.lexeme
     lemma = lexeme.lemma
     if item.plural:
-        return WordForm(lexeme, PLURALS[lexeme], "plural scale noun")
+        return WordForm(lexeme, lexeme.plural_form or PLURALS[lexeme], "plural scale noun")
     if lemma == "ciento" and not item.continuing:
         return WordForm(lexeme, "cien", "exact hundred")
     if item.gender == "masculine" and lemma.endswith("uno"):
@@ -203,9 +223,10 @@ def orthography(words: tuple[WordForm, ...]) -> str:
     return " ".join(word.form for word in words)
 
 
-def analyse_tree(tree: Expr, *, gender: str, negative: Lexeme) -> SpanishAnalysis:
+def analyse_tree(tree: Expr, *, gender: str, negative: Lexeme,
+                 scale: Mapping[int, Lexeme] = SCALE) -> SpanishAnalysis:
     """Realise a selected tree with the agreement required by this utterance."""
-    lexical_tree = lexicalise(tree, negative=negative)
+    lexical_tree = lexicalise(tree, negative=negative, scale=scale)
     occurrences = linearise(lexical_tree, gender=gender)
     words = inflect(occurrences)
     changes = tuple(f"{w.lexeme.lemma} → {w.form} ({w.reason})" for w in words if w.reason)

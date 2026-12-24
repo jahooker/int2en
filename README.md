@@ -592,6 +592,41 @@ The module functions configure a writer for one call. For instance,
 `ja.spell(4, context="day")`. A new `japanese.Writer()` still uses hiragana.
 An explicit tree bypasses ranking and must fit the writer's scale.
 
+### Choosing a scale
+
+Choose a scale from the language package when you create a writer.
+English and Spanish share the arithmetic of the long scale. They give
+the unit at 10¹² different names.
+
+```pycon
+>>> from numerals import english, spanish
+>>> short = english.Writer(scale=english.ShortScale)
+>>> long = english.Writer(scale=english.LongScale)
+>>> es = spanish.Writer(scale=spanish.Scale)
+>>> short.spell(10**12), long.spell(10**12), es.spell(10**12)
+('one trillion', 'one billion', 'un billón')
+
+```
+
+To customise a scale, subclass `english.Scale`, `english.ShortScale`,
+`english.LongScale` or `spanish.Scale` and override `vocabulary()`.
+Keep *ciento* and *mil* in the Spanish inventory because the grammar
+uses them to form hundreds and thousands. Removing *millardo* leaves
+only *mil millones* for 10⁹, even when the writer prefers the largest unit.
+
+```pycon
+>>> from numerals import prefer_largest_unit
+>>> class Millions(spanish.Scale):
+...     @classmethod
+...     def vocabulary(cls):
+...         units = super().vocabulary()
+...         del units[10**9]
+...         return units
+>>> spanish.Writer(scale=Millions, preference=prefer_largest_unit).spell(10**9)
+'mil millones'
+
+```
+
 ### English
 
 [Writer](numerals/english/writer.py) and `numerals` use the same [English grammar](numerals/english/grammar.py).
@@ -606,8 +641,7 @@ Both styles can select the same lexical tree and punctuate it differently.
 joining strategy supplies punctuation and conjunctions.
 
 ```pycon
->>> from numerals.english import Writer, asyndeton, minus
->>> from numerals.scales import LongScale
+>>> from numerals.english import LongScale, Writer, asyndeton, minus
 >>> from numerals import analyse
 >>> writer = Writer(two_part_strategy=Writer.tens_first)
 >>> result = analyse(1521, "en")
@@ -721,8 +755,10 @@ the initial *menos* and the trailing *negativo* or *negativa*.
 
 ```
 
-For a custom scale class, use [`spanish.cardinal()`](numerals/spanish/converter.py).
-This integer converter defaults to `spanish.Scale`, which includes *millardo*.
+Both `spanish.Writer` and [`spanish.cardinal()`](numerals/spanish/converter.py)
+accept a custom `scale` class. The writer defaults to *mil millones* and can
+choose *millardo* when the scale includes it. The standalone converter always
+uses the largest available unit, so its default reading uses *millardo*.
 
 ```pycon
 >>> print(spanish.cardinal(10**9))
@@ -782,7 +818,8 @@ The [experiments](experiments/) explore alternative representations of integers.
 
 - [Expressions](numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. `Neg` scopes over the whole magnitude. Zero remainders are omitted. The coefficient one survives until lexicalisation.
 - [Analysis](numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. Only Japanese provides both a spelling and a pronunciation.
-- [English](numerals/english/grammar.py) supplies the vocabulary, lexical trees, linearisation and [ordinal rules](numerals/english/clitics.py) for both interfaces. [Writer](numerals/english/writer.py) configures the [scale](numerals/scales.py) and how the parts are joined. The British grammar in `numerals` uses the short scale and inserts *and* before an additive remainder below 100. It supports inverted order for cardinals.
+- [Scales](numerals/scales.py) computes short- and long-scale exponents and selects units by magnitude. [English](numerals/english/scales.py) supplies scale names and [Spanish](numerals/spanish/scales.py) supplies singular and plural forms.
+- [English](numerals/english/grammar.py) supplies the vocabulary, lexical trees, linearisation and [ordinal rules](numerals/english/clitics.py) for both interfaces. [Writer](numerals/english/writer.py) configures the [English scale](numerals/english/scales.py) and how the parts are joined. The British grammar in `numerals` uses the short scale and inserts *and* before an additive remainder below 100. It supports inverted order for cardinals.
 - [Spanish](numerals/spanish/grammar.py) reuses the [Spanish lexicon](numerals/spanish/lexicon.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` to compose a tree with that unit, or pass `millardo=True` when spelling an integer.
 - [Japanese](numerals/japanese/grammar.py) translates arithmetic nodes directly to [Place](numerals/japanese/realisation.py) and shares its lexical trees, linearisation and [sound rules](docs/japanese.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
 

@@ -1,6 +1,6 @@
 """Spanish numeral grammar and configurable cardinal converter."""
 
-from .converter import Scale, cardinal
+from .converter import cardinal
 from .grammar import (
     AND,
     ES,
@@ -30,6 +30,7 @@ from .grammar import (
     orthography,
 )
 from .lexicon import PL, SG, cientos_compounds, maybe_apocopate, tens
+from .scales import Scale
 from .writer import Writer, analyse, spell
 
 __all__ = [

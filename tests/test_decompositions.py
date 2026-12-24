@@ -21,8 +21,7 @@ from numerals import (
     select,
     spell,
 )
-from numerals.english import Writer, minus
-from numerals.scales import LongScale, Scale
+from numerals.english import LongScale, Scale, Writer, minus
 
 
 def unexpected_score(tree):
