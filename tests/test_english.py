@@ -4,6 +4,7 @@ from functools import partial
 from int2en import (
     LongScale,
     Scale,
+    ShortScale,
     Writer,
     asyndeton,
     minus,
@@ -12,6 +13,16 @@ from int2en import (
     syndeton,
 )
 from numerals import EN, analyse, as_hundreds, compose, english, spell
+
+
+class ScaleVocabulary(unittest.TestCase):
+    def test_short_and_long_scales(self):
+        self.assertEqual([ShortScale.illion(n) for n in (1, 2)], [6, 9])
+        self.assertEqual([LongScale.illion(n) for n in (1, 2)], [6, 12])
+        short = ShortScale.vocabulary()
+        self.assertEqual([short[10**power] for power in (6, 9, 12)],
+                         ["million", "billion", "trillion"])
+        self.assertEqual(LongScale.vocabulary()[10**9], "milliard")
 
 
 class SharedEnglishGrammar(unittest.TestCase):

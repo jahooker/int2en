@@ -85,7 +85,7 @@ The Python API requires an integer for `n` (excluding booleans), a boolean for `
 
 ### 1. Compose the value
 
-The starting point is the largest-unit recursion in [the English writer](../int2en.py). Choose the largest unit that fits, call `divmod`, then recursively compose the quotient and remainder. The result is a tree of `Place(coefficient, unit, remainder)` objects and integer leaves. Each node means *coefficient × unit + remainder*.
+The starting point is the largest-unit recursion in [the English writer](../numerals/english/writer.py). Choose the largest unit that fits, call `divmod`, then recursively compose the quotient and remainder. The result is a tree of `Place(coefficient, unit, remainder)` objects and integer leaves. Each node means *coefficient × unit + remainder*.
 
 In English the teens and tens need special treatment. Japanese lets the same recursion run down to 十. In 12, two is the remainder (十**二**). In 20, two is the coefficient (**二**十). In 22, it occupies both positions.
 

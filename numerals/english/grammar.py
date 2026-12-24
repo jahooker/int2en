@@ -6,14 +6,10 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
-from clitics import Ordinal
-from .scales import ShortScale
-from suffixes import teen, ty
-
-from .analysis import Analysis, check_magnitude, prepare
-from .expressions import Add, Atom, Expr, Mul, Neg, _integer, as_hundreds, compose, evaluate
-from .preferences import Preference, prefer_hundreds, select
-from .reading import (
+from ..analysis import Analysis, check_magnitude, prepare
+from ..expressions import Add, Atom, Expr, Mul, Neg, _integer, as_hundreds, compose, evaluate
+from ..preferences import Preference, prefer_hundreds, select
+from ..reading import (
     CardinalReading,
     DigitReading,
     Reading,
@@ -25,6 +21,9 @@ from .reading import (
     digits,
     grouped_reading,
 )
+from ..scales import ShortScale
+from .clitics import Ordinal
+from .suffixes import teen, ty
 
 
 @dataclass(frozen=True)

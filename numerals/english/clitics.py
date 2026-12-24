@@ -1,4 +1,4 @@
-from suffixes import Suffix
+from .suffixes import Suffix
 
 
 class Clitic:

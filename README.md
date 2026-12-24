@@ -520,7 +520,7 @@ trescientos seis
 
 ### English
 
-[Writer](int2en.py) and `numerals` use the same [English grammar](numerals/english.py).
+[Writer](numerals/english/writer.py) and `numerals` use the same [English grammar](numerals/english/grammar.py).
 Use `Writer` to customise the scale, word order, punctuation and negative
 marker, or to read years and digit strings. Use `numerals` to inspect a
 complete analysis or parse a numeral in the British short-scale grammar.
@@ -667,7 +667,7 @@ context and explains how to inspect the derivation in Python.
 
 - [Expressions](numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. `Neg` scopes over the whole magnitude. Zero remainders are omitted. The coefficient one survives until lexicalisation.
 - [Analysis](numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. Only Japanese provides both a spelling and a pronunciation.
-- [English](numerals/english.py) supplies the vocabulary, lexical trees, linearisation and [ordinal rules](clitics.py) for both interfaces. [Writer](int2en.py) configures the [scale](numerals/scales.py) and how the parts are joined. The British grammar in `numerals` uses the short scale and inserts *and* before an additive remainder below 100. It supports inverted order for cardinals.
+- [English](numerals/english/grammar.py) supplies the vocabulary, lexical trees, linearisation and [ordinal rules](numerals/english/clitics.py) for both interfaces. [Writer](numerals/english/writer.py) configures the [scale](numerals/scales.py) and how the parts are joined. The British grammar in `numerals` uses the short scale and inserts *and* before an additive remainder below 100. It supports inverted order for cardinals.
 - [Spanish](numerals/spanish/grammar.py) reuses the [Spanish lexicon](numerals/spanish/lexicon.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` to compose a tree with that unit, or pass `millardo=True` when spelling an integer.
 - [Japanese](numerals/japanese.py) translates arithmetic nodes directly to [Place](int2ja/int2ja.py) and shares its lexical trees, linearisation and [sound rules](docs/japanese.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
 
