@@ -7,7 +7,7 @@ if TYPE_CHECKING:
     from . import english, japanese, spanish
     from .analysis import Analysis
     from .english import (
-        EN, ReadingAnalysis, as_hundreds, prefer_dozens, prefer_halves, prefer_hundreds,
+        EN, ReadingAnalysis, as_hundreds, prefer_dozens, prefer_gross, prefer_halves, prefer_hundreds,
         prefer_sequence, prefer_year,
     )
     from .expressions import Add, Atom, Expr, Half, Mul, Neg, compose, evaluate, formula, regroup
@@ -25,8 +25,8 @@ if TYPE_CHECKING:
 _EXPORTS = {
     "analysis": ("Analysis",),
     "english": (
-        "EN", "ReadingAnalysis", "as_hundreds", "prefer_dozens", "prefer_halves", "prefer_hundreds",
-        "prefer_sequence", "prefer_year",
+        "EN", "ReadingAnalysis", "as_hundreds", "prefer_dozens", "prefer_gross", "prefer_halves",
+        "prefer_hundreds", "prefer_sequence", "prefer_year",
     ),
     "expressions": ("Add", "Atom", "Expr", "Half", "Mul", "Neg", "compose", "evaluate", "formula", "regroup",),
     "generation": (

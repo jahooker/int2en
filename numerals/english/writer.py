@@ -21,7 +21,7 @@ from ..reading import (
 from . import generation, grammar, realisation
 from .lexicon import MINUS, NEGATIVE, Lexeme
 from .scales import Scale, ShortScale, check_scale
-from .semantics import DIGITS, DOZEN_SIZE, TEENS, TENS
+from .semantics import DIGITS, TEENS, TENS
 from .syntax import Cardinal as CardinalPhrase, LexicalTree, NegativePhrase, SequencePhrase
 
 Source = int | Expr | str | Reading
@@ -260,7 +260,8 @@ class Writer:
     def _choose(self, value: int | Expr, phrases: Phrases, *, context: Optional[str] = None,
                 allow_halves: bool = True) -> Expr:
         if context is None:
-            grouped = grammar.in_dozens(value) and DOZEN_SIZE not in self.scale.vocabulary()
+            unit = grammar.counting_unit(value)
+            grouped = unit is not None and unit not in self.scale.vocabulary()
             context = "things" if grouped else "number"
 
         def choices(n: int):

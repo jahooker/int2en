@@ -6,7 +6,8 @@ from dataclasses import dataclass
 from typing import Optional
 
 from .lexicon import (
-    A, AND, CARDINAL_WORDS, DIGIT_WORDS, DOZEN, HALF, MINUS, NEGATIVE, OH, ONE, TENS_WORDS, ZERO, Lexeme,
+    A, AND, CARDINAL_WORDS, COUNTING_HEADS, DIGIT_WORDS, DOZEN, HALF, MINUS, NEGATIVE, OH, ONE,
+    TENS_WORDS, ZERO, Lexeme,
 )
 
 
@@ -49,15 +50,21 @@ class NumeralPhrase:
     tail: Optional[UnsignedNumeral] = None
 
     @classmethod
-    def dozens(cls, count: UnsignedNumeral) -> NumeralPhrase:
+    def grouped(cls, count: UnsignedNumeral, head: Lexeme) -> NumeralPhrase:
         """Use the article for a single group by default."""
-        return cls(A if count == ONE else count, DOZEN)
+        if head not in COUNTING_HEADS:
+            raise ValueError("expected a counting unit")
+        return cls(A if count == ONE else count, head)
+
+    @classmethod
+    def dozens(cls, count: UnsignedNumeral) -> NumeralPhrase:
+        return cls.grouped(count, DOZEN)
 
     def __post_init__(self):
         _require_head(self.head)
-        if self.head == DOZEN:
+        if self.head in COUNTING_HEADS:
             if self.tail is not None:
-                raise ValueError("expected whole dozens")
+                raise ValueError("expected a whole number of groups")
             if self.coefficient == A:
                 return
         _require_positive(self.coefficient)

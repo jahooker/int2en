@@ -23,7 +23,7 @@ from ..reading import (
 from .generation import analyses, mixed_dozen_phrases
 from .lexicon import DOZEN, NEGATIVE, OH, Lexeme
 from .realisation import lexeme_count, syllable_count
-from .semantics import DIGITS, DOZEN_SIZE, EN, LEXICON, SCALE
+from .semantics import DIGITS, DOZEN_SIZE, EN, GROSS_SIZE, GROUP_HEADS, LEXICON, SCALE
 from .syntax import (
     HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase,
     TensCompound, UnsignedNumeral,
@@ -69,9 +69,18 @@ def prefer_hundreds(tree: Expr) -> int:
     return int(prefer_largest_unit(tree) == 100)
 
 
+def in_dozens(tree: int | Expr) -> bool:
+    return counting_unit(tree) == DOZEN_SIZE
+
+
 def prefer_dozens(tree: Expr) -> int:
     """Favour counting in whole and half dozens."""
     return int(in_dozens(tree))
+
+
+def prefer_gross(tree: Expr) -> int:
+    """Favour counting in whole groups of 144."""
+    return int(counting_unit(tree) == GROSS_SIZE)
 
 
 def has_half(tree: int | Expr) -> bool:
@@ -156,14 +165,16 @@ def prefer_year(reading: Reading) -> int:
     return 0
 
 
-def in_dozens(tree: int | Expr) -> bool:
+def counting_unit(tree: int | Expr) -> Optional[int]:
+    """Identify the unit grouping the entire count, including half dozens."""
     match tree:
-        case Mul(_, Atom(unit)) | Half(Atom(unit)):
-            return unit == DOZEN_SIZE
-        case Add(Mul(_, Atom(unit)), Half(Atom(other))):
-            return unit == other == DOZEN_SIZE
-        case _:
-            return False
+        case Mul(_, Atom(unit)) if unit in GROUP_HEADS:
+            return unit
+        case Half(Atom(unit)) if unit == DOZEN_SIZE:
+            return unit
+        case Add(Mul(_, Atom(unit)), Half(Atom(other))) if unit == other == DOZEN_SIZE:
+            return unit
+    return None
 
 
 def lexicalise(tree: Expr | Reading, *, scale: Mapping[int, Lexeme] = SCALE,
@@ -176,8 +187,10 @@ def lexicalise(tree: Expr | Reading, *, scale: Mapping[int, Lexeme] = SCALE,
         return digit_names[tree.digit]
     if isinstance(tree, CardinalReading):
         tree = tree.expression
-    if isinstance(tree, Mul) and in_dozens(tree) and DOZEN_SIZE not in scale:
-        return NumeralPhrase.dozens(_magnitude(tree.left, scale))
+    if isinstance(tree, Mul):
+        unit = counting_unit(tree)
+        if unit is not None and unit not in scale:
+            return NumeralPhrase.grouped(_magnitude(tree.left, scale), GROUP_HEADS[unit])
     if isinstance(tree, Neg):
         return NegativePhrase(NEGATIVE, _magnitude(tree.operand, scale))
     return _magnitude(tree, scale)

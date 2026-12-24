@@ -9,6 +9,7 @@ from numerals import (
     Atom,
     CardinalReading,
     DigitReading,
+    Mul,
     Neg,
     ReadingAnalysis,
     SequenceReading,
@@ -18,6 +19,7 @@ from numerals import (
     digits,
     english,
     prefer_dozens,
+    prefer_gross,
     prefer_hundreds,
     prefer_sequence,
     prefer_year,
@@ -113,7 +115,36 @@ class DecimalReadings(unittest.TestCase):
             spell(SequenceReading((CardinalReading(Add(Atom(7), Atom(4))),)), "en")
 
 
-class Dozens(unittest.TestCase):
+class CountingGroups(unittest.TestCase):
+    def test_a_gross_and_twelve_dozen_are_distinct_readings(self):
+        ordinary, dozens, gross = decompositions(144, "en", context="things")
+        self.assertEqual(ordinary, compose(144, EN))
+        self.assertEqual(dozens, Mul(compose(12, EN), Atom(12)))
+        self.assertEqual(gross, Mul(Atom(1), Atom(144)))
+        self.assertEqual(spell(144, "en", context="things"), "one hundred and forty-four")
+        self.assertEqual(spell(144, "en", context="things", preference=prefer_dozens), "twelve dozen")
+        self.assertEqual(spell(144, "en", context="things", preference=prefer_gross), "a gross")
+        self.assertEqual(spell(dozens, "en", preference=prefer_gross), "twelve dozen")
+        self.assertEqual(spell(CardinalReading(gross), "en"), "a gross")
+        with self.assertRaises(ValueError):
+            spell(gross, "en", context="number")
+
+    def test_gross_groups_only_the_entire_count_in_whole_units(self):
+        writer = Writer(preference=prefer_gross)
+        for count, words in [(1, "a gross"), (2, "two gross"), (12, "twelve gross"),
+                             (21, "twenty-one gross"), (144, "one hundred and forty-four gross")]:
+            n = count * 144
+            with self.subTest(n=n):
+                result = writer.analyse(n, context="things")
+                self.assertEqual(result.text, words)
+                self.assertEqual(result.tree, Mul(compose(count, EN), Atom(144)))
+                self.assertEqual(english.lexicalise(result.tree), result.lexical_tree)
+                self.assertEqual(spell(result.tree, "en"), words)
+                self.assertEqual(writer.spell(n), spell(n, "en"))
+        for n in (0, 12, 72, 143, 145, 216, 1144):
+            self.assertEqual(writer.spell(n, context="things"), spell(n, "en"))
+            self.assertFalse(any(map(prefer_gross, decompositions(n, "en", context="things"))))
+
     def test_speakers_can_rank_the_same_count_differently(self):
         ordinary, grouped = decompositions(12, "en", context="things")
         self.assertEqual(ordinary, compose(12, EN))

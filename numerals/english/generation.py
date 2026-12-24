@@ -7,7 +7,7 @@ from ..analysis import check_magnitude
 from ..expressions import Expr, _integer
 from .lexicon import DOZEN, NEGATIVE, ONE, Lexeme
 from .scales import Scale, ShortScale
-from .semantics import DIGITS, DOZEN_SIZE, EN, TEENS, TENS, interpret, scale_heads
+from .semantics import DIGITS, EN, GROUP_HEADS, TEENS, TENS, interpret, scale_heads
 from .syntax import (
     Cardinal, HalfPhrase, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, TensCompound, UnsignedNumeral,
 )
@@ -105,14 +105,14 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
             if hundreds != ordinary:
                 yield hundreds
 
-    def dozens(value: int) -> Iterator[UnsignedNumeral]:
-        whole, remainder = divmod(value, DOZEN_SIZE)
+    def groups(value: int, size: int, head: Lexeme) -> Iterator[UnsignedNumeral]:
+        whole, remainder = divmod(value, size)
         if not remainder:
             for count in unsigned(whole):
-                yield NumeralPhrase.dozens(count)
+                yield NumeralPhrase.grouped(count, head)
                 if variants and count == ONE:
-                    yield NumeralPhrase(ONE, DOZEN)
-        elif 2 * remainder == DOZEN_SIZE:
+                    yield NumeralPhrase(ONE, head)
+        elif head == DOZEN and 2 * remainder == size:
             if not whole:
                 yield HalfPhrase(DOZEN)
                 return
@@ -129,7 +129,8 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
 
         # Group only the whole count, never a coefficient or tail.
         if context == "things":
-            yield from dozens(value)
+            for size, head in GROUP_HEADS.items():
+                yield from groups(value, size, head)
 
         # Halves of thousands and larger units are ordinary cardinal alternatives.
         if 2 * value < 1000:

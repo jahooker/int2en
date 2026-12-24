@@ -285,6 +285,21 @@ True
 
 ```
 
+For positive multiples of 144, `prefer_gross` selects whole groups of
+144. The writer uses *a gross* for a single group. The parser also
+accepts *one gross*. The grouping in *twelve dozen* remains distinct.
+
+```pycon
+>>> from numerals import prefer_gross
+>>> [spell(t, "en") for t in decompositions(144, "en", context="things")]
+['one hundred and forty-four', 'twelve dozen', 'a gross']
+>>> grocer.spell(144, context="things")
+'twelve dozen'
+>>> [spell(n, "en", context="things", preference=prefer_gross) for n in (72, 144, 288)]
+['seventy-two', 'a gross', 'two gross']
+
+```
+
 The [note on counting groups](docs/cardinal-and-collective-noun-constructions.md#when-would-you-say-a-dozen)
 discusses exact counts and estimates.
 
@@ -608,6 +623,7 @@ The CLI compares all three by default. Select one language for its extra options
 python3 -m numerals 11 1000 10000 -1_000_000
 python3 -m numerals -l en --hundreds 1500 1905
 python3 -m numerals -l en --context things --prefer-dozens 6 12 18 24 30
+python3 -m numerals -l en --context things --prefer-gross 144 288
 python3 -m numerals -l en --prefer-halves --explain 2500 500000
 python3 -m numerals -l en --ordinal 5 12 21 201
 python3 -m numerals -l es --gender feminine 21 221 21000001

@@ -3,13 +3,13 @@
 from importlib import import_module
 from typing import TYPE_CHECKING
 
-from .lexicon import A, AND, DOZEN, HALF, MINUS, NEGATIVE, Lexeme
+from .lexicon import A, AND, DOZEN, GROSS, HALF, MINUS, NEGATIVE, Lexeme
 
 if TYPE_CHECKING:
     from .generation import generate
     from .grammar import (
         DIGIT_NAMES, EnglishAnalysis, FewestLexemes, FewestSyllables, ReadingAnalysis, alternatives, as_hundreds,
-        decompositions, lexicalise, prefer_dozens, prefer_halves, prefer_hundreds, prefer_sequence,
+        decompositions, lexicalise, prefer_dozens, prefer_gross, prefer_halves, prefer_hundreds, prefer_sequence,
         prefer_year, readings, year_readings,
     )
     from .realisation import (
@@ -31,8 +31,8 @@ _EXPORTS = {
     "generation": ("generate",),
     "grammar": (
         "DIGIT_NAMES", "EnglishAnalysis", "FewestLexemes", "FewestSyllables", "ReadingAnalysis", "alternatives",
-        "as_hundreds", "decompositions", "lexicalise", "prefer_dozens", "prefer_halves", "prefer_hundreds",
-        "prefer_sequence", "prefer_year", "readings", "year_readings",
+        "as_hundreds", "decompositions", "lexicalise", "prefer_dozens", "prefer_gross", "prefer_halves",
+        "prefer_hundreds", "prefer_sequence", "prefer_year", "readings", "year_readings",
     ),
     "realisation": (
         "Lineariser", "WordForm", "inflect", "lexeme_count", "linearise", "ordinal_form", "orthography", "realise",
@@ -50,7 +50,7 @@ _EXPORTS = {
     ),
 }
 _MODULES = {name: module for module, names in _EXPORTS.items() for name in names}
-__all__ = ["A", "AND", "DOZEN", "HALF", "Lexeme", "MINUS", "NEGATIVE", *_MODULES]
+__all__ = ["A", "AND", "DOZEN", "GROSS", "HALF", "Lexeme", "MINUS", "NEGATIVE", *_MODULES]
 
 
 def __getattr__(name: str):

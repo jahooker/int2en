@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 
 from ..expressions import Add, Atom, Expr, Half, Mul, Neg, evaluate
-from .lexicon import A, DIGIT_WORDS, DOZEN, TEEN_WORDS, TENS_WORDS, Lexeme
+from .lexicon import A, DIGIT_WORDS, DOZEN, GROSS, TEEN_WORDS, TENS_WORDS, Lexeme
 from .scales import Scale, ShortScale, check_scale
 from .syntax import (
     Cardinal, HalfPhrase, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, SequencePhrase, TensCompound,
@@ -24,6 +24,9 @@ LEXICON = {expression: word for word, expression in _MEANINGS.items()}
 SCALE = {n: Lexeme(name) for n, name in ShortScale.vocabulary().items()}
 EN = (10, *sorted(SCALE))
 DOZEN_SIZE = 12
+GROSS_SIZE = DOZEN_SIZE ** 2
+GROUP_HEADS = {DOZEN_SIZE: DOZEN, GROSS_SIZE: GROSS}
+_GROUP_SIZES = {word: n for n, word in GROUP_HEADS.items()}
 _UNITS = {word: n for n, word in SCALE.items()}
 
 
@@ -38,8 +41,8 @@ def scale_heads(scale: type[Scale]) -> dict[int, Lexeme]:
         if type(n) is not int or n <= 1:
             raise ValueError(f"invalid scale unit {n!r}")
         head = Lexeme(name)
-        if head == DOZEN and n != DOZEN_SIZE:
-            raise ValueError("a dozen must denote twelve")
+        if head in _GROUP_SIZES and n != _GROUP_SIZES[head]:
+            raise ValueError(f"a {name} must denote {_GROUP_SIZES[head]}")
         if head in seen:
             raise ValueError(f"ambiguous scale head {name!r}")
         seen.add(head)
@@ -55,8 +58,8 @@ def interpret(phrase: Cardinal, *, scale: type[Scale] = ShortScale) -> Expr:
 
 
 def _unit(head: Lexeme, units: Mapping[Lexeme, int]) -> Atom:
-    if head == DOZEN:
-        return Atom(DOZEN_SIZE)
+    if head in _GROUP_SIZES:
+        return Atom(_GROUP_SIZES[head])
     if head not in units:
         raise ValueError(f"unknown scale head {head.lemma!r}")
     return Atom(units[head])

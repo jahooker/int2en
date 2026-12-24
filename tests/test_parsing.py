@@ -80,6 +80,21 @@ assert 'numerals.japanese.parsing' not in sys.modules
                      "a dozen and one", "a dozenth", "a dozen dozen", "twenty dozen three"):
             self.assertFalse(parse_all(text, "en"), text)
 
+    def test_english_gross(self):
+        for text, count in [("a gross", 1), ("one gross", 1), ("two gross", 2),
+                            ("twenty-one gross", 21), ("fifteen hundred gross", 1500)]:
+            result, = parse_all(text, "en")
+            self.assertEqual(result.value, count * 144)
+            self.assertEqual(result.tree, parse(text, "en", context="things"))
+            self.assertEqual(english.realise(result.lexical_tree), text)
+            self.assertFalse(parse_all(text, "en", context="number"))
+        self.assertEqual(parse("one gross", "en"), parse("a gross", "en"))
+        self.assertNotEqual(parse("a gross", "en"), parse("twelve dozen", "en"))
+        for text in ("gross", "zero gross", "two grosses", "a gross and one", "negative a gross",
+                     "a grossth", "a dozen gross", "half a gross", "a gross and a half",
+                     "two and a half gross"):
+            self.assertFalse(parse_all(text, "en"), text)
+
     def test_dozen_and_a_half_preserves_the_position_of_half(self):
         for n, texts in [(18, ("a dozen and a half", "one and a half dozen")),
                          (30, ("two dozen and a half", "two and a half dozen")),

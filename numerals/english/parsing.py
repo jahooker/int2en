@@ -8,7 +8,7 @@ from ..expressions import evaluate
 from ..parsing.recognition import flags
 from .generation import generate
 from .grammar import EnglishAnalysis
-from .lexicon import A, AND, CARDINAL_WORDS, DOZEN, HALF, NEGATIVE, Lexeme
+from .lexicon import A, AND, CARDINAL_WORDS, COUNTING_HEADS, HALF, NEGATIVE, Lexeme
 from .realisation import ordinal_form, render
 from .semantics import SCALE, interpret
 from .syntax import (
@@ -16,7 +16,7 @@ from .syntax import (
 )
 
 _CARDINALS = (*CARDINAL_WORDS, *SCALE.values())
-_FORMS = {word.lemma: word for word in (*_CARDINALS, A, DOZEN, HALF)}
+_FORMS = {word.lemma: word for word in (*_CARDINALS, A, *COUNTING_HEADS, HALF)}
 _ORDINALS = {ordinal_form(word.lemma): word.lemma for word in _CARDINALS}
 _HEADS = {word: unit for unit, word in SCALE.items()}
 
@@ -48,7 +48,7 @@ def _magnitude(words: list[Lexeme], inverted: bool) -> UnsignedNumeral:
             return PostposedHalfPhrase(NumeralPhrase(_phrase(coefficient, inverted), head))
         case [*whole, article, half, head] if (article, half) == (A, HALF):
             return HalfPhrase(head, _phrase(whole, inverted))
-        case [*coefficient, head] if head == DOZEN:
+        case [*coefficient, head] if head in COUNTING_HEADS:
             return NumeralPhrase(_phrase(coefficient, inverted), head)
     return _phrase(words, inverted)
 
@@ -78,7 +78,7 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
     except KeyError:
         return
     if context is None:
-        context = "things" if DOZEN in tokens else "number"
+        context = "things" if any(head in tokens for head in COUNTING_HEADS) else "number"
     if is_ordinal and (context == "things" or HALF in tokens):
         return
     for order in orders:

@@ -1,7 +1,7 @@
 """English options for the multilingual command line."""
 
 from ..expressions import compose
-from .grammar import DIGIT_CONTEXTS, as_hundreds, prefer_dozens, prefer_halves
+from .grammar import DIGIT_CONTEXTS, as_hundreds, prefer_dozens, prefer_gross, prefer_halves
 from .semantics import EN
 
 
@@ -16,9 +16,11 @@ def add_arguments(parser):
         group.add_argument("--ordinal", action="store_true"),
         group.add_argument("--inverted", action="store_true", help="one and twenty"),
         group.add_argument("--hundreds", action="store_true", help="fifteen hundred"),
-        preferences.add_argument("--prefer-dozens", action="store_true",
+        preferences.add_argument("--prefer-dozens", action="store_const", dest="preference", const=prefer_dozens,
                                  help="prefer readings in dozens with --context things"),
-        preferences.add_argument("--prefer-halves", action="store_true",
+        preferences.add_argument("--prefer-gross", action="store_const", dest="preference", const=prefer_gross,
+                                 help="prefer groups of 144 with --context things"),
+        preferences.add_argument("--prefer-halves", action="store_const", dest="preference", const=prefer_halves,
                                  help="prefer readings such as two and a half thousand"),
     )
 
@@ -29,12 +31,13 @@ def _hundreds(raw: str):
 
 def configure(args):
     options = {"ordinal": args.ordinal, "inverted": args.inverted}
-    if args.prefer_dozens or args.prefer_halves:
+    if args.preference:
         if args.parse or args.hundreds or args.context in DIGIT_CONTEXTS or args.ordinal:
             raise ValueError("these preferences require cardinal generation without --hundreds")
-        if args.prefer_dozens and args.context != "things":
-            raise ValueError("--prefer-dozens requires --context things")
-        options["preference"] = prefer_dozens if args.prefer_dozens else prefer_halves
+        if args.preference in (prefer_dozens, prefer_gross) and args.context != "things":
+            flag = "--prefer-dozens" if args.preference is prefer_dozens else "--prefer-gross"
+            raise ValueError(f"{flag} requires --context things")
+        options["preference"] = args.preference
     if args.context in DIGIT_CONTEXTS:
         if args.parse or args.hundreds:
             raise ValueError("digits, pairs and year require -l en without --parse or --hundreds")

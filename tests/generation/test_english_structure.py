@@ -50,6 +50,19 @@ for name in ('english.realisation', 'english.generation', 'english.writer', 'par
 
 
 class Constituents(unittest.TestCase):
+    def test_a_gross_and_one_gross_share_an_interpretation(self):
+        _, _, article, numeral = generate(144, context="things")
+        self.assertEqual(article, NumeralPhrase(english.A, english.GROSS))
+        self.assertEqual(numeral, NumeralPhrase(ONE, english.GROSS))
+        self.assertEqual([realise(article), realise(numeral)], ["a gross", "one gross"])
+        self.assertEqual(interpret(article), Mul(Atom(1), Atom(144)))
+        self.assertEqual(interpret(numeral), interpret(article))
+        self.assertEqual(english.syllable_count(article), 2)
+        with self.assertRaises(ValueError):
+            NumeralPhrase(english.A, english.GROSS, ONE)
+        with self.assertRaises(ValueError):
+            realise(article, ordinal=True)
+
     def test_a_dozen_and_one_dozen_share_an_interpretation(self):
         ordinary, article, numeral = generate(12, context="things")
         self.assertEqual(ordinary, Lexeme("twelve"))
