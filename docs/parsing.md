@@ -121,6 +121,19 @@ True
 
 ```
 
+For *half a dozen* the parser recovers a single halving operation.
+In *two and a half thousand*, *thousand* occurs once in the phrase
+and supplies the unit for both parts of the arithmetic expression.
+
+```pycon
+>>> formula(parse("half a dozen", "en"))
+'12 ÷ 2'
+>>> tree = parse("two and a half thousand", "en", context="number")
+>>> formula(tree), evaluate(tree), spell(tree, "en")
+('(2 × 1000) + (1000 ÷ 2)', 2500, 'two and a half thousand')
+
+```
+
 Spanish and Japanese use the [shared reconstruction algorithm](../numerals/parsing/recognition.py). It splits at the largest overt scale and recursively builds the arithmetic product and optional remainder.
 
 - [**Spanish**](../numerals/spanish/parsing.py) indexes the outputs of the existing inflection rules. *Cien* and *ciento* supply the same subtree. Bare *mil* supplies an implicit coefficient of one. In *mil millones* that whole thousand is the coefficient of *millones*.

@@ -1,0 +1,119 @@
+"""Exact halving, English constituent structure and the choice of counting units."""
+
+import unittest
+
+from numerals import (
+    EN, Add, Atom, CardinalReading, Half, Mul, Neg, analyse, compose, decompositions, english,
+    evaluate, formula, prefer_dozens, prefer_halves, prefer_hundreds, readings, regroup, spell,
+)
+from numerals.english import HalfPhrase, Lexeme, Writer, denote, interpret, realise
+from numerals.english.lexicon import A, AND, DOZEN, HALF, HUNDRED, SIX, THOUSAND, TWO, ZERO
+
+
+class Halving(unittest.TestCase):
+    def test_exact_integer_arithmetic(self):
+        for n in (0, 2, 12, 10**100 + 2):
+            self.assertEqual(evaluate(Half(Atom(n))), n // 2)
+            self.assertEqual(evaluate(Half(Neg(Atom(n)))), -(n // 2))
+        self.assertEqual(evaluate(Half(Half(Atom(12)))), 3)
+        self.assertEqual(evaluate(Half(Add(Atom(1), Atom(3)))), 2)
+        self.assertEqual(formula(Half(Add(Atom(1), Atom(3)))), "(1 + 3) ÷ 2")
+        self.assertEqual(regroup(Half(Atom(12)), EN), Atom(6))
+        for odd in (Atom(1), Add(Atom(1), Atom(2)), Neg(Atom(7))):
+            with self.assertRaises(ValueError):
+                evaluate(Half(odd))
+
+    def test_syntax_does_not_consult_the_scale_or_generation_rules(self):
+        class Groups(english.Scale):
+            @classmethod
+            def vocabulary(cls):
+                return {7: "septet", 20: "score"}
+
+        score = HalfPhrase(Lexeme("score"))
+        self.assertEqual(realise(score), "half a score")
+        with self.assertRaisesRegex(ValueError, "unknown scale head"):
+            denote(score)
+        self.assertEqual(denote(score, scale=Groups), 10)
+        odd = HalfPhrase(Lexeme("septet"))
+        self.assertEqual(realise(odd), "half a septet")
+        self.assertEqual(interpret(odd, scale=Groups), Half(Atom(7)))
+        with self.assertRaises(ValueError):
+            denote(odd, scale=Groups)
+        self.assertEqual(denote(HalfPhrase(HUNDRED)), 50)
+        self.assertNotIn(HalfPhrase(HUNDRED), english.generate(50, context="things"))
+        for invalid in (SIX, A, AND, HALF, "dozen"):
+            with self.assertRaises(ValueError):
+                HalfPhrase(invalid)
+        with self.assertRaises(ValueError):
+            HalfPhrase(THOUSAND, ZERO)
+
+    def test_half_a_dozen_is_a_counting_alternative(self):
+        ordinary, grouped = decompositions(6, "en", context="things")
+        self.assertEqual((ordinary, grouped), (Atom(6), Half(Atom(12))))
+        self.assertEqual(spell(6, "en", context="things"), "six")
+        self.assertEqual(spell(6, "en", preference=prefer_dozens), "six")
+        self.assertEqual(spell(6, "en", preference=prefer_halves), "six")
+        with self.assertRaises(ValueError):
+            spell(grouped, "en", context="number")
+        result = analyse(6, "en", context="things", preference=prefer_dozens)
+        self.assertEqual(result.lexical_tree, HalfPhrase(DOZEN))
+        self.assertEqual(result.lexemes, ("half", "a", "dozen"))
+        self.assertEqual(result.tree, grouped)
+        self.assertEqual(formula(result.tree), "12 ÷ 2")
+        self.assertEqual(english.lexicalise(grouped), result.lexical_tree)
+        self.assertEqual(spell(6, "en", ordinal=True), "sixth")
+        with self.assertRaises(ValueError):
+            realise(result.lexical_tree, ordinal=True)
+
+    def test_whole_and_half_share_the_head(self):
+        phrase = HalfPhrase(THOUSAND, TWO)
+        tree = Add(Mul(Atom(2), Atom(1000)), Half(Atom(1000)))
+        self.assertEqual(interpret(phrase), tree)
+        self.assertEqual(denote(phrase), 2500)
+        self.assertEqual(english.lexicalise(tree), phrase)
+        self.assertEqual(english.linearise(phrase), (TWO, AND, A, HALF, THOUSAND))
+        self.assertEqual(spell(tree, "en"), "two and a half thousand")
+        self.assertEqual(spell(2500, "en", context="things"), "two thousand five hundred")
+        self.assertEqual(spell(2500, "en", context="things", preference=prefer_hundreds),
+                         "twenty-five hundred")
+        self.assertEqual(spell(2500, "en", context="things", preference=prefer_halves),
+                         "two and a half thousand")
+        self.assertEqual(spell(2501, "en", context="things", preference=prefer_halves),
+                         spell(2501, "en"))
+        self.assertEqual(spell(compose(2500, EN), "en", context="things", preference=prefer_halves),
+                         "two thousand five hundred")
+
+    def test_scale_halves_are_cardinal_alternatives(self):
+        for n, text in [(2500, "two and a half thousand"), (500_000, "half a million"),
+                        (-2_500_000, "negative two and a half million")]:
+            result = analyse(n, "en", preference=prefer_halves)
+            self.assertEqual(result.text, text)
+            self.assertEqual(spell(n, "en", context="number", preference=prefer_halves), text)
+            self.assertEqual(spell(result.tree, "en", context="number"), text)
+            self.assertEqual(english.lexicalise(result.tree), result.lexical_tree)
+            self.assertIn(CardinalReading(result.tree), readings(n, "en"))
+            self.assertEqual(list(english.alternatives(compose(n, EN))), list(decompositions(n, "en")))
+        self.assertEqual(spell(2500, "en"), "two thousand five hundred")
+
+    def test_halves_stay_out_of_ordinals_and_positional_readings(self):
+        writer = Writer(preference=prefer_halves)
+        self.assertEqual(writer.cardinal(2500), "two and a half thousand")
+        self.assertEqual(writer.ordinal(2500), "two thousand five hundredth")
+        self.assertEqual(writer.ordinal(1500, omit_initial_one=True), "thousand five hundredth")
+        self.assertEqual(writer.bunched("2500", step=4), "two thousand five hundred")
+        self.assertEqual(writer.digitwise(2500, step=4), "two thousand five hundred")
+        mixed = writer.analyse(2500).tree
+        self.assertNotIn(CardinalReading(mixed), readings(2500, "en", context="year"))
+        with self.assertRaises(ValueError):
+            writer.spell(mixed, ordinal=True)
+        with self.assertRaises(ValueError):
+            writer.spell(CardinalReading(mixed), context="year")
+
+    def test_writer_keeps_word_order_and_scale(self):
+        writer = Writer(scale=english.LongScale, preference=prefer_halves,
+                        two_part_strategy=Writer.tens_last)
+        self.assertEqual(writer.spell(21_500, context="things"), "one and twenty and a half thousand")
+        self.assertEqual(writer.spell(5 * 10**11, context="things"), "half a billion")
+        self.assertEqual(writer.spell(25 * 10**11, context="things"), "two and a half billion")
+        self.assertEqual(writer.spell(2500, context="year"), "five and twenty hundred")
+        self.assertEqual(writer.spell(2500), writer.cardinal(2500))

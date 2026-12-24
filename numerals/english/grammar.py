@@ -4,10 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
-from typing import Optional, TypeGuard
+from typing import Optional
 
 from ..analysis import Analysis
-from ..expressions import Add, Atom, Expr, Mul, Neg, _integer, compose, evaluate, regroup
+from ..expressions import Add, Atom, Expr, Half, Mul, Neg, _integer, compose, evaluate, regroup
 from ..preferences import prefer_largest_unit
 from ..reading import (
     CardinalReading,
@@ -21,11 +21,11 @@ from ..reading import (
     grouped_reading,
 )
 from .generation import analyses
-from .lexicon import NEGATIVE, OH, Lexeme
+from .lexicon import DOZEN, NEGATIVE, OH, Lexeme
 from .realisation import linearise
 from .semantics import DIGITS, DOZEN_SIZE, EN, LEXICON, SCALE
 from .syntax import (
-    LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound, UnsignedNumeral,
+    HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound, UnsignedNumeral,
 )
 
 
@@ -69,17 +69,27 @@ def prefer_hundreds(tree: Expr) -> int:
 
 
 def prefer_dozens(tree: Expr) -> int:
-    """Favour counting in whole dozens when the context allows it."""
+    """Favour half a dozen or whole dozens when the context allows it."""
     return int(in_dozens(tree))
 
 
+def has_half(tree: int | Expr) -> bool:
+    if isinstance(tree, Neg):
+        tree = tree.operand
+    return isinstance(tree, Half) or (isinstance(tree, Add) and isinstance(tree.right, Half))
+
+
+def prefer_halves(tree: Expr) -> int:
+    """Favour 'half a million' and 'two and a half thousand' over whole units."""
+    return int(has_half(tree))
+
+
 def alternatives(ordinary: Expr) -> Iterator[Expr]:
-    """Offer hundreds for a whole four-digit numeral, including a negative one."""
+    """Keep the supplied tree first, then offer the other short-scale cardinals."""
     yield ordinary
-    if 1000 <= abs(evaluate(ordinary)) < 10_000:
-        hundreds = as_hundreds(ordinary)
-        if hundreds != ordinary:
-            yield hundreds
+    for tree in decompositions(evaluate(ordinary)):
+        if tree != ordinary:
+            yield tree
 
 
 def decompositions(n: int, *, context: str = "number") -> Iterator[Expr]:
@@ -123,7 +133,7 @@ def year_readings(text: str, decompose: Callable[[int], Iterable[Expr]]) -> Iter
     # An arithmetic reading would discard a year string's initial zeros.
     padded = len(text) > 1 and text.startswith("0")
     if not padded:
-        yield from map(CardinalReading, decompose(int(text)))
+        yield from (CardinalReading(tree) for tree in decompose(int(text)) if not has_half(tree))
     if padded or len(text) > 2:
         yield grouped_reading(text, lambda n: compose(n, EN), step=2, start=len(text) % 2)
 
@@ -145,8 +155,9 @@ def prefer_year(reading: Reading) -> int:
     return 0
 
 
-def in_dozens(tree: int | Expr) -> TypeGuard[Mul]:
-    return isinstance(tree, Mul) and tree.right == Atom(DOZEN_SIZE)
+def in_dozens(tree: int | Expr) -> bool:
+    return ((isinstance(tree, Mul) and tree.right == Atom(DOZEN_SIZE))
+            or (isinstance(tree, Half) and tree.operand == Atom(DOZEN_SIZE)))
 
 
 def lexicalise(tree: Expr | Reading, *, scale: Mapping[int, Lexeme] = SCALE,
@@ -159,11 +170,19 @@ def lexicalise(tree: Expr | Reading, *, scale: Mapping[int, Lexeme] = SCALE,
         return digit_names[tree.digit]
     if isinstance(tree, CardinalReading):
         tree = tree.expression
-    if in_dozens(tree) and DOZEN_SIZE not in scale:
+    if isinstance(tree, Mul) and in_dozens(tree) and DOZEN_SIZE not in scale:
         return NumeralPhrase.dozens(_magnitude(tree.left, scale))
     if isinstance(tree, Neg):
         return NegativePhrase(NEGATIVE, _magnitude(tree.operand, scale))
     return _magnitude(tree, scale)
+
+
+def _half_head(unit: int, scale: Mapping[int, Lexeme]) -> Lexeme:
+    if unit == DOZEN_SIZE:
+        return DOZEN
+    if unit not in scale:
+        raise ValueError(f"unknown scale unit {unit}")
+    return scale[unit]
 
 
 def _magnitude(tree: Expr, scale: Mapping[int, Lexeme]) -> UnsignedNumeral:
@@ -171,6 +190,12 @@ def _magnitude(tree: Expr, scale: Mapping[int, Lexeme]) -> UnsignedNumeral:
     if tree in LEXICON:
         return LEXICON[tree]
     match tree:
+        case Half(Atom(unit)):
+            return HalfPhrase(_half_head(unit, scale))
+        case Add(Mul(q, Atom(unit)), Half(Atom(other))):
+            if unit != other:
+                raise ValueError("the whole and half must share a unit")
+            return HalfPhrase(_half_head(unit, scale), _magnitude(q, scale))
         case Add(Mul(_, Atom(10)) as tens, ones):
             return TensCompound(LEXICON[tens], LEXICON[ones])
         case Add(Mul(q, Atom(unit)), rest):

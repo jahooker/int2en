@@ -169,7 +169,7 @@ class Writer:
             return self._analyse_reading(source, context)
 
         phrases = {}
-        tree = self._choose(source, phrases, context=context)
+        tree = self._choose(source, phrases, context=context, allow_halves=not ordinal)
         phrase = phrases[tree]
         lexemes, text, changes = self._realise(phrase, ordinal=ordinal)
         return grammar.EnglishAnalysis(tree, lexemes, text, changes, lexical_tree=phrase)
@@ -203,7 +203,9 @@ class Writer:
         """Write an ordinal, optionally omitting the initial one in 'one hundredth'."""
         if not omit_initial_one:
             return self.spell(index(i), ordinal=True)
-        return self._realise(self.lexicalise(i), ordinal=True, omit_initial_one=True)[1]
+        phrases = {}
+        tree = self._choose(index(i), phrases, allow_halves=False)
+        return self._realise(phrases[tree], ordinal=True, omit_initial_one=True)[1]
 
     def bunched(self, i: int | str, *, start: int = 0, step: int = 1) -> str:
         ''' Read an integer or digit string in groups, preserving leading zeros.
@@ -217,7 +219,8 @@ class Writer:
         if not digits.isascii() or not digits.isdecimal():
             raise ValueError('expected decimal digits with an optional minus sign')
         phrases = {}
-        reading = grouped_reading(digits, lambda n: self._choose(n, phrases), step=step, start=start)
+        reading = grouped_reading(digits, lambda n: self._choose(n, phrases, allow_halves=False),
+                                  step=step, start=start)
         words = self._write_reading(reading, phrases)
         return self.negative_strategy(words) if text.startswith('-') else words
 
@@ -225,7 +228,8 @@ class Writer:
         ''' Retain the original positional step and cardinal readings of groups. '''
         groups = _bunches(str(abs(i)), step=step)
         phrases = {}
-        reading = SequenceReading(tuple(CardinalReading(self._choose(int(g), phrases)) for g in groups))
+        reading = SequenceReading(tuple(
+            CardinalReading(self._choose(int(g), phrases, allow_halves=False)) for g in groups))
         words = self._write_reading(reading, phrases)
         return self.negative_strategy(words) if i < 0 else words
 
@@ -252,14 +256,21 @@ class Writer:
             phrases[tree] = phrase
             yield tree
 
-    def _choose(self, value: int | Expr, phrases: Phrases, *, context: Optional[str] = None) -> Expr:
+    def _choose(self, value: int | Expr, phrases: Phrases, *, context: Optional[str] = None,
+                allow_halves: bool = True) -> Expr:
         if context is None:
             grouped = grammar.in_dozens(value) and DOZEN_SIZE not in self.scale.vocabulary()
             context = "things" if grouped else "number"
+
+        def choices(n: int):
+            for tree in self._choices(n, phrases, context=context):
+                if allow_halves or not grammar.has_half(tree):
+                    yield tree
+
         preference = self.preference
         if type(preference) is grammar.FewestLexemes and preference.read is grammar.lexicalise:
             preference = grammar.FewestLexemes(phrases.__getitem__)
-        return prepare(value, lambda n: self._choices(n, phrases, context=context), preference)
+        return prepare(value, choices, preference)
 
     def lexicalise(self, i: int, *, vocabulary_item_choice_function=None) -> CardinalPhrase:
         """Select a lexical tree using this writer's scale and optional initial unit."""
@@ -297,6 +308,11 @@ class Writer:
             prefix = ' '.join(self.join_strategy(coefficient))
             return (f'{prefix} {head.lemma}',)
 
+        def group(whole, ending):
+            # Apply the writer's joins inside the whole part. The ending has its own 'and'.
+            prefix = self.join_strategy(whole) if whole else ()
+            return (' '.join((*prefix, *ending)),)
+
         def signed(marker, complement):
             words = ' '.join(self.join_strategy(complement))
             if self.negative_strategy in (negative, minus):
@@ -308,6 +324,7 @@ class Writer:
             compound=compound,
             negative=signed,
             headed=headed,
+            group=group,
         )
         yield from order(tree, omit_initial_one=omit_initial_one)
 
@@ -321,11 +338,13 @@ class Writer:
                 return Lexeme(self.write_digit(digit))
             case CardinalReading(expression):
                 if explicit:
-                    self._choose(expression, phrases, context=context)  # Validate without ranking.
+                    positional = context in grammar.DIGIT_CONTEXTS
+                    self._choose(expression, phrases, context="number" if positional else context,
+                                 allow_halves=not positional)
                 return phrases[expression] if expression in phrases else grammar.lexicalise(expression)
             case SequenceReading(parts):
                 return SequencePhrase(tuple(
-                    self._reading_tree(part, phrases, explicit=explicit, context="number") for part in parts))
+                    self._reading_tree(part, phrases, explicit=explicit, context="digits") for part in parts))
 
     def _analyse_reading(self, source: int | str | Reading, context: Optional[str]) -> grammar.ReadingAnalysis:
         phrases = {}
@@ -341,8 +360,7 @@ class Writer:
 
         if isinstance(source, Reading):
             reading = source
-            phrase = self._reading_tree(source, phrases, explicit=True,
-                                        context=cardinal_context if context is not None else None)
+            phrase = self._reading_tree(source, phrases, explicit=True, context=context)
         else:
             ranking = self.reading_preference
             if ranking is None and context == "year":

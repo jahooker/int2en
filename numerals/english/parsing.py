@@ -8,13 +8,13 @@ from ..expressions import evaluate
 from ..parsing.recognition import flags
 from .generation import generate
 from .grammar import EnglishAnalysis
-from .lexicon import A, AND, CARDINAL_WORDS, DOZEN, NEGATIVE, Lexeme
+from .lexicon import A, AND, CARDINAL_WORDS, DOZEN, HALF, NEGATIVE, Lexeme
 from .realisation import ordinal_form, render
 from .semantics import SCALE, interpret
-from .syntax import NegativePhrase, NumeralPhrase, TensCompound, UnsignedNumeral
+from .syntax import HalfPhrase, NegativePhrase, NumeralPhrase, TensCompound, UnsignedNumeral
 
 _CARDINALS = (*CARDINAL_WORDS, *SCALE.values())
-_FORMS = {word.lemma: word for word in (*_CARDINALS, A)}
+_FORMS = {word.lemma: word for word in (*_CARDINALS, A, DOZEN, HALF)}
 _ORDINALS = {ordinal_form(word.lemma): word.lemma for word in _CARDINALS}
 _HEADS = {word: unit for unit, word in SCALE.items()}
 
@@ -37,6 +37,18 @@ def _phrase(words: list[Lexeme], inverted: bool) -> UnsignedNumeral:
     raise ValueError("expected a cardinal constituent")
 
 
+def _magnitude(words: list[Lexeme], inverted: bool) -> UnsignedNumeral:
+    """Recover a grouping around the complete numeral. Rendering checks the conjunctions."""
+    match words:
+        case [half, article, head] if (half, article) == (HALF, A):
+            return HalfPhrase(head)
+        case [*whole, article, half, head] if (article, half) == (A, HALF):
+            return HalfPhrase(head, _phrase(whole, inverted))
+        case [*coefficient, head] if head == DOZEN:
+            return NumeralPhrase(_phrase(coefficient, inverted), head)
+    return _phrase(words, inverted)
+
+
 def candidates(text: str, *, ordinal: Optional[bool] = None,
                inverted: Optional[bool] = None, context: Optional[str] = None) -> Iterator[Analysis]:
     ordinals = flags(ordinal, "ordinal")
@@ -53,26 +65,23 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
     if not words:
         return
     is_ordinal = words[-1] in _ORDINALS
-    if is_ordinal not in ordinals or (context == "things" and is_ordinal):
+    if is_ordinal not in ordinals:
         return
     if is_ordinal:
         words[-1] = _ORDINALS[words[-1]]
-    dozens = words[-1] == DOZEN.lemma
-    if context is None:
-        context = "things" if dozens else "number"
-    if dozens:
-        words.pop()
     try:
         tokens = [_FORMS[w] for w in words if w != AND.lemma]
     except KeyError:
+        return
+    if context is None:
+        context = "things" if DOZEN in tokens else "number"
+    if is_ordinal and (context == "things" or HALF in tokens):
         return
     for order in orders:
         if order and is_ordinal:
             continue
         try:
-            phrase = _phrase(tokens, order)
-            if dozens:
-                phrase = NumeralPhrase(phrase, DOZEN)
+            phrase = _magnitude(tokens, order)
             if negative:
                 phrase = NegativePhrase(NEGATIVE, phrase)
             tree = interpret(phrase)

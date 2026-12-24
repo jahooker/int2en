@@ -38,7 +38,14 @@ class Neg:
     operand: Expr
 
 
-Expr = Atom | Add | Mul | Neg
+@dataclass(frozen=True)
+class Half:
+    """Exact halving. The operand must denote an even integer when evaluated."""
+
+    operand: Expr
+
+
+Expr = Atom | Add | Mul | Neg | Half
 
 
 def evaluate(expr: Expr) -> int:
@@ -52,6 +59,11 @@ def evaluate(expr: Expr) -> int:
             return evaluate(a) * evaluate(b)
         case Neg(x):
             return -evaluate(x)
+        case Half(x):
+            quotient, remainder = divmod(evaluate(x), 2)
+            if remainder:
+                raise ValueError("cannot halve an odd integer exactly")
+            return quotient
         case _:
             raise TypeError("expected an expression")
 
@@ -68,11 +80,13 @@ def formula(expr: Expr) -> str:
                 return f"({show(a)} × {show(b)})"
             case Neg(child):
                 return f"−{show(child)}"
+            case Half(child):
+                return f"({show(child)} ÷ 2)"
             case _:
                 raise TypeError("expected an expression")
 
     result = show(expr)
-    return result[1:-1] if isinstance(expr, (Add, Mul)) else result
+    return result[1:-1] if isinstance(expr, (Add, Mul, Half)) else result
 
 
 def compose(n: int, units: Iterable[int]) -> Expr:

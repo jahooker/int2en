@@ -23,9 +23,10 @@ class Independence(unittest.TestCase):
     def test_writing_a_phrase_needs_no_arithmetic_or_parser(self):
         self.check_imports("""
 import sys
-from numerals.english import Lexeme, NumeralPhrase, realise
+from numerals.english import HalfPhrase, Lexeme, NumeralPhrase, realise
 phrase = NumeralPhrase(Lexeme('fifteen'), Lexeme('hundred'))
 assert realise(phrase) == 'fifteen hundred'
+assert realise(HalfPhrase(Lexeme('score'))) == 'half a score'
 for name in ('expressions', 'analysis', 'reading', 'generation', 'english.generation',
              'english.semantics', 'english.writer', 'parsing', 'english.parsing'):
     assert 'numerals.' + name not in sys.modules, name
@@ -69,7 +70,9 @@ class Constituents(unittest.TestCase):
     def test_same_value_different_structures(self):
         ordinary = NumeralPhrase(ONE, THOUSAND, NumeralPhrase(FIVE, HUNDRED))
         hundreds = NumeralPhrase(Lexeme("fifteen"), HUNDRED)
-        self.assertEqual(list(generate(1500)), [ordinary, hundreds])
+        half = english.HalfPhrase(THOUSAND, ONE)
+        self.assertEqual(list(generate(1500)), [ordinary, hundreds, half])
+        self.assertEqual(denote(half), 1500)
         self.assertNotEqual(interpret(ordinary), interpret(hundreds))
         self.assertEqual(denote(ordinary), 1500)
         self.assertEqual(denote(hundreds), 1500)
@@ -121,7 +124,8 @@ class Constituents(unittest.TestCase):
 
         for n, text in [(100, "one hundred"), (1100, "one thousand one hundred"),
                         (1500, "one thousand five hundred")]:
-            phrase, = generate(n, scale=Renamed)
+            phrase, *others = generate(n, scale=Renamed)
+            self.assertEqual(others, [english.HalfPhrase(THOUSAND, ONE)] if n == 1500 else [])
             self.assertEqual(realise(phrase), text)
             self.assertEqual(denote(phrase, scale=Renamed), n)
             result = Writer(scale=Renamed).analyse(n)
@@ -134,12 +138,14 @@ class Constituents(unittest.TestCase):
             def relevant_vocabulary(cls, n):
                 return {} if n < 1000 else super().relevant_vocabulary(n)
 
-        five_hundred, = generate(500, scale=Restricted)
-        ordinary, hundreds = generate(1500, scale=Restricted)
+        five_hundred, half_thousand = generate(500, scale=Restricted)
+        ordinary, hundreds, mixed = generate(1500, scale=Restricted)
+        self.assertEqual(half_thousand, english.HalfPhrase(THOUSAND))
+        self.assertEqual(mixed, english.HalfPhrase(THOUSAND, ONE))
         self.assertEqual(ordinary.tail, five_hundred)
         self.assertEqual(realise(ordinary), "one thousand five hundred")
         self.assertEqual(realise(hundreds), "fifteen hundred")
-        for phrase in (ordinary, hundreds):
+        for phrase in (ordinary, hundreds, mixed):
             self.assertEqual(denote(phrase, scale=Restricted), 1500)
         self.assertEqual(Writer(scale=Restricted).yearlike(1500), "fifteen hundred")
 

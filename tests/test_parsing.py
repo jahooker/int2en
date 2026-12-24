@@ -52,6 +52,10 @@ assert 'numerals.japanese.parsing' not in sys.modules
         for n in (11, 1500, 2000, -1521):
             for phrase in english.generate(n):
                 for options in ({}, {"ordinal": True}, {"inverted": True}):
+                    if isinstance(phrase, english.HalfPhrase) and options.get("ordinal"):
+                        with self.assertRaises(ValueError):
+                            english.realise(phrase, **options)
+                        continue
                     text = english.realise(phrase, **options)
                     result, = parse_all(text, "en", **options)
                     self.assertEqual(result.lexical_tree, phrase)
@@ -61,7 +65,7 @@ assert 'numerals.japanese.parsing' not in sys.modules
             self.assertFalse(parse_all(text, "en"), text)
 
     def test_english_dozens(self):
-        for n in (12, 24, 144, 252, 1200, 18000):
+        for n in (6, 12, 24, 144, 252, 1200, 18000):
             for tree in decompositions(n, "en", context="things"):
                 result = analyse(tree, "en", context="things")
                 self.assertEqual(parse_all(result.text, "en"), (result,))
@@ -80,6 +84,26 @@ assert 'numerals.japanese.parsing' not in sys.modules
         ordinary, hundreds = decompositions(2000, "en")
         self.assertEqual(parse("two thousand", "en"), ordinary)
         self.assertEqual(parse("twenty hundred", "en"), hundreds)
+
+    def test_english_halves(self):
+        for n in (6, 500, 1500, 2500, 21500, 500_000, 2_500_000):
+            for inverted in (False, True):
+                result = analyse(n, "en", context="things", preference=english.prefer_halves,
+                                 inverted=inverted)
+                self.assertIn("half", result.lexemes)
+                self.assertEqual(parse_all(result.text, "en"), (result,))
+                self.assertEqual(parse(result.text, "en", context="things"), result.tree)
+                if n == 6:
+                    self.assertFalse(parse_all(result.text, "en", context="number"))
+                else:
+                    self.assertEqual(parse(result.text, "en", context="number"), result.tree)
+                    signed = analyse(-n, "en", preference=english.prefer_halves, inverted=inverted)
+                    self.assertEqual(signed.tree, Neg(result.tree))
+                    self.assertEqual(parse(signed.text, "en"), signed.tree)
+        for text in ("half", "a half", "half dozen", "half a six", "half a dozens",
+                     "half a dozen and one", "two a half thousand", "two and half a thousand",
+                     "two and a half thousandth", "two and a half dozen", "negative half a dozen"):
+            self.assertFalse(parse_all(text, "en"), text)
 
     def test_arithmetic_parser_excludes_sequential_year_readings(self):
         self.assertEqual(parse_all("nineteen oh one", "en"), ())

@@ -5,9 +5,9 @@ from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
 from .clitics import Ordinal
-from .lexicon import AND, DIGIT_WORDS, DOZEN, ONE, TENS_WORDS, Lexeme
+from .lexicon import A, AND, DIGIT_WORDS, DOZEN, HALF, ONE, TENS_WORDS, Lexeme
 from .syntax import (
-    LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound, UnsignedNumeral,
+    HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound, UnsignedNumeral,
 )
 
 
@@ -22,6 +22,7 @@ class Lineariser(Generic[T]):
     compound: Callable[[Lexeme, Optional[Lexeme]], tuple[T, ...]]
     negative: Callable[[Lexeme, tuple[T, ...]], tuple[T, ...]]
     headed: Callable[[tuple[T, ...], Lexeme, Optional[UnsignedNumeral]], tuple[T, ...]]
+    group: Callable[[tuple[T, ...], tuple[T, ...]], tuple[T, ...]] = lambda whole, ending: whole + ending
 
     def __call__(self, tree: LexicalTree, *, omit_initial_one: bool = False) -> tuple[T, ...]:
         match tree:
@@ -35,6 +36,10 @@ class Lineariser(Generic[T]):
                 return tuple(item for part in parts for item in self(part))
             case TensCompound(tens, units):
                 return self.compound(tens, units)
+            case HalfPhrase(head, whole):
+                ending = (HALF, A, head) if whole is None else (AND, A, HALF, head)
+                return self.group(() if whole is None else self(whole),
+                                  tuple(item for word in ending for item in self.word(word)))
             case NumeralPhrase(coefficient, head, tail):
                 omit = omit_initial_one and coefficient == ONE
                 prefix = self.headed(() if omit else self(coefficient), head, tail)
@@ -83,7 +88,7 @@ def inflect(lexemes: tuple[Lexeme, ...], *, ordinal: bool = False) -> tuple[Word
     forms = [WordForm(item, item.lemma) for item in lexemes]
     if ordinal:
         last = lexemes[-1]
-        if last == DOZEN:
+        if last == DOZEN or HALF in lexemes:
             raise ValueError("ordinal requires an ordinary English numeral")
         forms[-1] = WordForm(last, ordinal_form(last.lemma))
     return tuple(forms)

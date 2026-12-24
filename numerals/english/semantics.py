@@ -2,10 +2,10 @@
 
 from collections.abc import Mapping
 
-from ..expressions import Add, Atom, Expr, Mul, Neg, evaluate
+from ..expressions import Add, Atom, Expr, Half, Mul, Neg, evaluate
 from .lexicon import A, DIGIT_WORDS, DOZEN, TEEN_WORDS, TENS_WORDS, Lexeme
 from .scales import Scale, ShortScale, check_scale
-from .syntax import Cardinal, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound
+from .syntax import Cardinal, HalfPhrase, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound
 
 # Keep the shared decimal notation for a lexical atom such as ELEVEN.
 # This internal bracketing says nothing about its English constituents.
@@ -52,6 +52,14 @@ def interpret(phrase: Cardinal, *, scale: type[Scale] = ShortScale) -> Expr:
     return _interpret(phrase, units)
 
 
+def _unit(head: Lexeme, units: Mapping[Lexeme, int]) -> Atom:
+    if head == DOZEN:
+        return Atom(DOZEN_SIZE)
+    if head not in units:
+        raise ValueError(f"unknown scale head {head.lemma!r}")
+    return Atom(units[head])
+
+
 def _interpret(phrase: Cardinal, units: Mapping[Lexeme, int]) -> Expr:
     match phrase:
         case Lexeme():
@@ -60,13 +68,14 @@ def _interpret(phrase: Cardinal, units: Mapping[Lexeme, int]) -> Expr:
             return _MEANINGS[phrase]
         case TensCompound(tens, ones):
             return Add(_MEANINGS[tens], _MEANINGS[ones])
+        case HalfPhrase(head, whole):
+            unit = _unit(head, units)
+            if whole is None:
+                return Half(unit)
+            return Add(Mul(_interpret(whole, units), unit), Half(unit))
         case NumeralPhrase(coefficient, head, tail):
-            if head == DOZEN:
-                count = Atom(1) if coefficient == A else _interpret(coefficient, units)
-                return Mul(count, Atom(DOZEN_SIZE))
-            if head not in units:
-                raise ValueError(f"unknown scale head {head.lemma!r}")
-            product = Mul(_interpret(coefficient, units), Atom(units[head]))
+            count = Atom(1) if coefficient == A else _interpret(coefficient, units)
+            product = Mul(count, _unit(head, units))
             return product if tail is None else Add(product, _interpret(tail, units))
         case NegativePhrase(_, complement):
             return Neg(_interpret(complement, units))

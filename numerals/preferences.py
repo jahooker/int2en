@@ -4,7 +4,7 @@ from collections.abc import Callable, Iterable
 from itertools import chain
 from typing import Optional, TypeVar
 
-from .expressions import Add, Atom, Expr, Mul, Neg
+from .expressions import Add, Atom, Expr, Half, Mul, Neg
 
 Preference = Callable[[Expr], int]
 T = TypeVar("T")
@@ -34,6 +34,8 @@ def prefer_largest_unit(tree: Expr) -> int:
         tree = tree.operand
     if isinstance(tree, Add):
         tree = tree.left
+    if isinstance(tree, Half) and isinstance(tree.operand, Atom):
+        return tree.operand.value
     if isinstance(tree, Mul) and isinstance(tree.right, Atom):
         return tree.right.value
     return 1

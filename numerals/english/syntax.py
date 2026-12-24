@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from .lexicon import (
-    A, AND, CARDINAL_WORDS, DIGIT_WORDS, DOZEN, MINUS, NEGATIVE, OH, ONE, TENS_WORDS, ZERO, Lexeme,
+    A, AND, CARDINAL_WORDS, DIGIT_WORDS, DOZEN, HALF, MINUS, NEGATIVE, OH, ONE, TENS_WORDS, ZERO, Lexeme,
 )
 
 
@@ -20,6 +20,24 @@ class TensCompound:
     def __post_init__(self):
         if self.tens not in TENS_WORDS or self.units not in DIGIT_WORDS or self.units == ZERO:
             raise ValueError("a tens compound requires a tens word and a nonzero unit")
+
+
+def _require_head(head: Lexeme) -> None:
+    if not isinstance(head, Lexeme) or head in (*CARDINAL_WORDS, A, AND, HALF, NEGATIVE, MINUS, OH):
+        raise ValueError("expected a scale head")
+
+
+@dataclass(frozen=True)
+class HalfPhrase:
+    """A unit with an optional whole part, e.g. 'half a dozen' or 'two and a half thousand'."""
+
+    head: Lexeme
+    whole: Optional[UnsignedNumeral] = None
+
+    def __post_init__(self):
+        _require_head(self.head)
+        if self.whole is not None:
+            _require_positive(self.whole)
 
 
 @dataclass(frozen=True)
@@ -36,8 +54,7 @@ class NumeralPhrase:
         return cls(A if count == ONE else count, DOZEN)
 
     def __post_init__(self):
-        if not isinstance(self.head, Lexeme) or self.head in (*CARDINAL_WORDS, A, AND, NEGATIVE, MINUS, OH):
-            raise ValueError("expected a scale head")
+        _require_head(self.head)
         if self.head == DOZEN:
             if self.tail is not None:
                 raise ValueError("expected whole dozens")
@@ -48,13 +65,13 @@ class NumeralPhrase:
             _require_positive(self.tail)
 
 
-UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase
+UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase | HalfPhrase
 
 
 def _require_positive(part: UnsignedNumeral) -> None:
     if isinstance(part, Lexeme) and part in CARDINAL_WORDS and part != ZERO:
         return
-    if not isinstance(part, (TensCompound, NumeralPhrase)):
+    if not isinstance(part, (TensCompound, NumeralPhrase, HalfPhrase)):
         raise ValueError("expected a nonzero unsigned numeral")
 
 

@@ -1,7 +1,7 @@
 """English options for the multilingual command line."""
 
 from ..expressions import compose
-from .grammar import DIGIT_CONTEXTS, as_hundreds, prefer_dozens
+from .grammar import DIGIT_CONTEXTS, as_hundreds, prefer_dozens, prefer_halves
 from .semantics import EN
 
 
@@ -11,12 +11,15 @@ def contexts():
 
 def add_arguments(parser):
     group = parser.add_argument_group("English (-l en)")
+    preferences = group.add_mutually_exclusive_group()
     return (
         group.add_argument("--ordinal", action="store_true"),
         group.add_argument("--inverted", action="store_true", help="one and twenty"),
         group.add_argument("--hundreds", action="store_true", help="fifteen hundred"),
-        group.add_argument("--prefer-dozens", action="store_true",
-                           help="prefer a dozen to twelve with --context things"),
+        preferences.add_argument("--prefer-dozens", action="store_true",
+                                 help="prefer half a dozen and whole dozens with --context things"),
+        preferences.add_argument("--prefer-halves", action="store_true",
+                                 help="prefer readings such as two and a half thousand"),
     )
 
 
@@ -26,10 +29,12 @@ def _hundreds(raw: str):
 
 def configure(args):
     options = {"ordinal": args.ordinal, "inverted": args.inverted}
-    if args.prefer_dozens:
-        if args.parse or args.hundreds or args.context != "things":
-            raise ValueError("--prefer-dozens requires --context things without --parse or --hundreds")
-        options["preference"] = prefer_dozens
+    if args.prefer_dozens or args.prefer_halves:
+        if args.parse or args.hundreds or args.context in DIGIT_CONTEXTS or args.ordinal:
+            raise ValueError("these preferences require cardinal generation without --hundreds")
+        if args.prefer_dozens and args.context != "things":
+            raise ValueError("--prefer-dozens requires --context things")
+        options["preference"] = prefer_dozens if args.prefer_dozens else prefer_halves
     if args.context in DIGIT_CONTEXTS:
         if args.parse or args.hundreds:
             raise ValueError("digits, pairs and year require -l en without --parse or --hundreds")

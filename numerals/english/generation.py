@@ -8,7 +8,7 @@ from ..expressions import Expr, _integer
 from .lexicon import DOZEN, NEGATIVE, ONE, Lexeme
 from .scales import Scale, ShortScale
 from .semantics import DIGITS, DOZEN_SIZE, EN, TEENS, TENS, interpret, scale_heads
-from .syntax import Cardinal, NegativePhrase, NumeralPhrase, TensCompound, UnsignedNumeral
+from .syntax import Cardinal, HalfPhrase, NegativePhrase, NumeralPhrase, TensCompound, UnsignedNumeral
 
 Unit = tuple[int, str]
 ChooseUnit = Callable[[type[Scale], int], Unit]
@@ -96,13 +96,31 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
             if hundreds != ordinary:
                 yield hundreds
 
-    for phrase in unsigned(abs(n)):
-        yield NegativePhrase(marker, phrase) if n < 0 else phrase
+    def magnitudes(value: int) -> Iterator[UnsignedNumeral]:
+        yield from unsigned(value)
+        if not value or initial is not None:
+            return
 
-    # Only the whole count can be grouped into dozens, never a coefficient or tail.
-    if context == "things" and n > 0 and n % DOZEN_SIZE == 0:
-        for count in unsigned(n // DOZEN_SIZE):
-            yield NumeralPhrase.dozens(count)
+        # Group only the whole count, never a coefficient or tail.
+        if context == "things":
+            if 2 * value == DOZEN_SIZE:
+                yield HalfPhrase(DOZEN)
+            elif value % DOZEN_SIZE == 0:
+                for count in unsigned(value // DOZEN_SIZE):
+                    yield NumeralPhrase.dozens(count)
+
+        # Halves of thousands and larger units are ordinary cardinal alternatives.
+        if 2 * value < 1000:
+            return
+        if 2 * value in heads:
+            yield HalfPhrase(heads[2 * value])
+        unit = max(_choices(scale, heads, value), default=0)
+        if unit >= 1000 and 2 * (value % unit) == unit:
+            for whole in unsigned(value // unit):
+                yield HalfPhrase(heads[unit], whole)
+
+    for phrase in magnitudes(abs(n)):
+        yield NegativePhrase(marker, phrase) if n < 0 else phrase
 
 
 def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number") -> Iterator[Cardinal]:

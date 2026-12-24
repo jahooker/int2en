@@ -9,6 +9,9 @@ from numerals import (
     JA,
     Add,
     Atom,
+    Half,
+    Mul,
+    Neg,
     analyse,
     as_hundreds,
     compose,
@@ -35,6 +38,9 @@ class Decompositions(unittest.TestCase):
                 expected = [ordinary]
                 if 1000 <= n < 10_000:
                     expected.append(as_hundreds(ordinary))
+                if n == 1500:
+                    mixed = Add(Mul(Atom(1), Atom(1000)), Half(Atom(1000)))
+                    expected.append(mixed if sign == 1 else Neg(mixed))
                 self.assertEqual(list(decompositions(sign * n, "en")), expected)
 
     def test_spanish_inventory_changes_only_when_the_unit_is_used(self):
@@ -83,7 +89,7 @@ class Decompositions(unittest.TestCase):
 
 class Selection(unittest.TestCase):
     def test_default_is_lazy_and_ties_keep_the_first(self):
-        first, second = decompositions(1500, "en")
+        first, second = decompositions(1501, "en")
 
         def lazy():
             yield first
@@ -116,7 +122,7 @@ class Selection(unittest.TestCase):
         result = analyse(-1500, "en", preference=score)
         self.assertEqual(seen, list(decompositions(-1500, "en")))
         self.assertIs(result.tree, seen[-1])
-        self.assertEqual(result.lexical_tree.complement.head.lemma, "hundred")
+        self.assertEqual(result.text, "negative one and a half thousand")
 
     def test_fewest_lexemes_counts_conjunctions_and_compound_parts(self):
         score = prefer_fewest_lexemes("en")

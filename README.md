@@ -111,6 +111,7 @@ the grammar accepts, starting with its usual reading.
 ...     print(formula(tree), "→", spell(tree, "en"))
 (1 × 1000) + (5 × 100) → one thousand five hundred
 ((1 × 10) + 5) × 100 → fifteen hundred
+(1 × 1000) + (1000 ÷ 2) → one and a half thousand
 >>> [spell(t, "es") for t in decompositions(10**9, "es")]
 ['mil millones', 'un millardo']
 >>> [spell(t, "ja", kanji=True) for t in decompositions(1500, "ja")]
@@ -177,8 +178,8 @@ the admissible decompositions and preserves it. An incompatible tree raises `Val
 tell the writer which question you are answering.
 
 Use `context="things"` to count items. The grammar offers the ordinary
-cardinal first. For a positive multiple of twelve it also offers a
-grouping in dozens. The speaker can choose between them.
+cardinal first. The preference `prefer_dozens` selects *half a dozen*
+for six and whole dozens for positive multiples of twelve.
 
 ```pycon
 >>> from numerals import decompositions, english, prefer_dozens, spell
@@ -189,8 +190,8 @@ grouping in dozens. The speaker can choose between them.
 >>> spell(12, "en", context="things", preference=prefer_dozens)
 'a dozen'
 >>> grocer = english.Writer(preference=prefer_dozens)
->>> [grocer.spell(n, context="things") for n in (12, 13, 24)]
-['a dozen', 'thirteen', 'two dozen']
+>>> [grocer.spell(n, context="things") for n in (6, 12, 18, 24)]
+['half a dozen', 'a dozen', 'eighteen', 'two dozen']
 >>> grocer.spell(12)
 'twelve'
 
@@ -198,6 +199,50 @@ grouping in dozens. The speaker can choose between them.
 
 The [note on counting groups](docs/cardinal-and-collective-noun-constructions.md#when-would-you-say-a-dozen)
 discusses exact counts and estimates.
+
+### Express halves of scale units
+
+An ordinary cardinal can express halves of thousands and larger units.
+For example, *two and a half thousand* can answer “What’s half of five
+thousand?” The whole part and the half share the same unit. Use
+`prefer_halves` to favour this reading.
+
+```pycon
+>>> from numerals import Atom, Half, analyse, evaluate, formula, prefer_halves
+>>> spell(2500, "en")
+'two thousand five hundred'
+>>> result = analyse(2500, "en", preference=prefer_halves)
+>>> result.text, formula(result.tree)
+('two and a half thousand', '(2 × 1000) + (1000 ÷ 2)')
+>>> spell(500_000, "en", preference=prefer_halves)
+'half a million'
+>>> [spell(6, "en", context=c, preference=prefer_halves) for c in ("number", "things")]
+['six', 'half a dozen']
+>>> evaluate(Half(Atom(12)))
+6
+
+```
+
+The counting context also allows *half a dozen*. Years, digit groups
+and ordinals keep their whole-unit readings.
+
+`Half` operates on the unit, so all intermediate values remain integers.
+Evaluating a half with an odd operand raises `ValueError`.
+
+The syntax of `HalfPhrase` accepts any scale head. A scale supplies its
+value and the generator decides when to offer it. For example, you can
+build and interpret *half a hundred* even though the generator gives
+only *fifty* for 50.
+
+```pycon
+>>> from numerals.english import HalfPhrase, Lexeme
+>>> phrase = HalfPhrase(Lexeme("hundred"))
+>>> english.realise(phrase), english.denote(phrase)
+('half a hundred', 50)
+>>> english.realise(HalfPhrase(Lexeme("thousand"), whole=Lexeme("two")))
+'two and a half thousand'
+
+```
 
 ### Read English digit strings and years
 
@@ -308,12 +353,12 @@ by the grammar in default-first order. Each phrase has its own constituent
 structure. Use `english.interpret` to inspect its arithmetic interpretation.
 
 ```pycon
->>> ordinary, alternative = english.generate(1500)
+>>> ordinary, alternative, mixed = english.generate(1500)
 >>> alternative == hundreds
 True
->>> [english.realise(p) for p in (ordinary, alternative)]
-['one thousand five hundred', 'fifteen hundred']
->>> english.denote(ordinary) == english.denote(alternative)
+>>> [english.realise(p) for p in (ordinary, alternative, mixed)]
+['one thousand five hundred', 'fifteen hundred', 'one and a half thousand']
+>>> english.denote(ordinary) == english.denote(alternative) == english.denote(mixed)
 True
 >>> english.interpret(ordinary) == english.interpret(alternative)
 False
@@ -474,7 +519,8 @@ The CLI compares all three by default. Select one language for its extra options
 ```sh
 python3 -m numerals 11 1000 10000 -1_000_000
 python3 -m numerals -l en --hundreds 1500 1905
-python3 -m numerals -l en --context things --prefer-dozens 12 13 24
+python3 -m numerals -l en --context things --prefer-dozens 6 12 18 24
+python3 -m numerals -l en --prefer-halves --explain 2500 500000
 python3 -m numerals -l en --ordinal 5 12 21 201
 python3 -m numerals -l es --gender feminine 21 221 21000001
 python3 -m numerals -l es --millardo 1000000000
@@ -509,9 +555,9 @@ trees available to its grammar. Pass a chosen tree directly to `spell()`
 or `analyse()` to preserve it.
 
 ```pycon
->>> ordinary, hundreds = english.decompositions(1500)
->>> english.spell(ordinary), english.spell(hundreds)
-('one thousand five hundred', 'fifteen hundred')
+>>> ordinary, hundreds, mixed = english.decompositions(1500)
+>>> english.spell(ordinary), english.spell(hundreds), english.spell(mixed)
+('one thousand five hundred', 'fifteen hundred', 'one and a half thousand')
 
 ```
 
@@ -604,7 +650,7 @@ that calls 1,000 *grand* uses *grand* wherever that unit occurs.
 ...         return {100: "hundred", 1000: "grand"}
 >>> phrases = list(english.generate(1500, scale=Grand))
 >>> [(english.realise(p), english.denote(p, scale=Grand)) for p in phrases]
-[('one grand five hundred', 1500), ('fifteen hundred', 1500)]
+[('one grand five hundred', 1500), ('fifteen hundred', 1500), ('one and a half grand', 1500)]
 
 ```
 

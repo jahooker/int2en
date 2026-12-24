@@ -3,14 +3,14 @@
 from importlib import import_module
 from typing import TYPE_CHECKING
 
-from .lexicon import A, AND, DOZEN, MINUS, NEGATIVE, Lexeme
+from .lexicon import A, AND, DOZEN, HALF, MINUS, NEGATIVE, Lexeme
 
 if TYPE_CHECKING:
     from .generation import generate
     from .grammar import (
         DIGIT_NAMES, EnglishAnalysis, FewestLexemes, ReadingAnalysis, alternatives, as_hundreds,
-        decompositions, lexicalise, prefer_dozens, prefer_hundreds, prefer_sequence, prefer_year, readings,
-        year_readings,
+        decompositions, lexicalise, prefer_dozens, prefer_halves, prefer_hundreds, prefer_sequence,
+        prefer_year, readings, year_readings,
     )
     from .realisation import (
         Lineariser, WordForm, inflect, linearise, ordinal_form, orthography, realise, segments,
@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from .scales import LongScale, Scale, ShortScale
     from .semantics import DIGITS, EN, LEXICON, SCALE, TEENS, TENS, denote, interpret
     from .syntax import (
-        Cardinal, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound,
+        Cardinal, HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound,
         UnsignedNumeral,
     )
     from .writer import (
@@ -30,8 +30,8 @@ _EXPORTS = {
     "generation": ("generate",),
     "grammar": (
         "DIGIT_NAMES", "EnglishAnalysis", "FewestLexemes", "ReadingAnalysis", "alternatives",
-        "as_hundreds", "decompositions", "lexicalise", "prefer_dozens", "prefer_hundreds", "prefer_sequence",
-        "prefer_year", "readings", "year_readings",
+        "as_hundreds", "decompositions", "lexicalise", "prefer_dozens", "prefer_halves", "prefer_hundreds",
+        "prefer_sequence", "prefer_year", "readings", "year_readings",
     ),
     "realisation": (
         "Lineariser", "WordForm", "inflect", "linearise", "ordinal_form", "orthography", "realise",
@@ -40,7 +40,7 @@ _EXPORTS = {
     "scales": ("LongScale", "Scale", "ShortScale",),
     "semantics": ("DIGITS", "EN", "LEXICON", "SCALE", "TEENS", "TENS", "denote", "interpret",),
     "syntax": (
-        "Cardinal", "LexicalTree", "NegativePhrase", "NumeralPhrase", "SequencePhrase", "TensCompound",
+        "Cardinal", "HalfPhrase", "LexicalTree", "NegativePhrase", "NumeralPhrase", "SequencePhrase", "TensCompound",
         "UnsignedNumeral",
     ),
     "writer": (
@@ -49,7 +49,7 @@ _EXPORTS = {
     ),
 }
 _MODULES = {name: module for module, names in _EXPORTS.items() for name in names}
-__all__ = ["A", "AND", "DOZEN", "Lexeme", "MINUS", "NEGATIVE", *_MODULES]
+__all__ = ["A", "AND", "DOZEN", "HALF", "Lexeme", "MINUS", "NEGATIVE", *_MODULES]
 
 
 def __getattr__(name: str):
