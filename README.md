@@ -122,6 +122,9 @@ including negative numbers. For 2,000 the grammar licenses both *two
 thousand* and *twenty hundred*. The first is the default. A speaker can
 avoid the second without excluding it from the grammar.
 
+The design note on [cardinal and collective-noun constructions](docs/cardinal-and-collective-noun-constructions.md)
+explores why *ten hundred men* and *ten hundreds* answer different questions.
+
 Spanish offers both scale inventories when
 using *millardo* changes the tree. An explicit `millardo=True` or
 `millardo=False` restricts generation and parsing to that inventory.
