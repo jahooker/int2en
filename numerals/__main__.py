@@ -4,8 +4,9 @@ import argparse
 import re
 import sys
 
-from . import EN, analyse, as_hundreds, compose, evaluate, formula, parse_all
+from . import EN, analyse, as_hundreds, compose, evaluate, formula, parse_all, parse_all_readings
 from .japanese import CONTEXTS
+from .reading import describe
 
 
 def main():
@@ -39,8 +40,8 @@ def main():
     }
     preserve_digits = args.context in ("digits", "pairs", "year")
     if preserve_digits:
-        if args.language != "en" or args.parse or args.hundreds:
-            parser.error("digits, pairs and year require -l en without --parse or --hundreds")
+        if args.language != "en" or args.hundreds or args.ordinal or args.inverted:
+            parser.error("digits, pairs and year require -l en without --hundreds, --ordinal or --inverted")
         options["en"]["context"] = args.context
     elif args.context and not (args.context == "number" and args.language == "en"):
         options["ja"]["context"] = args.context
@@ -54,9 +55,10 @@ def main():
             parser.error("--hundreds is for generation only")
         # An absent switch must leave the corresponding reading available.
         filters = {k: v for k, v in options[args.language].items() if v}
+        lookup = parse_all_readings if preserve_digits else parse_all
         for text in args.numbers:
             try:
-                matches = parse_all(text, args.language, **filters)
+                matches = lookup(text, args.language, **filters)
             except ValueError as error:
                 parser.error(str(error))
             if not matches:
@@ -64,6 +66,9 @@ def main():
             if args.explain:
                 for result in matches:
                     print(f"{args.language}  {result.explain()}\n")
+            elif preserve_digits:
+                for result in matches:
+                    print(f"{result.digits} = {describe(result.reading)}")
             else:
                 for tree in dict.fromkeys(a.tree for a in matches):
                     print(f"{evaluate(tree)} = {formula(tree)}")

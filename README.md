@@ -244,8 +244,8 @@ The three contexts accept unsigned integers or nonempty strings of ASCII
 digits. Years take at most four digits. A padded year such as `"0012"`
 has only a grouped reading because a single cardinal would lose the zeros.
 `analyse` exposes `.reading`, `.digits` and `.lexical_tree` for these contexts.
-`digits()` recovers the input from a reading tree. Speech can leave the
-grouping ambiguous, so `parse` continues to recognise arithmetic numerals.
+`digits()` recovers the input from a reading tree. To go from words back
+to a reading tree, use [`parse_reading`](#parse-english-readings).
 
 ```sh
 python3 -m numerals -l en --context pairs 004405
@@ -444,6 +444,69 @@ numerals.parsing.ParseError: invalid es numeral for the requested grammar: 'uno 
 python3 -m numerals --parse -l es --explain "veintiún mil veintiuno"
 python3 -m numerals --parse -l ja --explain 十
 python3 -m numerals --parse -l ja --context age はたち 二十一歳
+```
+
+### Parse English readings
+
+`parse` always returns an arithmetic expression. Use `parse_reading` when
+you need the grouping of a digit string or year. It returns a `Reading`
+that you can pass straight to `digits`, `analyse` or `spell`.
+
+```pycon
+>>> from numerals import parse_reading, parse_all_readings
+>>> year = parse_reading("nineteen oh one", "en", context="year")
+>>> digits(year), spell(year, "en")
+('1901', 'nineteen oh one')
+>>> year.parts[1] == SequenceReading((DigitReading("0"), CardinalReading(Atom(1))))
+True
+>>> digits(parse_reading("twenty twelve", "en"))
+'2012'
+>>> digits(parse_reading("oh oh forty-four oh five", "en", context="pairs"))
+'004405'
+>>> [digits(parse_reading(s, "en", context="pairs")) for s in ("twenty one", "twenty-one")]
+['201', '21']
+
+```
+
+A hyphen joins the tens and units of one cardinal. A space in *twenty one*
+separates the groups 20 and 1. The parser looks up digit names and uses
+the English cardinal parser for larger groups. It then tries the forward
+grammar's groupings of the recovered digits and checks the full spelling.
+Whole cardinals keep their original arithmetic trees, including the
+distinction between *fifteen hundred* and *one thousand five hundred*.
+
+Without a context, `parse_all_readings` tries `number` (ordinary cardinals),
+`digits`, `pairs` and `year`. It returns one `ReadingAnalysis` per distinct
+tree. For *twenty twelve*, pairs and years give the same tree. For *oh oh
+one*, three different trees yield the same digits.
+
+```pycon
+>>> from numerals.reading import describe
+>>> for a in parse_all_readings("oh oh one", "en"):
+...     print(a.digits, describe(a.reading))
+001 ('0' ⧺ '0' ⧺ '1')
+001 (('0' ⧺ '0') ⧺ 1)
+001 ('0' ⧺ ('0' ⧺ 1))
+>>> describe(parse_reading("oh oh one", "en", context="year"))
+"('0' ⧺ ('0' ⧺ 1))"
+>>> parse_all_readings("twenty one", "en", context="year")
+()
+
+```
+
+`parse_reading` raises `AmbiguousNumeralError` with the alternatives in
+`.analyses` if several trees fit, or `ParseError` if none does. Even
+*twenty-one* can be a whole cardinal or a sequence containing a single
+pair. Supply a context to resolve the distinction. Use the arithmetic
+parser for ordinals and inverted word order.
+
+On the command line, `--parse` uses the arithmetic grammar by default.
+Select an English reading context to display the digits and grouping.
+
+```sh
+python3 -m numerals --parse -l en --context digits "oh oh one"
+python3 -m numerals --parse -l en --context pairs "twenty one" "twenty-one"
+python3 -m numerals --parse -l en --context year --explain "nineteen oh one" "twenty twelve"
 ```
 
 ### How the inverse grammar works
@@ -811,8 +874,9 @@ python3 -m doctest numerals/japanese/realisation.py
 
 [The shared tests](tests/test_numerals.py) check structural equality, meaning-preserving transformations, context-sensitive realisation and CLI behaviour. They also compare the first thousand integers with the English writer, the configurable Spanish converter and the Japanese place-value analysis.
 
-[The reading tests](tests/test_readings.py) check grouping, recovery of the original
-digits and speaker preferences across English year readings.
+[The reading tests](tests/test_readings.py) check grouping, ambiguous spellings,
+speaker preferences and round trips from English reading trees through words
+back to the original structure and digits.
 
 [The writer tests](tests/test_writers.py) check how preferences interact with
 the context of each utterance and with explicitly supplied trees.

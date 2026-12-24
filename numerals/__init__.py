@@ -19,7 +19,14 @@ from .expressions import (
     regroup,
 )
 from .japanese import JA
-from .parsing import AmbiguousNumeralError, ParseError, parse, parse_all
+from .parsing import (
+    AmbiguousNumeralError,
+    ParseError,
+    parse,
+    parse_all,
+    parse_all_readings,
+    parse_reading,
+)
 from .preferences import Preference, prefer_hundreds, prefer_largest_unit, select
 from .reading import CardinalReading, DigitReading, Reading, ReadingPreference, SequenceReading, digits
 from .spanish import ES, ES_MILLARDO
@@ -55,6 +62,8 @@ __all__ = [
     "japanese",
     "parse",
     "parse_all",
+    "parse_all_readings",
+    "parse_reading",
     "prefer_fewest_lexemes",
     "prefer_hundreds",
     "prefer_largest_unit",

@@ -444,7 +444,7 @@ class CommandLine(unittest.TestCase):
         for args in [("--kanji", "4"), ("-l", "en", "--gender", "feminine", "1"),
                      ("-l", "ja", "--context", "month", "30"), ("-1__000",),
                      ("-l", "ja", "--context", "pairs", "12"),
-                     ("-l", "en", "--context", "digits", "--parse", "one"),
+                     ("-l", "en", "--context", "digits", "--parse", "twelve"),
                      ("-l", "en", "--context", "year", "--hundreds", "1900")]:
             proc = self.cli(*args)
             self.assertEqual(proc.returncode, 2)

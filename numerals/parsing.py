@@ -11,18 +11,22 @@ from .analysis import Analysis
 from .expressions import Add, Atom, Expr, Mul, Neg
 from .japanese import CONTEXTS
 from .japanese.forms import readings
+from .reading import CardinalReading, Reading, SequenceReading
 
 
 class ParseError(ValueError):
-    """The requested grammar did not yield a unique arithmetic tree."""
+    """The requested grammar did not yield a unique tree."""
 
 
 class AmbiguousNumeralError(ParseError):
-    """The analyses disagree about the arithmetic structure."""
+    """The analyses disagree about the structure of the numeral."""
 
-    def __init__(self, analyses: tuple[Analysis, ...]):
+    def __init__(self, analyses: tuple[Analysis, ...] | tuple[english.ReadingAnalysis, ...]):
         self.analyses = analyses
-        super().__init__("multiple numeral trees, use parse_all() or specify the context")
+        lookup = "parse_all"
+        if analyses and isinstance(analyses[0], english.ReadingAnalysis):
+            lookup = "parse_all_readings"
+        super().__init__(f"multiple numeral trees, use {lookup}() or specify the context")
 
 
 # A lexical item denotes either a complete subtree (eleven, quinientas)
@@ -87,6 +91,8 @@ def _flags(value: Optional[bool], name: str) -> tuple[bool, ...]:
 _EN: dict[str, Token] = {lexeme.lemma: t for t, lexeme in english.LEXICON.items()}
 _EN.update({head.lemma: unit for unit, head in english.SCALE.items()})
 _ORDINALS = {english.ordinal_form(word): word for word in _EN}
+_DIGIT_NAMES = {name.lemma: digit for digit, name in english.DIGIT_NAMES.items()}
+_SEQUENCE_CONTEXTS = ("digits", "pairs", "year")
 
 
 def _english(text: str, *, ordinal: Optional[bool] = None,
@@ -116,6 +122,42 @@ def _english(text: str, *, ordinal: Optional[bool] = None,
         if tree is not None:
             yield from _match(text, english, Neg(tree) if negative else tree,
                               ordinal=is_ordinal, inverted=order)
+
+
+def _sequence_digits(text: str) -> Optional[str]:
+    """Read each word as a digit name or a two-digit cardinal, keeping hyphens."""
+    parts = []
+    for word in text.split():
+        if word in _DIGIT_NAMES:
+            parts.append(_DIGIT_NAMES[word])
+        else:
+            cardinal = next(_english(word, ordinal=False, inverted=False), None)
+            if cardinal is None or not 10 <= cardinal.value < 100:
+                return None
+            parts.append(str(cardinal.value))
+    return "".join(parts)
+
+
+def _english_readings(text: str, context: Optional[str]) -> Iterator[Reading]:
+    if context in (None, "number", "year"):
+        for result in _english(text, ordinal=False, inverted=False):
+            if context != "year" or 0 <= result.value < 10_000:
+                yield CardinalReading(result.tree)
+    if context == "number":
+        return
+
+    # The words determine the notation, but not necessarily the group boundaries.
+    # Ask the forward grammar for each alignment and check the complete spelling.
+    source = _sequence_digits(text)
+    if not source:
+        return
+    contexts = _SEQUENCE_CONTEXTS if context is None else (context,)
+    for name in contexts:
+        if name == "year" and len(source) > 4:
+            continue
+        for reading in english.readings(source, context=name):
+            if isinstance(reading, SequenceReading):
+                yield reading
 
 
 def _spanish_forms() -> dict[str, Token]:
@@ -194,16 +236,20 @@ def _japanese(text: str, *, context: Optional[str] = None,
 _PARSERS = {"en": _english, "es": _spanish, "ja": _japanese}
 
 
+def _normalise(text: str) -> str:
+    if not isinstance(text, str):
+        raise TypeError("expected a numeral string")
+    return " ".join(normalize("NFC", text.lower()).split())
+
+
 def parse_all(text: str, language: str, **options) -> tuple[Analysis, ...]:
     """Return all distinct complete analyses, or () for an invalid numeral.
 
     Omitted grammatical options are inferred. Explicit ones restrict the search.
     """
-    if not isinstance(text, str):
-        raise TypeError("expected a numeral string")
+    text = _normalise(text)
     if language not in _PARSERS:
         raise ValueError("language must be en, es or ja")
-    text = " ".join(normalize("NFC", text.lower()).split())
     return tuple(dict.fromkeys(_PARSERS[language](text, **options)))
 
 
@@ -216,3 +262,29 @@ def parse(text: str, language: str, **options) -> Expr:
     if any(a.tree != tree for a in analyses):
         raise AmbiguousNumeralError(analyses)
     return tree
+
+
+def parse_all_readings(text: str, language: str, *,
+                       context: Optional[str] = None) -> tuple[english.ReadingAnalysis, ...]:
+    """Return distinct English reading analyses, inferring the context if omitted."""
+    text = _normalise(text)
+    if language != "en":
+        raise ValueError("structured readings are currently available only for English")
+    if context is not None:
+        if not isinstance(context, str):
+            raise TypeError("context must be a string")
+        if context not in ("number", *_SEQUENCE_CONTEXTS):
+            raise ValueError(f"unknown English context {context!r}")
+    candidates = dict.fromkeys(_english_readings(text, context))
+    results = (english.analyse(reading) for reading in candidates)
+    return tuple(result for result in results if result.text == text)
+
+
+def parse_reading(text: str, language: str, *, context: Optional[str] = None) -> Reading:
+    """Require one reading tree, even when distinct groupings give the same digits."""
+    analyses = parse_all_readings(text, language, context=context)
+    if not analyses:
+        raise ParseError(f"invalid {language} reading for the requested grammar: {text!r}")
+    if len(analyses) > 1:
+        raise AmbiguousNumeralError(analyses)
+    return analyses[0].reading

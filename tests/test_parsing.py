@@ -283,8 +283,24 @@ class CommandLine(unittest.TestCase):
         self.assertIn("じゅう", proc.stdout)
         self.assertIn("とお", proc.stdout)
 
+    def test_reading_contexts(self):
+        proc = self.cli("-l", "en", "--context", "digits", "oh oh one")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.strip(), "001 = ('0' ⧺ '0' ⧺ '1')")
+        proc = self.cli("-l", "en", "--context", "pairs", "twenty one", "twenty-one")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.splitlines(), ["201 = (2 × 10 ⧺ 1)", "21 = ((2 × 10) + 1)"])
+        proc = self.cli("-l", "en", "--context", "year", "--explain", "nineteen oh one")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertIn("1901 = ", proc.stdout)
+        self.assertIn("('0' ⧺ 1)", proc.stdout)
+        self.assertIn("Lexemes  nineteen + oh + one", proc.stdout)
+
     def test_cli_errors(self):
         for args in [("one",), ("-l", "en", "--hundreds", "one"),
+                     ("-l", "en", "twenty twelve"),
+                     ("-l", "en", "--context", "year", "--ordinal", "first"),
+                     ("-l", "en", "--context", "pairs", "--inverted", "one and twenty"),
                      ("-l", "es", "uno mil"), ("-l", "ja", "--context", "hour", "十")]:
             proc = self.cli(*args)
             self.assertEqual(proc.returncode, 2)

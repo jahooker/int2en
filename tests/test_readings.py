@@ -6,10 +6,12 @@ from itertools import product
 from numerals import (
     EN,
     Add,
+    AmbiguousNumeralError,
     Atom,
     CardinalReading,
     DigitReading,
     Neg,
+    ParseError,
     ReadingAnalysis,
     SequenceReading,
     analyse,
@@ -17,7 +19,10 @@ from numerals import (
     decompositions,
     digits,
     english,
+    parse,
     parse_all,
+    parse_all_readings,
+    parse_reading,
     prefer_hundreds,
     prefer_sequence,
     prefer_year,
@@ -72,7 +77,10 @@ class DecimalReadings(unittest.TestCase):
                     self.assertTrue(choices)
                     for choice in choices:
                         self.assertEqual(digits(choice), text)
-                        self.assertEqual(analyse(choice, "en").reading, choice)
+                        result = analyse(choice, "en")
+                        self.assertEqual(result.reading, choice)
+                        self.assertIn(result, parse_all_readings(result.text, "en"))
+                        self.assertEqual(parse_reading(result.text, "en", context=context), choice)
 
     def test_invalid_sources(self):
         for source in ("", " 1", "-1", "+1", "１２", "1.0", "1_2"):
@@ -111,6 +119,81 @@ class DecimalReadings(unittest.TestCase):
     def test_arithmetic_parser_is_unchanged(self):
         self.assertFalse(list(parse_all("nineteen oh one", "en")))
         self.assertFalse(list(parse_all("twenty twelve", "en")))
+        self.assertFalse(parse_all("twenty one", "en"))
+        self.assertEqual(parse("twenty-one", "en"), compose(21, EN))
+
+
+class ReadingParser(unittest.TestCase):
+    def test_shared_year_and_pair_trees_appear_once(self):
+        for words, source in [("  NINETEEN  oh\nOne ", "1901"), ("twenty twelve", "2012")]:
+            expected = analyse(source, "en", context="pairs")
+            self.assertEqual(parse_all_readings(words, "en"), (expected,))
+            self.assertEqual(parse_reading(words, "en"), expected.reading)
+            for context in ("year", "pairs"):
+                self.assertEqual(parse_reading(words, "en", context=context), expected.reading)
+
+    def test_hyphens_and_padding(self):
+        for words, source in [("twenty one", "201"), ("twenty-one", "21"),
+                              ("oh oh forty-four oh five", "004405"), ("oh oh oh", "000")]:
+            reading = parse_reading(words, "en", context="pairs")
+            self.assertEqual(digits(reading), source)
+            self.assertEqual(spell(reading, "en"), words)
+        self.assertEqual(parse_reading("zero", "en"), CardinalReading(Atom(0)))
+        self.assertEqual(parse_reading("oh", "en"), SequenceReading((DigitReading("0"),)))
+
+    def test_same_digits_different_boundaries(self):
+        # 0 | 0 | 1, 00 | 1 and 0 | 01 all sound alike.
+        words = "oh oh one"
+        choices = parse_all_readings(words, "en")
+        self.assertEqual(len(choices), 3)
+        self.assertEqual({a.digits for a in choices}, {"001"})
+        with self.assertRaises(AmbiguousNumeralError) as caught:
+            parse_reading(words, "en")
+        self.assertEqual(caught.exception.analyses, choices)
+        for context in ("digits", "pairs", "year"):
+            expected = analyse("001", "en", context=context)
+            self.assertIn(expected, choices)
+            self.assertEqual(parse_reading(words, "en", context=context), expected.reading)
+
+    def test_cardinal_and_single_group_are_distinct(self):
+        cardinal = CardinalReading(compose(21, EN))
+        self.assertEqual({a.reading for a in parse_all_readings("twenty-one", "en")},
+                         {cardinal, SequenceReading((cardinal,))})
+        self.assertEqual(parse_reading("twenty-one", "en", context="number"), cardinal)
+        self.assertEqual(parse_reading("negative one", "en"), CardinalReading(Neg(Atom(1))))
+
+    def test_every_year_construction_including_non_default_choices(self):
+        for source in ("0", "0012", "101", "1900", "1901", "2000", "2012", "9999"):
+            for reading in readings(source, "en", context="year"):
+                words = spell(reading, "en")
+                self.assertEqual(parse_reading(words, "en", context="year"), reading)
+
+    def test_reject_unlicensed_phrases_and_alignments(self):
+        for context, phrases in [
+            (None, ["", "  ", "2012", "oh-zero", "twenty--one", "one and twenty",
+                    "twenty-first", "negative oh one", "nineteen zero one", "oh cats"]),
+            ("number", ["twenty twelve", "oh"]),
+            ("digits", ["zero", "twelve", "oh twenty-one"]),
+            ("pairs", ["zero", "one two", "one oh one", "one hundred", "one twelve"]),
+            ("year", ["oh", "twenty one", "negative one", "ten thousand",
+                      "oh oh oh oh oh", "twenty twelve three"]),
+        ]:
+            for words in phrases:
+                with self.subTest(words=words, context=context):
+                    self.assertEqual(parse_all_readings(words, "en", context=context), ())
+                    with self.assertRaises(ParseError):
+                        parse_reading(words, "en", context=context)
+
+    def test_invalid_arguments(self):
+        with self.assertRaises(TypeError):
+            parse_reading(1, "en")
+        with self.assertRaises(TypeError):
+            parse_all_readings("", "en", context=False)
+        with self.assertRaises(ValueError):
+            parse_all_readings("", "en", context="age")
+        for language in ("es", "ja", "fr"):
+            with self.assertRaises(ValueError):
+                parse_reading("one", language)
 
 
 class Years(unittest.TestCase):
