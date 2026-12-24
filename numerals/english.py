@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
 from clitics import Ordinal
-from scales import ShortScale
+from .scales import ShortScale
 from suffixes import teen, ty
 
 from .analysis import Analysis, check_magnitude, prepare

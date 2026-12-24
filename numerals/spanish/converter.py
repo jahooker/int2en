@@ -2,7 +2,7 @@
 
 from typing import ClassVar
 
-from scales import Scale as BaseScale
+from ..scales import Scale as BaseScale
 
 from .lexicon import (
     PL,

@@ -12,7 +12,7 @@ from numerals import (
 )
 from numerals.expressions import compose_by
 from numerals.reading import bunches as _bunches, digit_reading, grouped_reading
-from scales import LongScale, Scale, ShortScale
+from numerals.scales import LongScale, Scale, ShortScale
 
 NumType = int
 Vocabularies = dict[Expr, dict[int, english.Lexeme]]

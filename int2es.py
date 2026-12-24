@@ -1,6 +1,6 @@
 """Compatibility interface for the Spanish numeral converter."""
 
-from scales import Scale as BaseScale
+from numerals.scales import Scale as BaseScale
 from numerals.spanish.converter import Scale, demo, int2es
 from numerals.spanish.lexicon import (
     PL,
