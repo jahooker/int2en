@@ -7,10 +7,10 @@ from dataclasses import dataclass
 from functools import partial
 from typing import Optional
 
-from int2es import (
+from .converter import Scale
+from .lexicon import (
     PL,
     SG,
-    Scale,
     _0_to_9,
     _10_to_19,
     _20_to_29,
@@ -19,9 +19,9 @@ from int2es import (
     tens,
 )
 
-from .analysis import Analysis, check_magnitude, prepare
-from .expressions import Add, Atom, Expr, Mul, Neg, compose
-from .preferences import Preference
+from ..analysis import Analysis, check_magnitude, prepare
+from ..expressions import Add, Atom, Expr, Mul, Neg, compose
+from ..preferences import Preference
 
 
 @dataclass(frozen=True)

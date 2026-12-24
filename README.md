@@ -606,7 +606,7 @@ integer into digits.
 
 ### Spanish
 
-[int2es()](int2es.py) returns Spanish cardinal numbers. Compare how *uno*
+[int2es()](numerals/spanish/converter.py) returns Spanish cardinal numbers. Compare how *uno*
 changes before *mil* and *millones*, and how *cien* becomes *ciento* when
 followed by more digits in the same hundred.
 
@@ -668,7 +668,7 @@ context and explains how to inspect the derivation in Python.
 - [Expressions](numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. `Neg` scopes over the whole magnitude. Zero remainders are omitted. The coefficient one survives until lexicalisation.
 - [Analysis](numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. Only Japanese provides both a spelling and a pronunciation.
 - [English](numerals/english.py) supplies the vocabulary, lexical trees, linearisation and [ordinal rules](clitics.py) for both interfaces. [Writer](int2en.py) configures the [scale](scales.py) and how the parts are joined. The British grammar in `numerals` uses the short scale and inserts *and* before an additive remainder below 100. It supports inverted order for cardinals.
-- [Spanish](numerals/spanish.py) reuses the [Spanish lexicon](int2es.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` to compose a tree with that unit, or pass `millardo=True` when spelling an integer.
+- [Spanish](numerals/spanish/grammar.py) reuses the [Spanish lexicon](numerals/spanish/lexicon.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` to compose a tree with that unit, or pass `millardo=True` when spelling an integer.
 - [Japanese](numerals/japanese.py) translates arithmetic nodes directly to [Place](int2ja/int2ja.py) and shares its lexical trees, linearisation and [sound rules](docs/japanese.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
 
 The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. Generation and parsing cover complete signed integer expressions in these grammars. The parser does not extract numbers from running prose or accept arbitrary dialectal variants. The existing converters and [decimal decomposition experiments](experiments/decompose10.py) can be used independently.

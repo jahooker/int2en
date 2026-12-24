@@ -5,7 +5,7 @@ structure through a second stage of realisation.
 
 ## What would the type parameter represent?
 
-The [English](../numerals/english.py), [Spanish](../numerals/spanish.py) and
+The [English](../numerals/english.py), [Spanish](../numerals/spanish/grammar.py) and
 [Japanese](../int2ja/int2ja.py) grammars each define a lexical tree. In all
 three, the type of a constituent tells us how its parts are related, and
 the leaves are lexemes. Could we vary the type of the leaves while keeping
