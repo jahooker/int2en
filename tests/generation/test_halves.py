@@ -6,8 +6,10 @@ from numerals import (
     EN, Add, Atom, CardinalReading, Half, Mul, Neg, analyse, compose, decompositions, english,
     evaluate, formula, prefer_dozens, prefer_halves, prefer_hundreds, readings, regroup, spell,
 )
-from numerals.english import HalfPhrase, Lexeme, Writer, denote, interpret, realise
-from numerals.english.lexicon import A, AND, DOZEN, HALF, HUNDRED, SIX, THOUSAND, TWO, ZERO
+from numerals.english import (
+    HalfPhrase, Lexeme, NumeralPhrase, PostposedHalfPhrase, Writer, denote, interpret, realise,
+)
+from numerals.english.lexicon import A, AND, DOZEN, HALF, HUNDRED, ONE, SIX, THOUSAND, TWO, ZERO
 
 
 class Halving(unittest.TestCase):
@@ -64,6 +66,29 @@ class Halving(unittest.TestCase):
         self.assertEqual(spell(6, "en", ordinal=True), "sixth")
         with self.assertRaises(ValueError):
             realise(result.lexical_tree, ordinal=True)
+
+    def test_two_phrases_for_one_and_a_half_dozen(self):
+        ordinary, postposed, mixed = english.generate(18, context="things")
+        self.assertEqual(ordinary, Lexeme("eighteen"))
+        self.assertEqual(postposed, PostposedHalfPhrase(NumeralPhrase(A, DOZEN)))
+        self.assertEqual(mixed, HalfPhrase(DOZEN, ONE))
+        self.assertEqual(english.linearise(postposed), (A, DOZEN, AND, A, HALF))
+        self.assertEqual(english.linearise(mixed), (ONE, AND, A, HALF, DOZEN))
+        tree = Add(Mul(Atom(1), Atom(12)), Half(Atom(12)))
+        self.assertEqual(interpret(postposed), tree)
+        self.assertEqual(interpret(mixed), tree)
+        self.assertEqual(english.lexicalise(tree), postposed)
+        self.assertEqual(list(decompositions(18, "en", context="things")), [compose(18, EN), tree])
+        self.assertEqual(spell(18, "en", context="things"), "eighteen")
+        self.assertEqual(spell(18, "en", preference=prefer_dozens), "eighteen")
+        writer = Writer(preference=prefer_dozens, two_part_strategy=Writer.tens_first)
+        self.assertEqual(writer.analyse(18, context="things").lexical_tree, postposed)
+        self.assertEqual(writer.realise(postposed), "a dozen and a half")
+        self.assertEqual(writer.realise(mixed), "one and a half dozen")
+        with self.assertRaises(ValueError):
+            writer.spell(tree, context="number")
+        with self.assertRaises(ValueError):
+            PostposedHalfPhrase(NumeralPhrase(ONE, HUNDRED, TWO))
 
     def test_whole_and_half_share_the_head(self):
         phrase = HalfPhrase(THOUSAND, TWO)

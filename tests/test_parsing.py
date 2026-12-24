@@ -65,7 +65,7 @@ assert 'numerals.japanese.parsing' not in sys.modules
             self.assertFalse(parse_all(text, "en"), text)
 
     def test_english_dozens(self):
-        for n in (6, 12, 24, 144, 252, 1200, 18000):
+        for n in (6, 12, 18, 24, 144, 252, 1200, 18000):
             for tree in decompositions(n, "en", context="things"):
                 result = analyse(tree, "en", context="things")
                 self.assertEqual(parse_all(result.text, "en"), (result,))
@@ -78,6 +78,23 @@ assert 'numerals.japanese.parsing' not in sys.modules
         self.assertFalse(parse_all("a dozen", "en", context="number"))
         for text in ("a", "a hundred", "dozen", "two dozens", "zero dozen", "negative a dozen",
                      "a dozen and one", "a dozenth", "a dozen dozen", "twenty dozen three"):
+            self.assertFalse(parse_all(text, "en"), text)
+
+    def test_dozen_and_a_half_preserves_the_position_of_half(self):
+        texts = ("a dozen and a half", "one and a half dozen")
+        phrases = []
+        for text in texts:
+            result, = parse_all(text, "en")
+            self.assertEqual(result.value, 18)
+            self.assertEqual(result.tree, parse(text, "en", context="things"))
+            self.assertEqual(english.realise(result.lexical_tree), text)
+            self.assertFalse(parse_all(text, "en", context="number"))
+            self.assertFalse(parse_all(text, "en", ordinal=True))
+            phrases.append(result.lexical_tree)
+        self.assertNotEqual(*phrases)
+        self.assertEqual(parse(texts[0], "en"), parse(texts[1], "en"))
+        for text in ("a dozen a half", "a dozen and half", "one a half dozen",
+                     "a dozen and a half dozen", "negative a dozen and a half"):
             self.assertFalse(parse_all(text, "en"), text)
 
     def test_english_twenty_hundred(self):

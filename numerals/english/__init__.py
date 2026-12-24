@@ -18,8 +18,8 @@ if TYPE_CHECKING:
     from .scales import LongScale, Scale, ShortScale
     from .semantics import DIGITS, EN, LEXICON, SCALE, TEENS, TENS, denote, interpret
     from .syntax import (
-        Cardinal, HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound,
-        UnsignedNumeral,
+        Cardinal, HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, PostposedHalfPhrase,
+        SequencePhrase, TensCompound, UnsignedNumeral,
     )
     from .writer import (
         Writer, analyse, asyndeton, minus, negative, nwise_from_back, polysyndeton, spell, syndeton,
@@ -40,8 +40,8 @@ _EXPORTS = {
     "scales": ("LongScale", "Scale", "ShortScale",),
     "semantics": ("DIGITS", "EN", "LEXICON", "SCALE", "TEENS", "TENS", "denote", "interpret",),
     "syntax": (
-        "Cardinal", "HalfPhrase", "LexicalTree", "NegativePhrase", "NumeralPhrase", "SequencePhrase", "TensCompound",
-        "UnsignedNumeral",
+        "Cardinal", "HalfPhrase", "LexicalTree", "NegativePhrase", "NumeralPhrase", "PostposedHalfPhrase",
+        "SequencePhrase", "TensCompound", "UnsignedNumeral",
     ),
     "writer": (
         "Writer", "analyse", "asyndeton", "minus", "negative", "nwise_from_back", "polysyndeton",

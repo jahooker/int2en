@@ -7,7 +7,8 @@ from typing import Generic, Optional, TypeVar
 from .clitics import Ordinal
 from .lexicon import A, AND, DIGIT_WORDS, DOZEN, HALF, ONE, TENS_WORDS, Lexeme
 from .syntax import (
-    HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound, UnsignedNumeral,
+    HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, SequencePhrase,
+    TensCompound, UnsignedNumeral,
 )
 
 
@@ -36,6 +37,8 @@ class Lineariser(Generic[T]):
                 return tuple(item for part in parts for item in self(part))
             case TensCompound(tens, units):
                 return self.compound(tens, units)
+            case PostposedHalfPhrase(whole):
+                return self.group(self(whole), (*self.word(AND), *self.word(A), *self.word(HALF)))
             case HalfPhrase(head, whole):
                 ending = (HALF, A, head) if whole is None else (AND, A, HALF, head)
                 return self.group(() if whole is None else self(whole),

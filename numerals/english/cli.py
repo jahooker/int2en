@@ -17,7 +17,7 @@ def add_arguments(parser):
         group.add_argument("--inverted", action="store_true", help="one and twenty"),
         group.add_argument("--hundreds", action="store_true", help="fifteen hundred"),
         preferences.add_argument("--prefer-dozens", action="store_true",
-                                 help="prefer half a dozen and whole dozens with --context things"),
+                                 help="prefer readings in dozens with --context things"),
         preferences.add_argument("--prefer-halves", action="store_true",
                                  help="prefer readings such as two and a half thousand"),
     )

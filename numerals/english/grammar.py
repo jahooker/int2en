@@ -21,11 +21,12 @@ from ..reading import (
     grouped_reading,
 )
 from .generation import analyses
-from .lexicon import DOZEN, NEGATIVE, OH, Lexeme
+from .lexicon import DOZEN, NEGATIVE, OH, ONE, Lexeme
 from .realisation import linearise
 from .semantics import DIGITS, DOZEN_SIZE, EN, LEXICON, SCALE
 from .syntax import (
-    HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound, UnsignedNumeral,
+    HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, SequencePhrase,
+    TensCompound, UnsignedNumeral,
 )
 
 
@@ -69,7 +70,7 @@ def prefer_hundreds(tree: Expr) -> int:
 
 
 def prefer_dozens(tree: Expr) -> int:
-    """Favour half a dozen or whole dozens when the context allows it."""
+    """Favour readings in dozens, including half a dozen and a dozen and a half."""
     return int(in_dozens(tree))
 
 
@@ -156,8 +157,13 @@ def prefer_year(reading: Reading) -> int:
 
 
 def in_dozens(tree: int | Expr) -> bool:
-    return ((isinstance(tree, Mul) and tree.right == Atom(DOZEN_SIZE))
-            or (isinstance(tree, Half) and tree.operand == Atom(DOZEN_SIZE)))
+    match tree:
+        case Mul(_, Atom(unit)) | Half(Atom(unit)):
+            return unit == DOZEN_SIZE
+        case Add(Mul(_, Atom(unit)), Half(Atom(other))):
+            return unit == other == DOZEN_SIZE
+        case _:
+            return False
 
 
 def lexicalise(tree: Expr | Reading, *, scale: Mapping[int, Lexeme] = SCALE,
@@ -195,6 +201,8 @@ def _magnitude(tree: Expr, scale: Mapping[int, Lexeme]) -> UnsignedNumeral:
         case Add(Mul(q, Atom(unit)), Half(Atom(other))):
             if unit != other:
                 raise ValueError("the whole and half must share a unit")
+            if unit == DOZEN_SIZE and q == Atom(1):
+                return PostposedHalfPhrase(NumeralPhrase.dozens(ONE))
             return HalfPhrase(_half_head(unit, scale), _magnitude(q, scale))
         case Add(Mul(_, Atom(10)) as tens, ones):
             return TensCompound(LEXICON[tens], LEXICON[ones])

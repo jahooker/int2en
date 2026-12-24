@@ -11,7 +11,9 @@ from .grammar import EnglishAnalysis
 from .lexicon import A, AND, CARDINAL_WORDS, DOZEN, HALF, NEGATIVE, Lexeme
 from .realisation import ordinal_form, render
 from .semantics import SCALE, interpret
-from .syntax import HalfPhrase, NegativePhrase, NumeralPhrase, TensCompound, UnsignedNumeral
+from .syntax import (
+    HalfPhrase, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, TensCompound, UnsignedNumeral,
+)
 
 _CARDINALS = (*CARDINAL_WORDS, *SCALE.values())
 _FORMS = {word.lemma: word for word in (*_CARDINALS, A, DOZEN, HALF)}
@@ -42,6 +44,8 @@ def _magnitude(words: list[Lexeme], inverted: bool) -> UnsignedNumeral:
     match words:
         case [half, article, head] if (half, article) == (HALF, A):
             return HalfPhrase(head)
+        case [*coefficient, head, article, half] if (article, half) == (A, HALF):
+            return PostposedHalfPhrase(NumeralPhrase(_phrase(coefficient, inverted), head))
         case [*whole, article, half, head] if (article, half) == (A, HALF):
             return HalfPhrase(head, _phrase(whole, inverted))
         case [*coefficient, head] if head == DOZEN:

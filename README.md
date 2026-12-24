@@ -179,7 +179,8 @@ tell the writer which question you are answering.
 
 Use `context="things"` to count items. The grammar offers the ordinary
 cardinal first. The preference `prefer_dozens` selects *half a dozen*
-for six and whole dozens for positive multiples of twelve.
+for six, *a dozen and a half* for eighteen and whole dozens for positive
+multiples of twelve.
 
 ```pycon
 >>> from numerals import decompositions, english, prefer_dozens, spell
@@ -191,9 +192,22 @@ for six and whole dozens for positive multiples of twelve.
 'a dozen'
 >>> grocer = english.Writer(preference=prefer_dozens)
 >>> [grocer.spell(n, context="things") for n in (6, 12, 18, 24)]
-['half a dozen', 'a dozen', 'eighteen', 'two dozen']
+['half a dozen', 'a dozen', 'a dozen and a half', 'two dozen']
 >>> grocer.spell(12)
 'twelve'
+
+```
+
+For 18, the speaker can also say *one and a half dozen*. Both ways of
+counting in dozens share an arithmetic tree. Use `english.generate` to
+see the distinct phrases.
+
+```pycon
+>>> ordinary, postposed, mixed = english.generate(18, context="things")
+>>> [english.realise(p) for p in (ordinary, postposed, mixed)]
+['eighteen', 'a dozen and a half', 'one and a half dozen']
+>>> english.interpret(postposed) == english.interpret(mixed)
+True
 
 ```
 

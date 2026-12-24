@@ -121,6 +121,21 @@ True
 
 ```
 
+In *a dozen and a half*, the final half takes its unit from *a dozen*.
+In *one and a half dozen*, the whole and the half both precede *dozen*.
+Use the lexical tree to recover the original wording.
+
+```pycon
+>>> order, = parse_all("one and a half dozen", "en")
+>>> order.tree == parse("a dozen and a half", "en")
+True
+>>> formula(order.tree)
+'(1 × 12) + (12 ÷ 2)'
+>>> spell(order.tree, "en"), english.realise(order.lexical_tree)
+('a dozen and a half', 'one and a half dozen')
+
+```
+
 For *half a dozen* the parser recovers a single halving operation.
 In *two and a half thousand*, *thousand* occurs once in the phrase
 and supplies the unit for both parts of the arithmetic expression.

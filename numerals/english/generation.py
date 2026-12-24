@@ -8,10 +8,13 @@ from ..expressions import Expr, _integer
 from .lexicon import DOZEN, NEGATIVE, ONE, Lexeme
 from .scales import Scale, ShortScale
 from .semantics import DIGITS, DOZEN_SIZE, EN, TEENS, TENS, interpret, scale_heads
-from .syntax import Cardinal, HalfPhrase, NegativePhrase, NumeralPhrase, TensCompound, UnsignedNumeral
+from .syntax import (
+    Cardinal, HalfPhrase, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, TensCompound, UnsignedNumeral,
+)
 
 Unit = tuple[int, str]
 ChooseUnit = Callable[[type[Scale], int], Unit]
+_DOZEN_AND_A_HALF = DOZEN_SIZE + DOZEN_SIZE // 2
 
 
 class MissingUnit(ValueError):
@@ -105,6 +108,8 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
         if context == "things":
             if 2 * value == DOZEN_SIZE:
                 yield HalfPhrase(DOZEN)
+            elif value == _DOZEN_AND_A_HALF:
+                yield PostposedHalfPhrase(NumeralPhrase.dozens(ONE))
             elif value % DOZEN_SIZE == 0:
                 for count in unsigned(value // DOZEN_SIZE):
                     yield NumeralPhrase.dozens(count)
@@ -126,9 +131,12 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
 def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number") -> Iterator[Cardinal]:
     """Yield the licensed English phrases for n in default-first order."""
     yield from _candidates(n, scale, NEGATIVE, divmod, largest_unit, context=context)
-    # The emphatic variant has the same arithmetic projection as 'a dozen'.
-    if context == "things" and n == DOZEN_SIZE:
-        yield NumeralPhrase(ONE, DOZEN)
+    # These variants share an arithmetic tree with the preceding article form.
+    if context == "things":
+        if n == DOZEN_SIZE:
+            yield NumeralPhrase(ONE, DOZEN)
+        elif n == _DOZEN_AND_A_HALF:
+            yield HalfPhrase(DOZEN, ONE)
 
 
 def analyses(n: int, *, scale: type[Scale] = ShortScale, marker: Lexeme = NEGATIVE,

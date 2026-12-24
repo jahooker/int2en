@@ -5,7 +5,9 @@ from collections.abc import Mapping
 from ..expressions import Add, Atom, Expr, Half, Mul, Neg, evaluate
 from .lexicon import A, DIGIT_WORDS, DOZEN, TEEN_WORDS, TENS_WORDS, Lexeme
 from .scales import Scale, ShortScale, check_scale
-from .syntax import Cardinal, HalfPhrase, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound
+from .syntax import (
+    Cardinal, HalfPhrase, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, SequencePhrase, TensCompound,
+)
 
 # Keep the shared decimal notation for a lexical atom such as ELEVEN.
 # This internal bracketing says nothing about its English constituents.
@@ -68,6 +70,8 @@ def _interpret(phrase: Cardinal, units: Mapping[Lexeme, int]) -> Expr:
             return _MEANINGS[phrase]
         case TensCompound(tens, ones):
             return Add(_MEANINGS[tens], _MEANINGS[ones])
+        case PostposedHalfPhrase(whole):
+            return Add(_interpret(whole, units), Half(_unit(whole.head, units)))
         case HalfPhrase(head, whole):
             unit = _unit(head, units)
             if whole is None:

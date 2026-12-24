@@ -65,13 +65,28 @@ class NumeralPhrase:
             _require_positive(self.tail)
 
 
-UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase | HalfPhrase
+@dataclass(frozen=True)
+class PostposedHalfPhrase:
+    """In 'a dozen and a half', the final half takes its unit from 'a dozen'."""
+
+    whole: NumeralPhrase
+
+    def __post_init__(self):
+        if not isinstance(self.whole, NumeralPhrase) or self.whole.tail is not None:
+            raise ValueError("expected a whole number of units before 'and a half'")
+
+    @property
+    def head(self) -> Lexeme:
+        return self.whole.head
+
+
+UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase | HalfPhrase | PostposedHalfPhrase
 
 
 def _require_positive(part: UnsignedNumeral) -> None:
     if isinstance(part, Lexeme) and part in CARDINAL_WORDS and part != ZERO:
         return
-    if not isinstance(part, (TensCompound, NumeralPhrase, HalfPhrase)):
+    if not isinstance(part, (TensCompound, NumeralPhrase, HalfPhrase, PostposedHalfPhrase)):
         raise ValueError("expected a nonzero unsigned numeral")
 
 
