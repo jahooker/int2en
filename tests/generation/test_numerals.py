@@ -35,11 +35,11 @@ from numerals.japanese.realisation import analyse as analyse_japanese
 
 
 class PackageLayout(unittest.TestCase):
-    def test_package_runs_in_isolation(self):
-        root = Path(__file__).resolve().parents[1]
+    def test_generation_runs_without_the_inverse_grammars(self):
+        root = Path(__file__).resolve().parents[2]
         with TemporaryDirectory() as directory:
             shutil.copytree(root / "numerals", Path(directory) / "numerals",
-                            ignore=shutil.ignore_patterns("__pycache__"))
+                            ignore=shutil.ignore_patterns("__pycache__", "parsing", "parsing.py"))
             proc = subprocess.run([sys.executable, "-E", "-S", "-B", "-m", "numerals", "306"],
                                   cwd=directory, text=True, capture_output=True)
         self.assertEqual(proc.returncode, 0, proc.stderr)
@@ -70,6 +70,17 @@ class LanguageInterfaces(unittest.TestCase):
                 self.assertEqual(grammar.spell(source, **options), expected)
                 self.assertEqual(grammar.analyse(source, **options).text, expected)
                 self.assertEqual(spell(source, language, **options), expected)
+
+    def test_script_fields_and_explanations_belong_to_japanese(self):
+        for language in ("en", "es"):
+            result = analyse(21, language)
+            self.assertFalse(hasattr(result, "kanji"))
+            self.assertFalse(hasattr(result, "hiragana"))
+            self.assertEqual(result.explain().splitlines()[-1], "Result   " + result.text)
+        for kanji in (False, True):
+            result = analyse(21, "ja", kanji=kanji)
+            self.assertEqual(result.explain().splitlines()[-2:],
+                             ["Kanji    二十一", "Reading  にじゅういち"])
 
     def test_invalid_options_are_rejected_by_each_grammar(self):
         for grammar, options in [(english, {"gender": "feminine"}),
@@ -417,7 +428,7 @@ class Japanese(unittest.TestCase):
 class CommandLine(unittest.TestCase):
     def cli(self, *args):
         return subprocess.run([sys.executable, "-m", "numerals", *args],
-                              cwd=Path(__file__).resolve().parents[1], text=True,
+                              cwd=Path(__file__).resolve().parents[2], text=True,
                               capture_output=True, check=False)
 
     def test_compare_and_explain(self):
@@ -430,6 +441,10 @@ class CommandLine(unittest.TestCase):
     def test_single_language(self):
         for args, expected in [
             (("en", "--hundreds", "1500"), "fifteen hundred"),
+            (("en", "--ordinal", "--hundreds", "1501"), "fifteen hundred and first"),
+            (("en", "--inverted", "21"), "one and twenty"),
+            (("es", "--millardo", "1000000000"), "un millardo"),
+            (("ja", "--context", "age", "--kanji", "20"), "二十歳"),
             (("en", "--context", "pairs", "004405"), "oh oh forty-four oh five"),
             (("en", "--context", "year", "1901"), "nineteen oh one"),
             (("en", "--context", "digits", "01"), "oh one"),
@@ -444,7 +459,10 @@ class CommandLine(unittest.TestCase):
         for args in [("--kanji", "4"), ("-l", "en", "--gender", "feminine", "1"),
                      ("-l", "ja", "--context", "month", "30"), ("-1__000",),
                      ("-l", "ja", "--context", "pairs", "12"),
-                     ("-l", "en", "--context", "digits", "--parse", "one"),
+                     ("-l", "es", "--context", "number", "21"),
+                     ("-l", "ja", "--hundreds", "1500"),
+                     ("-l", "en", "--millardo", "1000"),
+                     ("--context", "number", "1"),
                      ("-l", "en", "--context", "year", "--hundreds", "1900")]:
             proc = self.cli(*args)
             self.assertEqual(proc.returncode, 2)

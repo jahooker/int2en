@@ -1,12 +1,14 @@
-"""Segment Japanese spellings and surface readings before arithmetic parsing."""
-
-from __future__ import annotations
+"""Recognise Japanese numeral readings across scripts and counter contexts."""
 
 from collections.abc import Iterator
+from typing import Optional
 
-from ..expressions import Atom, Expr, compose
+from ..analysis import Analysis
+from ..expressions import Atom, Neg, compose
+from ..parsing.recognition import Token, build, flags, match_text
 from .grammar import JA
 from .realisation import CONTEXTS, LARGE_UNITS, LEXICON, MINUS, Context, Lexeme, realise
+from .writer import analyse
 
 
 def _numeral_forms():
@@ -28,7 +30,7 @@ _MAX_PARTS = (len(LARGE_UNITS) + 1) * 7 + len(LARGE_UNITS)
 
 
 def _segments(text: str, forms: dict[str, int],
-              budget: int = _MAX_PARTS) -> Iterator[list[Expr | int]]:
+              budget: int = _MAX_PARTS) -> Iterator[list[Token]]:
     if not text:
         yield []
         return
@@ -39,7 +41,7 @@ def _segments(text: str, forms: dict[str, int],
                     yield [Atom(n) if n < 10 else n, *tail]
 
 
-def _counter_readings(text: str, spec: Context) -> Iterator[list[Expr | int]]:
+def _counter_readings(text: str, spec: Context) -> Iterator[list[Token]]:
     # Contexts can be added or edited after import. A whole word can share
     # its pronunciation with another whole word or a productive reading.
     for n, reading in spec.whole.items():
@@ -62,8 +64,8 @@ def _counter_readings(text: str, spec: Context) -> Iterator[list[Expr | int]]:
                 yield [*tokens, Atom(n) if n < 10 else n]
 
 
-def readings(text: str, contexts: tuple[str, ...],
-             kanji: bool) -> Iterator[tuple[str, bool, list[Expr | int]]]:
+def _readings(text: str, contexts: tuple[str, ...],
+              kanji: bool) -> Iterator[tuple[str, bool, list[Token]]]:
     forms = _KANJI if kanji else _KANA
     minus = MINUS.kanji if kanji else MINUS.kana
     for name in contexts:
@@ -81,3 +83,20 @@ def readings(text: str, contexts: tuple[str, ...],
         else:
             for tokens in _counter_readings(text, spec):
                 yield name, False, tokens
+
+
+def candidates(text: str, *, context: Optional[str] = None,
+               kanji: Optional[bool] = None) -> Iterator[Analysis]:
+    contexts = ("number", *CONTEXTS)
+    if context is not None:
+        if not isinstance(context, str):
+            raise TypeError("context must be a string")
+        if context not in contexts:
+            raise ValueError(f"unknown context {context!r}")
+        contexts = (context,)
+    for written in flags(kanji, "kanji"):
+        for name, negative, tokens in _readings(text, contexts, written):
+            tree = build(tokens, implicit=(10, 100, 1000))
+            if tree is not None:
+                yield from match_text(text, analyse, Neg(tree) if negative else tree,
+                                      context=name, kanji=written)

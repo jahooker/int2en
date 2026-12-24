@@ -9,8 +9,6 @@ from numerals import (
     compose,
     english,
     japanese,
-    parse,
-    parse_all,
     prefer_hundreds,
     prefer_largest_unit,
     prefer_sequence,
@@ -126,18 +124,13 @@ class SpanishWriter(unittest.TestCase):
         fixed = spanish.Writer(millardo=False, preference=self.fail)
         self.assertEqual(fixed.spell(n), spanish.spell(n))
 
-    def test_negative_marker_participates_in_agreement_and_parsing(self):
+    def test_negative_marker_participates_in_agreement(self):
         writer = spanish.Writer(menos_or_negativo="negativo")
         self.assertEqual(writer.spell(-16), "dieciséis negativo")
         result = writer.analyse(-221, gender="feminine")
         self.assertEqual(result.text, "doscientas veintiuna negativa")
         self.assertEqual(result.lexemes[-1], "negativo")
-        self.assertEqual(result.tree, parse(result.text, "es"))
-        self.assertIn(result, parse_all(result.text, "es", menos_or_negativo="negativo"))
-        self.assertFalse(parse_all(result.text, "es", menos_or_negativo="menos"))
         self.assertEqual(spanish.spell(-16), "menos dieciséis")
-        for invalid in ("menos uno negativo", "uno negativa", "una negativo", "cero negativo"):
-            self.assertFalse(parse_all(invalid, "es"), invalid)
 
 
 class JapaneseWriter(unittest.TestCase):

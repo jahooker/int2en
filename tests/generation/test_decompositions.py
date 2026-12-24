@@ -14,7 +14,6 @@ from numerals import (
     compose,
     decompositions,
     evaluate,
-    parse,
     prefer_fewest_lexemes,
     prefer_hundreds,
     prefer_largest_unit,
@@ -50,7 +49,7 @@ class Decompositions(unittest.TestCase):
         self.assertEqual(list(decompositions(10, "ja")), [compose(10, JA)])
         self.assertEqual(spell(10, "ja", context="things", preference=prefer_hundreds), "とお")
 
-    def test_every_alternative_is_accepted_and_round_trips(self):
+    def test_every_alternative_is_accepted_without_reranking(self):
         for language, n in [("en", -1501), ("en", 9999), ("es", 10**9),
                             ("es", -(10**12 + 10**9 + 1)), ("ja", 21_021)]:
             choices = decompositions(n, language)
@@ -59,7 +58,6 @@ class Decompositions(unittest.TestCase):
                 self.assertEqual(evaluate(tree), n)
                 result = analyse(tree, language, preference=unexpected_score)
                 self.assertIs(result.tree, tree)
-                self.assertEqual(parse(result.text, language), tree)
 
     def test_preference_cannot_license_an_incompatible_tree(self):
         hundreds = as_hundreds(compose(1500, EN))
@@ -127,6 +125,12 @@ class Selection(unittest.TestCase):
         self.assertEqual(spell(10**9, "es", preference=prefer_fewest_lexemes("es")),
                          "mil millones")
 
+    def test_each_grammar_counts_its_own_lexemes(self):
+        for code in ("en", "es", "ja"):
+            score = prefer_fewest_lexemes(code)
+            for tree in decompositions(-21_021, code):
+                self.assertEqual(score(tree), -len(analyse(tree, code).lexemes))
+
     def test_spanish_explicit_inventory_restricts_choices(self):
         millions, millardo = decompositions(10**9, "es")
         self.assertEqual(spell(10**9, "es"), "mil millones")
@@ -142,11 +146,8 @@ class Selection(unittest.TestCase):
 
 class WriterPreferences(unittest.TestCase):
     def test_twenty_hundred_is_available_but_not_the_default(self):
-        ordinary, hundreds = decompositions(2000, "en")
         self.assertEqual(spell(2000, "en"), "two thousand")
         self.assertEqual(spell(2000, "en", preference=prefer_hundreds), "twenty hundred")
-        self.assertEqual(parse("two thousand", "en"), ordinary)
-        self.assertEqual(parse("twenty hundred", "en"), hundreds)
         writer = Writer(two_part_strategy=Writer.tens_first, preference=prefer_hundreds)
         self.assertEqual(writer.cardinal(2000), "twenty hundred")
 

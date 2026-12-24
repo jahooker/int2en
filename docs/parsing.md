@@ -1,0 +1,125 @@
+# Parse words back into trees
+
+[Generation](../README.md) starts with a value and chooses a way to express it.
+Parsing starts with a complete expression and asks which analyses could
+have produced it. Different trees can have the same value, and different
+readings can share a spelling. The inverse API preserves those distinctions.
+
+## Recover the structure
+
+Use `--parse` with a language and one or more complete expressions. Quote each expression containing spaces.
+
+```sh
+python3 -m numerals --parse -l en "fifteen hundred" "one thousand five hundred"
+```
+
+```text
+1500 = ((1 × 10) + 5) × 100
+1500 = (1 × 1000) + (5 × 100)
+```
+
+The first speaker counts hundreds. The second adds five hundreds to one thousand. Both expressions denote 1,500, so converting to an integer and calling `compose` would lose the speaker's choice. `parse` returns an immutable expression. Call `evaluate` when you want its value.
+
+```pycon
+>>> from numerals import ES, as_hundreds, compose, evaluate, formula, spell
+>>> from numerals.parsing import parse, parse_all, ParseError
+>>> hundreds = parse("fifteen hundred", "en")
+>>> thousands = parse("one thousand five hundred", "en")
+>>> hundreds == as_hundreds(thousands)
+True
+>>> evaluate(hundreds) == evaluate(thousands) == 1500
+True
+>>> spell(hundreds, "en")
+'fifteen hundred'
+>>> formula(parse("mil millones", "es"))
+'(1 × 1000) × 1000000'
+>>> formula(parse("un millardo", "es"))
+'1 × 1000000000'
+
+```
+
+## Resolve ambiguity
+
+A single spelling can have two readings. Japanese 十 can express ordinary ten or ten things. Both readings have the same arithmetic tree.
+
+```pycon
+>>> [a.hiragana for a in parse_all("十", "ja")]
+['じゅう', 'とお']
+>>> parse("十", "ja")
+Mul(left=Atom(value=1), right=Atom(value=10))
+>>> [a.hiragana for a in parse_all("十", "ja", context="things")]
+['とお']
+>>> a, = parse_all("さんぜんろっぴゃくはち", "ja")
+>>> a.value, a.kanji, a.lexemes
+(3608, '三千六百八', ('さん', 'せん', 'ろく', 'ひゃく', 'はち'))
+
+```
+
+- `parse_all` returns a tuple of distinct [analyses](../numerals/analysis.py). Identical analyses collapse to one, as when Spanish *dos* gives no clue to gender. Use `--explain` to see every analysis on the command line.
+- `parse` requires exactly one distinct tree. If the analyses disagree on structure, it raises `AmbiguousNumeralError` with the alternatives in `.analyses`. Equal values alone cannot resolve that disagreement.
+- If no reading fits, `parse_all` returns `()` and `parse` raises `ParseError`, a subclass of `ValueError`. Invalid options raise errors even when using `parse_all`.
+
+Omitted options are inferred. Supply the same options as for `spell` to narrow the search. A tree records arithmetic, so pass the grammatical options again to reproduce a particular form, or use the analysis's `.text`.
+
+```pycon
+>>> tree = parse("negative twenty-first", "en")
+>>> spell(tree, "en", ordinal=True)
+'negative twenty-first'
+>>> parse("one and twenty", "en") == parse("twenty-one", "en")
+True
+>>> parse("veintiún mil veintiuno", "es") == compose(21_021, ES)
+True
+>>> parse_all("veintiuna", "es", gender="masculine")
+()
+>>> parse_all("one hundred five", "en")
+()
+>>> parse_all("さんせん", "ja")
+()
+>>> parse("uno millón", "es")
+Traceback (most recent call last):
+    ...
+numerals.parsing.ParseError: invalid es numeral for the requested grammar: 'uno millón'
+
+```
+
+```sh
+python3 -m numerals --parse -l es --explain "veintiún mil veintiuno"
+python3 -m numerals --parse -l ja --explain 十
+python3 -m numerals --parse -l ja --context age はたち 二十一歳
+```
+
+## How the inverse grammar works
+
+[The shared parser](../numerals/parsing/__init__.py) normalises the input and asks the selected language to recognise lexical constituents and open scale words. A lexical entry such as *eleven* already supplies a subtree. An open scale such as *hundred* needs a coefficient. The [shared reconstruction algorithm](../numerals/parsing/recognition.py) splits the expression at its largest overt scale into a coefficient and an optional remainder. Recursion on each side builds the `Mul` and `Add` nodes directly. A negative marker applies to the entire tree, including when it follows a Spanish numeral.
+
+- [**English**](../numerals/english/parsing.py) recovers the cardinal lemma of a final ordinal using the same clitic as the generator. In *one and twenty* the units come first in speech but occupy the right branch of the addition. The parser tries both orders where appropriate.
+- [**Spanish**](../numerals/spanish/parsing.py) indexes the outputs of the existing inflection rules. *Cien* and *ciento* supply the same subtree. Bare *mil* supplies an implicit coefficient of one. In *mil millones* that whole thousand is the coefficient of *millones*.
+- [**Japanese**](../numerals/japanese/parsing.py) uses a segmenter built from the kanji and the surface parts produced by the existing sound rules. In ろっぴゃく, ろっ contributes six and ぴゃく contributes the scale hundred. The segmenter tries all matching prefixes and bounds the search by the four available four-digit groups.
+
+The Japanese parser reads the current counter definitions on each call. You can
+[add a counter](japanese.md#inspect-or-extend-the-model) after importing
+`numerals`. If a whole word such as はたち shares a reading with another entry
+or with a regular counter construction, `parse_all()` returns every matching
+analysis. Use `parse()` when you expect a single tree.
+
+Each candidate must pass the forward grammar's structural and range checks **and** reproduce the complete input. This final check enforces *and*, hyphens, agreement, counter limits and phonological environments without duplicating those rules. Input is lowercased, normalised to Unicode NFC and stripped of excess whitespace. Accents, punctuation and word boundaries still matter. For example, the British grammar accepts *one hundred and five* and rejects *one hundred five*.
+
+## Scope and tests
+
+The parser recognises complete arithmetic numerals. It does not extract
+numbers from running prose. Sequential readings such as *nineteen oh one*
+belong to [generation from digit strings](../README.md#read-english-digit-strings-and-years).
+The Spanish parser accepts both initial *menos* and a final *negativo* or
+*negativa*.
+
+The [parsing tests](../tests/test_parsing.py) cover alternative decompositions,
+invalid expressions, ambiguity and round trips. For a supported analysis
+`a`, `parse_all(a.text, language)` should include `a`. When the input
+determines a unique tree, `parse(a.text, language)` should recover `a.tree`.
+
+Run these commands from the repository root.
+
+```sh
+python3 -m unittest -v tests.test_parsing
+python3 -m doctest docs/parsing.md
+```

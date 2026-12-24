@@ -7,8 +7,8 @@ from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
 from ..analysis import Analysis, check_magnitude
-from ..expressions import Add, Atom, Expr, Mul, Neg, _integer, as_hundreds, compose, evaluate
-from ..preferences import prefer_hundreds
+from ..expressions import Add, Atom, Expr, Mul, Neg, _integer, compose, evaluate, regroup
+from ..preferences import prefer_largest_unit
 from ..reading import (
     CardinalReading,
     DigitReading,
@@ -91,6 +91,7 @@ MINUS = Lexeme("negative")
 AND = Lexeme("and")
 SCALE = {n: Lexeme(name) for n, name in ShortScale.vocabulary().items()}
 EN = (10, *sorted(SCALE))
+DIGIT_CONTEXTS = ("digits", "pairs", "year")
 
 # A single lexeme can cover several nodes, e.g. (1 × 10) + 1 is ELEVEN.
 _DIGITS = dict(enumerate("zero one two three four five six seven eight nine".split()))
@@ -108,6 +109,18 @@ LEXICON = {
     **{compose(10 + n, EN): word for n, word in TEENS.items()},
     **{compose(n * 10, EN): tens for n, tens in TENS.items()},
 }
+
+
+def as_hundreds(expr: Expr) -> Expr:
+    """Rephrase a four-digit magnitude in hundreds, e.g. 1500 as 15 × 100."""
+    if not 1000 <= abs(evaluate(expr)) < 10_000:
+        raise ValueError("the hundreds alternative requires a four-digit magnitude")
+    return regroup(expr, (10, 100))
+
+
+def prefer_hundreds(tree: Expr) -> int:
+    """Favour a leading unit of one hundred whenever the grammar offers it."""
+    return int(prefer_largest_unit(tree) == 100)
 
 
 def alternatives(ordinary: Expr) -> Iterator[Expr]:
@@ -136,7 +149,7 @@ def readings(source: int | str, *, context: Optional[str] = None,
         for tree in decompose(source):
             yield CardinalReading(tree)
         return
-    if context not in ("digits", "pairs", "year"):
+    if context not in DIGIT_CONTEXTS:
         raise ValueError(f"unknown English context {context!r}")
     if not isinstance(source, str):
         _integer(source)
@@ -277,6 +290,9 @@ class FewestLexemes:
 
     def __call__(self, tree: Expr) -> int:
         return -len(linearise(self.read(tree)))
+
+
+fewest_lexemes = FewestLexemes()
 
 
 def ordinal_form(lemma: str, *, zero: str = "zeroth") -> str:

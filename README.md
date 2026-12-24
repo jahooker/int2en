@@ -2,11 +2,12 @@
 
 Convert integers to words, [read English digit strings and years](#read-english-digit-strings-and-years)
 and inspect how languages construct numerals.
-Use the [shared interface](#experiment-with-the-trees) to compare readings,
-[parse words back into trees](#parse-words-back-into-trees) to recover their
-structure, or use the [individual converters](#individual-converters) for
-English years, Spanish cardinals and Japanese counters. Create a
+Use the [shared interface](#experiment-with-the-trees) to compare readings
+or the [individual converters](#individual-converters) for English years,
+Spanish cardinals and Japanese counters. Create a
 [writer](#writers-and-utterances) to reuse your preferences across calls.
+
+For the inverse problem, see [Parse words back into trees](docs/parsing.md).
 
 ## Supported languages
 
@@ -20,7 +21,7 @@ Use [**Python 3.10 or newer**](#python-version-support) from the repository root
 The converters and tests use only the Python standard library.
 
 ```pycon
->>> from numerals import spell
+>>> from numerals.generation import spell
 >>> [spell(306, language) for language in ("en", "es", "ja")]
 ['three hundred and six', 'trescientos seis', 'さんびゃくろく']
 >>> spell(306, "ja", kanji=True)
@@ -127,7 +128,7 @@ explores why *ten hundred men* and *ten hundreds* answer different questions.
 
 Spanish offers both scale inventories when
 using *millardo* changes the tree. An explicit `millardo=True` or
-`millardo=False` restricts generation and parsing to that inventory.
+`millardo=False` restricts generation to that inventory.
 Japanese has one decomposition per integer. Counter readings are chosen
 later, during lexicalisation.
 
@@ -166,8 +167,7 @@ example, this speaker counts in hundreds for years before 2000.
 ```
 
 An explicit tree bypasses scoring. The grammar checks that it is one of
-the admissible decompositions and preserves it, including when it came
-from `parse`. An incompatible tree raises `ValueError`. Use
+the admissible decompositions and preserves it. An incompatible tree raises `ValueError`. Use
 `regroup(tree, JA)` to request a new Japanese factorisation explicitly.
 
 ### Read English digit strings and years
@@ -247,8 +247,7 @@ The three contexts accept unsigned integers or nonempty strings of ASCII
 digits. Years take at most four digits. A padded year such as `"0012"`
 has only a grouped reading because a single cardinal would lose the zeros.
 `analyse` exposes `.reading`, `.digits` and `.lexical_tree` for these contexts.
-`digits()` recovers the input from a reading tree. Speech can leave the
-grouping ambiguous, so `parse` continues to recognise arithmetic numerals.
+`digits()` recovers the input from a reading tree. The original grouping is part of the reading, even when the written words leave it ambiguous.
 
 ```sh
 python3 -m numerals -l en --context pairs 004405
@@ -368,102 +367,6 @@ ordered lexemes.
 'にじゅういっさい'
 
 ```
-
-## Parse words back into trees
-
-Use `--parse` with a language and one or more complete expressions. Quote each expression containing spaces.
-
-```sh
-python3 -m numerals --parse -l en "fifteen hundred" "one thousand five hundred"
-```
-
-```text
-1500 = ((1 × 10) + 5) × 100
-1500 = (1 × 1000) + (5 × 100)
-```
-
-The first speaker counts hundreds. The second adds five hundreds to one thousand. Both expressions denote 1,500, so converting to an integer and calling `compose` would lose the speaker's choice. `parse` returns an immutable expression. Call `evaluate` when you want its value.
-
-```pycon
->>> from numerals import parse, parse_all, ParseError, formula
->>> hundreds = parse("fifteen hundred", "en")
->>> thousands = parse("one thousand five hundred", "en")
->>> hundreds == as_hundreds(thousands)
-True
->>> evaluate(hundreds) == evaluate(thousands) == 1500
-True
->>> spell(hundreds, "en")
-'fifteen hundred'
->>> formula(parse("mil millones", "es"))
-'(1 × 1000) × 1000000'
->>> formula(parse("un millardo", "es"))
-'1 × 1000000000'
-
-```
-
-The distinction between structure and pronunciation matters in the other direction too. A single spelling can have two readings. Japanese 十 can express ordinary ten or ten things. Both readings have the same arithmetic tree.
-
-```pycon
->>> [a.hiragana for a in parse_all("十", "ja")]
-['じゅう', 'とお']
->>> parse("十", "ja")
-Mul(left=Atom(value=1), right=Atom(value=10))
->>> [a.hiragana for a in parse_all("十", "ja", context="things")]
-['とお']
->>> a, = parse_all("さんぜんろっぴゃくはち", "ja")
->>> a.value, a.kanji, a.lexemes
-(3608, '三千六百八', ('さん', 'せん', 'ろく', 'ひゃく', 'はち'))
-
-```
-
-- `parse_all` returns a tuple of distinct [analyses](numerals/analysis.py). Identical analyses collapse to one, as when Spanish *dos* gives no clue to gender. Use `--explain` to see every analysis on the command line.
-- `parse` requires exactly one distinct tree. If the analyses disagree on structure, it raises `AmbiguousNumeralError` with the alternatives in `.analyses`. Equal values alone cannot resolve that disagreement.
-- If no reading fits, `parse_all` returns `()` and `parse` raises `ParseError`, a subclass of `ValueError`. Invalid options raise errors even when using `parse_all`.
-
-Omitted options are inferred. Supply the same options as for `spell` to narrow the search. A tree records arithmetic, so pass the grammatical options again to reproduce a particular form, or use the analysis's `.text`.
-
-```pycon
->>> tree = parse("negative twenty-first", "en")
->>> spell(tree, "en", ordinal=True)
-'negative twenty-first'
->>> parse("one and twenty", "en") == parse("twenty-one", "en")
-True
->>> parse("veintiún mil veintiuno", "es") == compose(21_021, ES)
-True
->>> parse_all("veintiuna", "es", gender="masculine")
-()
->>> parse_all("one hundred five", "en")
-()
->>> parse_all("さんせん", "ja")
-()
->>> parse("uno millón", "es")
-Traceback (most recent call last):
-    ...
-numerals.parsing.ParseError: invalid es numeral for the requested grammar: 'uno millón'
-
-```
-
-```sh
-python3 -m numerals --parse -l es --explain "veintiún mil veintiuno"
-python3 -m numerals --parse -l ja --explain 十
-python3 -m numerals --parse -l ja --context age はたち 二十一歳
-```
-
-### How the inverse grammar works
-
-[The parser](numerals/parsing.py) recognises lexical constituents and open scale words. A lexical entry such as *eleven* already supplies a subtree. An open scale such as *hundred* needs a coefficient. The largest overt scale splits the expression into a coefficient and an optional remainder. Recursion on each side builds the `Mul` and `Add` nodes directly. A negative marker applies to the entire tree, including when it follows a Spanish numeral.
-
-- **English** recovers the cardinal lemma of a final ordinal using the same clitic as the generator. In *one and twenty* the units come first in speech but occupy the right branch of the addition. The parser tries both orders where appropriate.
-- **Spanish** indexes the outputs of the existing inflection rules. *Cien* and *ciento* supply the same subtree. Bare *mil* supplies an implicit coefficient of one. In *mil millones* that whole thousand is the coefficient of *millones*.
-- **Japanese** uses [a segmenter](numerals/japanese/forms.py) built from the kanji and the surface parts produced by the existing sound rules. In ろっぴゃく, ろっ contributes six and ぴゃく contributes the scale hundred. The segmenter tries all matching prefixes and bounds the search by the four available four-digit groups.
-
-The Japanese parser reads the current counter definitions on each call. You can
-[add a counter](docs/japanese.md#inspect-or-extend-the-model) after importing
-`numerals`. If a whole word such as はたち shares a reading with another entry
-or with a regular counter construction, `parse_all()` returns every matching
-analysis. Use `parse()` when you expect a single tree.
-
-Each candidate must pass the forward grammar's structural and range checks **and** reproduce the complete input. This final check enforces *and*, hyphens, agreement, counter limits and phonological environments without duplicating those rules. Input is lowercased, normalised to Unicode NFC and stripped of excess whitespace. Accents, punctuation and word boundaries still matter. For example, the British grammar accepts *one hundred and five* and rejects *one hundred five*.
 
 ## Vary the grammatical context
 
@@ -632,7 +535,7 @@ only *mil millones* for 10⁹, even when the writer prefers the largest unit.
 [Writer](numerals/english/writer.py) and `numerals` use the same [English grammar](numerals/english/grammar.py).
 Use `Writer` to customise the scale, word order, punctuation and negative
 marker, or to read years and digit strings. Use `english.analyse()` to
-inspect a complete analysis or `numerals.parse(text, "en")` to recover a tree.
+inspect a complete analysis.
 
 By default, `Writer()` follows the British grammar used by `english.spell()`.
 Supplying a `two_part_strategy` or `join_strategy` selects grouped formatting.
@@ -743,8 +646,7 @@ un millardo
 ```
 
 Choose `menos_or_negativo="negativo"` for a trailing adjective. Its form
-agrees with the gender supplied on each call. The parser accepts both
-the initial *menos* and the trailing *negativo* or *negativa*.
+agrees with the gender supplied on each call. The default is the prefix *menos*.
 
 ```pycon
 >>> signed = spanish.Writer(menos_or_negativo="negativo")
@@ -804,11 +706,18 @@ context and explains how to inspect the derivation in Python.
 
 ## Repository layout
 
-The [numerals package](numerals/) contains the shared machinery and the
-[English](numerals/english/), [Spanish](numerals/spanish/) and
-[Japanese](numerals/japanese/) grammars. Each language has a `grammar.py`
-that works with the shared arithmetic trees. Run `python3 -m numerals`
-to compare languages or `python3 -m numerals.japanese` for the Japanese CLI.
+[Generation](numerals/generation.py) exposes `spell`, `analyse`, `decompositions`,
+`readings` and `prefer_fewest_lexemes`. These functions are also available
+directly from `numerals`. The [language registry](numerals/_languages.py)
+connects them to the [English](numerals/english/), [Spanish](numerals/spanish/)
+and [Japanese](numerals/japanese/) grammars and writers.
+
+[Parsing](numerals/parsing/) checks candidate trees with the forward
+grammar. Generation works independently. Each language’s `parsing.py`
+loads only when you request a parse in that language.
+
+Run `python3 -m numerals` with integers to compare languages or
+`python3 -m numerals.japanese` for the Japanese CLI.
 
 The [tests](tests/) cover the Python interfaces and both command-line tools.
 The [guides and design notes](docs/) include the [style guide](docs/style.md).
@@ -817,13 +726,13 @@ The [experiments](experiments/) explore alternative representations of integers.
 ## Implementation and scope
 
 - [Expressions](numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. `Neg` scopes over the whole magnitude. Zero remainders are omitted. The coefficient one survives until lexicalisation.
-- [Analysis](numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. Only Japanese provides both a spelling and a pronunciation.
+- [Analysis](numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. The [Japanese analysis](numerals/japanese/grammar.py) also exposes `.kanji` and `.hiragana`.
 - [Scales](numerals/scales.py) computes short- and long-scale exponents and selects units by magnitude. [English](numerals/english/scales.py) supplies scale names and [Spanish](numerals/spanish/scales.py) supplies singular and plural forms.
 - [English](numerals/english/grammar.py) supplies the vocabulary, lexical trees, linearisation and [ordinal rules](numerals/english/clitics.py) for both interfaces. [Writer](numerals/english/writer.py) configures the [English scale](numerals/english/scales.py) and how the parts are joined. The British grammar in `numerals` uses the short scale and inserts *and* before an additive remainder below 100. It supports inverted order for cardinals.
 - [Spanish](numerals/spanish/grammar.py) reuses the [Spanish lexicon](numerals/spanish/lexicon.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` to compose a tree with that unit, or pass `millardo=True` when spelling an integer.
 - [Japanese](numerals/japanese/grammar.py) translates arithmetic nodes directly to [Place](numerals/japanese/realisation.py) and shares its lexical trees, linearisation and [sound rules](docs/japanese.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
 
-The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. Generation and parsing cover complete signed integer expressions in these grammars. The parser does not extract numbers from running prose or accept arbitrary dialectal variants. The existing converters and [decimal decomposition experiments](experiments/decompose10.py) can be used independently.
+The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. The existing converters and [decimal decomposition experiments](experiments/decompose10.py) can be used independently.
 
 The design note [Should `LexicalTree` be `Tree[Lexeme]`?](docs/lexical-trees.md)
 explores a possible way to preserve grammatical roles through inflection.
@@ -840,38 +749,31 @@ give users time to upgrade, although CPython has ended support for it.
 
 ## Running the tests
 
-From the repository root, run the unit tests, the examples in this README
-and the examples in the Japanese module in separate commands.
+From the repository root, run just the [generation tests](tests/generation/)
+and the examples in this README and the Japanese module.
+
+```sh
+python3 -m unittest discover -s tests/generation -v
+python3 -m doctest README.md numerals/japanese/realisation.py
+```
+
+To focus on one part of generation, select a module.
+
+```sh
+python3 -m unittest -v tests.generation.test_english
+python3 -m unittest -v tests.generation.test_spanish
+python3 -m unittest -v tests.generation.test_japanese
+python3 -m unittest -v tests.generation.test_numerals
+python3 -m unittest -v tests.generation.test_decompositions
+python3 -m unittest -v tests.generation.test_readings
+python3 -m unittest -v tests.generation.test_writers
+python3 -m unittest -v tests.generation.test_scales
+```
+
+To include [parsing](docs/parsing.md#scope-and-tests) and the decimal
+experiments, run the full suite.
 
 ```sh
 python3 -m unittest discover -v
-python3 -m doctest README.md
-python3 -m doctest numerals/japanese/realisation.py
-```
-
-[The shared tests](tests/test_numerals.py) check structural equality, meaning-preserving transformations, context-sensitive realisation and CLI behaviour. They also compare the first thousand integers with the English writer, the configurable Spanish converter and the Japanese place-value analysis.
-
-[The reading tests](tests/test_readings.py) check grouping, recovery of the original
-digits and speaker preferences across English year readings.
-
-[The writer tests](tests/test_writers.py) check how preferences interact with
-the context of each utterance and with explicitly supplied trees.
-
-[The parsing tests](tests/test_parsing.py) check hand-built structures, invalid forms,
-counter extensions and ambiguity. For a generated arithmetic analysis `a`, the results of
-`parse_all(a.text, language)` must include `a`. When the reading determines a
-unique tree, `parse(a.text, language)` must recover `a.tree`.
-
-To run just one suite, choose the corresponding command.
-
-```sh
-python3 -m unittest -v tests.test_numerals
-python3 -m unittest -v tests.test_decompositions
-python3 -m unittest -v tests.test_readings
-python3 -m unittest -v tests.test_writers
-python3 -m unittest -v tests.test_parsing
-python3 -m unittest -v tests.test_english
-python3 -m unittest -v tests.test_spanish
-python3 -m unittest -v tests.test_japanese
-python3 -m unittest -v tests.test_decompose10
+python3 -m doctest README.md numerals/japanese/realisation.py docs/parsing.md
 ```

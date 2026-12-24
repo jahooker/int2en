@@ -1,28 +1,31 @@
 """Compose, parse, inspect and realise English, Spanish and Japanese numerals."""
 
-from collections.abc import Iterator
-from typing import Optional
+from typing import TYPE_CHECKING
 
 from . import english, japanese, spanish
 from .analysis import Analysis
-from .english import EN, ReadingAnalysis, prefer_sequence, prefer_year
+from .english import EN, ReadingAnalysis, as_hundreds, prefer_hundreds, prefer_sequence, prefer_year
 from .expressions import (
     Add,
     Atom,
     Expr,
     Mul,
     Neg,
-    as_hundreds,
     compose,
     evaluate,
     formula,
     regroup,
 )
+from .generation import analyse, decompositions, prefer_fewest_lexemes, readings, spell
 from .japanese import JA
-from .parsing import AmbiguousNumeralError, ParseError, parse, parse_all
-from .preferences import Preference, prefer_hundreds, prefer_largest_unit, select
+from .preferences import Preference, prefer_largest_unit, select
 from .reading import CardinalReading, DigitReading, Reading, ReadingPreference, SequenceReading, digits
 from .spanish import ES, ES_MILLARDO
+
+if TYPE_CHECKING:
+    from .parsing import AmbiguousNumeralError, ParseError, parse, parse_all
+
+_PARSING_EXPORTS = ("AmbiguousNumeralError", "ParseError", "parse", "parse_all")
 
 __all__ = [
     "EN",
@@ -30,7 +33,6 @@ __all__ = [
     "ES_MILLARDO",
     "JA",
     "Add",
-    "AmbiguousNumeralError",
     "Analysis",
     "Atom",
     "CardinalReading",
@@ -38,7 +40,6 @@ __all__ = [
     "Expr",
     "Mul",
     "Neg",
-    "ParseError",
     "Preference",
     "Reading",
     "ReadingAnalysis",
@@ -53,8 +54,6 @@ __all__ = [
     "evaluate",
     "formula",
     "japanese",
-    "parse",
-    "parse_all",
     "prefer_fewest_lexemes",
     "prefer_hundreds",
     "prefer_largest_unit",
@@ -65,50 +64,13 @@ __all__ = [
     "select",
     "spanish",
     "spell",
+    *_PARSING_EXPORTS,
 ]
 
-_LANGUAGES = {"en": english, "es": spanish, "ja": japanese}
 
-
-def _grammar(language: str):
-    if language not in _LANGUAGES:
-        raise ValueError("language must be en, es or ja")
-    return _LANGUAGES[language]
-
-
-def decompositions(n: int, language: str) -> Iterator[Expr]:
-    """Yield the grammar's distinct arithmetic trees in default-first order."""
-    return _grammar(language).decompositions(n)
-
-
-def readings(source: int | str, language: str, *, context: Optional[str] = None) -> Iterator[Reading]:
-    """Yield the readings licensed for a given representation and context."""
-    if _grammar(language) is not english:
-        raise ValueError("structured readings are currently available only for English")
-    return english.readings(source, context=context)
-
-
-def prefer_fewest_lexemes(language: str) -> Preference:
-    """Count the ordered lexemes in the language's ordinary cardinal reading."""
-    grammar = _grammar(language)
-    if grammar is english:
-        return english.FewestLexemes()
-    if grammar is spanish:
-        return spanish.grammar.fewest_lexemes
-
-    def score(tree: Expr) -> int:
-        return -len(grammar.linearise(grammar.lexicalise(tree)))
-
-    return score
-
-
-def analyse(source: int | Expr | str | Reading, language: str, *,
-            preference: Optional[Preference] = None, **options) -> Analysis | ReadingAnalysis:
-    """Choose a decomposition for an integer or realise an explicit tree."""
-    return _grammar(language).analyse(source, preference=preference, **options)
-
-
-def spell(source: int | Expr | str | Reading, language: str, *,
-          preference: Optional[Preference] = None, **options) -> str:
-    """Return the reading selected by the grammar and optional speaker preference."""
-    return _grammar(language).spell(source, preference=preference, **options)
+def __getattr__(name: str):
+    """Load the inverse API only when one of its top-level names is requested."""
+    if name in _PARSING_EXPORTS:
+        from . import parsing
+        return getattr(parsing, name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")

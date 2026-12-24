@@ -17,7 +17,6 @@ from numerals import (
     decompositions,
     digits,
     english,
-    parse_all,
     prefer_hundreds,
     prefer_sequence,
     prefer_year,
@@ -90,6 +89,11 @@ class DecimalReadings(unittest.TestCase):
             with self.assertRaises(ValueError):
                 spell(2012, "en", context="year", **option)
 
+    def test_unavailable_structured_readings(self):
+        for code in ("es", "ja"):
+            with self.subTest(language=code), self.assertRaises(ValueError):
+                readings("0012", code, context="digits")
+
     def test_invalid_readings(self):
         for digit in ("", "10", "a", "０"):
             with self.assertRaises(ValueError):
@@ -106,10 +110,6 @@ class DecimalReadings(unittest.TestCase):
             SequenceReading((CardinalReading(Neg(Atom(1))),))
         with self.assertRaises(ValueError):
             spell(SequenceReading((CardinalReading(Add(Atom(7), Atom(4))),)), "en")
-
-    def test_arithmetic_parser_is_unchanged(self):
-        self.assertFalse(list(parse_all("nineteen oh one", "en")))
-        self.assertFalse(list(parse_all("twenty twelve", "en")))
 
 
 class Years(unittest.TestCase):

@@ -112,10 +112,3 @@ def compose_by(n: int, split: Callable[[int], tuple[int, int, int]]) -> Expr:
 def regroup(expr: Expr, units: Iterable[int]) -> Expr:
     """Choose a new factorisation of the same integer."""
     return compose(evaluate(expr), units)
-
-
-def as_hundreds(expr: Expr) -> Expr:
-    """Rephrase a four-digit magnitude in hundreds, e.g. 1500 as 15 × 100."""
-    if not 1000 <= abs(evaluate(expr)) < 10_000:
-        raise ValueError("the hundreds alternative requires a four-digit magnitude")
-    return regroup(expr, (10, 100))

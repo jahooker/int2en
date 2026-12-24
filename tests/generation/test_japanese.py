@@ -260,7 +260,7 @@ class Contexts(unittest.TestCase):
 class CommandLine(unittest.TestCase):
     def cli(self, *args):
         return subprocess.run([sys.executable, "-m", "numerals.japanese", *args],
-                              cwd=Path(__file__).resolve().parents[1],
+                              cwd=Path(__file__).resolve().parents[2],
                               text=True, capture_output=True, check=False)
 
     def test_explanation_uses_japanese_composition(self):

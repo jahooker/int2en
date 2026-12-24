@@ -22,3 +22,5 @@ jobs:
         run: python -m unittest discover -v
       - name: Check documentation examples
         run: python -m doctest README.md numerals/japanese/realisation.py
+      - name: Check parsing examples
+        run: python -m doctest docs/parsing.md

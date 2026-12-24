@@ -13,22 +13,57 @@ from numerals import (
     ES_MILLARDO,
     JA,
     Add,
-    AmbiguousNumeralError,
     Atom,
     Mul,
     Neg,
-    ParseError,
     analyse,
     as_hundreds,
     compose,
+    decompositions,
     evaluate,
-    parse,
-    parse_all,
+    spanish,
 )
 from numerals.japanese import CONTEXTS, LIMIT, Context, Lexeme
+from numerals.parsing import AmbiguousNumeralError, ParseError, parse, parse_all
 
 
 class Structures(unittest.TestCase):
+    def test_collecting_parses_loads_only_the_requested_language(self):
+        script = """
+import sys
+import numerals
+from numerals.generation import spell
+assert spell(21, 'es') == 'veintiuno'
+assert not any('parsing' in name for name in sys.modules if name.startswith('numerals.'))
+from numerals.parsing import parse, parse_all, ParseError, AmbiguousNumeralError
+assert numerals.parse is parse and numerals.parse_all is parse_all
+assert numerals.ParseError is ParseError and numerals.AmbiguousNumeralError is AmbiguousNumeralError
+assert parse('veintiuno', 'es') == numerals.compose(21, numerals.ES)
+assert 'numerals.spanish.parsing' in sys.modules
+assert 'numerals.english.parsing' not in sys.modules
+assert 'numerals.japanese.parsing' not in sys.modules
+"""
+        proc = subprocess.run([sys.executable, "-E", "-S", "-B", "-c", script],
+                              cwd=Path(__file__).resolve().parents[1], text=True, capture_output=True)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+
+    def test_english_twenty_hundred(self):
+        ordinary, hundreds = decompositions(2000, "en")
+        self.assertEqual(parse("two thousand", "en"), ordinary)
+        self.assertEqual(parse("twenty hundred", "en"), hundreds)
+
+    def test_arithmetic_parser_excludes_sequential_year_readings(self):
+        self.assertEqual(parse_all("nineteen oh one", "en"), ())
+        self.assertEqual(parse_all("twenty twelve", "en"), ())
+
+    def test_spanish_negative_suffix(self):
+        result = spanish.Writer(menos_or_negativo="negativo").analyse(-221, gender="feminine")
+        self.assertEqual(result.tree, parse(result.text, "es"))
+        self.assertIn(result, parse_all(result.text, "es", menos_or_negativo="negativo"))
+        self.assertFalse(parse_all(result.text, "es", menos_or_negativo="menos"))
+        for invalid in ("menos uno negativo", "uno negativa", "una negativo", "cero negativo"):
+            self.assertFalse(parse_all(invalid, "es"), invalid)
+
     def test_english_hundreds(self):
         a = parse("fifteen hundred", "en")
         b = parse("one thousand five hundred", "en")
@@ -183,6 +218,12 @@ class RoundTrips(unittest.TestCase):
         self.assertEqual(parse(expected.text, lang, **options), tree, expected.text)
         self.assertIn(expected, parse_all(expected.text, lang))
 
+    def test_every_decomposition_round_trips(self):
+        for language, n in [("en", -1501), ("en", 9999), ("es", 10**9),
+                            ("es", -(10**12 + 10**9 + 1)), ("ja", 21_021)]:
+            for tree in decompositions(n, language):
+                self.check(tree, language)
+
     def test_small_cardinals(self):
         for lang, units in [("en", EN), ("es", ES), ("ja", JA)]:
             for n in range(1000):
@@ -283,8 +324,20 @@ class CommandLine(unittest.TestCase):
         self.assertIn("じゅう", proc.stdout)
         self.assertIn("とお", proc.stdout)
 
+    def test_omitted_flags_leave_parsing_alternatives_open(self):
+        for code, text, value in [("en", "one and twenty", 21),
+                                  ("en", "twenty-first", 21),
+                                  ("es", "un millardo", 10**9),
+                                  ("es", "doscientas treinta y una", 231),
+                                  ("ja", "二十歳", 20)]:
+            with self.subTest(text=text):
+                result = self.cli("-l", code, text)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertTrue(result.stdout.startswith(f"{value} = "))
+
     def test_cli_errors(self):
         for args in [("one",), ("-l", "en", "--hundreds", "one"),
+                     ("-l", "en", "--context", "digits", "one"),
                      ("-l", "es", "uno mil"), ("-l", "ja", "--context", "hour", "十")]:
             proc = self.cli(*args)
             self.assertEqual(proc.returncode, 2)

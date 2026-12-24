@@ -180,6 +180,6 @@ For a counter with sound changes, test a productive form, a compound ending in t
 
 ## Verification and reading
 
-Run `python3 -m unittest -v tests.test_japanese` from the repository root. To test the module examples, run `python3 -m doctest numerals/japanese/realisation.py` from the same location. The tests compare 0–9,999 with an independent grid of place readings. A separate left-to-right kanji reader checks numerical round trips, including 1,000 reproducible random signed integers. Selected examples check the exact spelling and pronunciation of the higher units.
+Run `python3 -m unittest -v tests.generation.test_japanese` from the repository root. To test the module examples, run `python3 -m doctest numerals/japanese/realisation.py` from the same location. The tests compare 0–9,999 with an independent grid of place readings. A separate left-to-right kanji reader checks numerical round trips, including 1,000 reproducible random signed integers. Selected examples check the exact spelling and pronunciation of the higher units.
 
 The examples follow sets 1–4 and 12 of *Japanese numbers · Numerals, counters and dates*. Further references include the [University of Duisburg-Essen lesson on large numbers](https://www.uni-due.de/imperia/md/content/japan/grammar_9.pdf#page=15) for the two readings of ten million and the [Japanese–Lao dictionary numeral list](https://tetchan.net/home/lao/dic/ver2.0-web.pdf#page=321) for multiples of 兆.

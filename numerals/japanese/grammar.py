@@ -24,7 +24,12 @@ JA = tuple(sorted(UNITS))
 
 @dataclass(frozen=True, kw_only=True)
 class JapaneseAnalysis(Analysis):
+    kanji: str
+    hiragana: str
     lexical_tree: LexicalTree
+
+    def _result_lines(self) -> tuple[str, ...]:
+        return "Kanji    " + self.kanji, "Reading  " + self.hiragana
 
 
 def decompositions(n: int) -> Iterator[Expr]:
@@ -50,6 +55,11 @@ def lexicalise(tree: Expr, *, context: str = "number") -> LexicalTree:
     """Select Japanese constituents directly from the shared arithmetic tree."""
     composition = Composition(evaluate(tree), _place(magnitude(tree)))
     return realisation.lexicalise(composition, context=context)
+
+
+def fewest_lexemes(tree: Expr) -> int:
+    """Score an ordinary Japanese cardinal by the number of lexemes it uses."""
+    return -len(linearise(lexicalise(tree)))
 
 
 def analyse_tree(tree: Expr, *, context: str, kanji: bool) -> JapaneseAnalysis:

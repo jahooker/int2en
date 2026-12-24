@@ -37,8 +37,3 @@ def prefer_largest_unit(tree: Expr) -> int:
     if isinstance(tree, Mul) and isinstance(tree.right, Atom):
         return tree.right.value
     return 1
-
-
-def prefer_hundreds(tree: Expr) -> int:
-    """Favour a leading unit of one hundred whenever the grammar offers it."""
-    return int(prefer_largest_unit(tree) == 100)

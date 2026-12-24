@@ -16,8 +16,6 @@ class Analysis:
     lexemes: tuple[str, ...]
     text: str
     changes: tuple[str, ...] = ()
-    kanji: Optional[str] = None
-    hiragana: Optional[str] = None
 
     @property
     def value(self) -> int:
@@ -27,12 +25,11 @@ class Analysis:
         lines = [f"{self.value:,} = {formula(self.tree)}",
                  "Lexemes  " + " + ".join(self.lexemes)]
         lines.extend("Rule     " + change for change in self.changes)
-        if self.kanji is not None and self.hiragana is not None:
-            lines.append("Kanji    " + self.kanji)
-            lines.append("Reading  " + self.hiragana)
-        else:
-            lines.append("Result   " + self.text)
+        lines.extend(self._result_lines())
         return "\n".join(lines)
+
+    def _result_lines(self) -> tuple[str, ...]:
+        return ("Result   " + self.text,)
 
 
 def check_magnitude(n: int, limit: int) -> None:
