@@ -8,12 +8,13 @@ from .lexicon import A, AND, DOZEN, HALF, MINUS, NEGATIVE, Lexeme
 if TYPE_CHECKING:
     from .generation import generate
     from .grammar import (
-        DIGIT_NAMES, EnglishAnalysis, FewestLexemes, ReadingAnalysis, alternatives, as_hundreds,
+        DIGIT_NAMES, EnglishAnalysis, FewestLexemes, FewestSyllables, ReadingAnalysis, alternatives, as_hundreds,
         decompositions, lexicalise, prefer_dozens, prefer_halves, prefer_hundreds, prefer_sequence,
         prefer_year, readings, year_readings,
     )
     from .realisation import (
-        Lineariser, WordForm, inflect, linearise, ordinal_form, orthography, realise, segments,
+        Lineariser, WordForm, inflect, lexeme_count, linearise, ordinal_form, orthography, realise,
+        segments, syllable_count,
     )
     from .scales import LongScale, Scale, ShortScale
     from .semantics import DIGITS, EN, LEXICON, SCALE, TEENS, TENS, denote, interpret
@@ -29,13 +30,13 @@ if TYPE_CHECKING:
 _EXPORTS = {
     "generation": ("generate",),
     "grammar": (
-        "DIGIT_NAMES", "EnglishAnalysis", "FewestLexemes", "ReadingAnalysis", "alternatives",
+        "DIGIT_NAMES", "EnglishAnalysis", "FewestLexemes", "FewestSyllables", "ReadingAnalysis", "alternatives",
         "as_hundreds", "decompositions", "lexicalise", "prefer_dozens", "prefer_halves", "prefer_hundreds",
         "prefer_sequence", "prefer_year", "readings", "year_readings",
     ),
     "realisation": (
-        "Lineariser", "WordForm", "inflect", "linearise", "ordinal_form", "orthography", "realise",
-        "segments",
+        "Lineariser", "WordForm", "inflect", "lexeme_count", "linearise", "ordinal_form", "orthography", "realise",
+        "segments", "syllable_count",
     ),
     "scales": ("LongScale", "Scale", "ShortScale",),
     "semantics": ("DIGITS", "EN", "LEXICON", "SCALE", "TEENS", "TENS", "denote", "interpret",),

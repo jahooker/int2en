@@ -22,7 +22,7 @@ from ..reading import (
 )
 from .generation import analyses, mixed_dozen_phrases
 from .lexicon import DOZEN, NEGATIVE, OH, Lexeme
-from .realisation import linearise
+from .realisation import lexeme_count, syllable_count
 from .semantics import DIGITS, DOZEN_SIZE, EN, LEXICON, SCALE
 from .syntax import (
     HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase,
@@ -216,13 +216,35 @@ def _magnitude(tree: Expr, scale: Mapping[int, Lexeme]) -> UnsignedNumeral:
 
 
 @dataclass(frozen=True)
-class FewestLexemes:
+class _LengthPreference:
+    read: Callable[[Expr], LexicalTree] = lexicalise
+    inverted: bool = False
+
+    def _phrase(self, source: Expr | Reading | LexicalTree) -> LexicalTree:
+        if isinstance(source, Expr):
+            return self.read(source)
+        if isinstance(source, Reading):
+            return lexicalise(source)
+        return source
+
+
+@dataclass(frozen=True)
+class FewestLexemes(_LengthPreference):
     """Count ordinary English lexemes using the vocabulary of the caller."""
 
-    read: Callable[[Expr], LexicalTree] = lexicalise
+    def __call__(self, tree: Expr | Reading | LexicalTree) -> int:
+        return -lexeme_count(self._phrase(tree), inverted=self.inverted)
 
-    def __call__(self, tree: Expr) -> int:
-        return -len(linearise(self.read(tree)))
+
+@dataclass(frozen=True)
+class FewestSyllables(_LengthPreference):
+    """Rank pronunciations using the speaker's vocabulary and syllable counts."""
+
+    overrides: Optional[Mapping[str, int]] = None
+
+    def __call__(self, tree: Expr | Reading | LexicalTree) -> int:
+        return -syllable_count(self._phrase(tree), inverted=self.inverted, overrides=self.overrides)
 
 
 fewest_lexemes = FewestLexemes()
+fewest_syllables = FewestSyllables()

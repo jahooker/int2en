@@ -1,11 +1,11 @@
 """Linearisation, inflection and orthography of English phrases."""
 
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
 from .clitics import Ordinal
-from .lexicon import A, AND, DIGIT_WORDS, DOZEN, HALF, ONE, TENS_WORDS, Lexeme
+from .lexicon import A, AND, DIGIT_WORDS, DOZEN, HALF, ONE, TENS_WORDS, Lexeme, syllables
 from .syntax import (
     HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, SequencePhrase,
     TensCompound, UnsignedNumeral,
@@ -74,6 +74,18 @@ def linearise(tree: LexicalTree, *, inverted: bool = False,
         headed=_headed,
     )
     return order(tree, omit_initial_one=omit_initial_one)
+
+
+def lexeme_count(phrase: LexicalTree, *, inverted: bool = False) -> int:
+    """Count the lexemes supplied by linearisation, including conjunctions."""
+    return len(linearise(phrase, inverted=inverted))
+
+
+def syllable_count(phrase: LexicalTree, *, inverted: bool = False,
+                   overrides: Optional[Mapping[str, int]] = None) -> int:
+    """Count citation-form syllables, with optional counts keyed by lemma."""
+    words = linearise(phrase, inverted=inverted)
+    return sum(syllables(word, overrides) for word in words)
 
 
 def ordinal_form(lemma: str, *, zero: str = "zeroth") -> str:

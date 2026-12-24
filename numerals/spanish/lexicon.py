@@ -2,6 +2,33 @@
 
 # https://en.wiktionary.org/wiki/Appendix:Spanish_numerals
 
+# Count each word in isolation, treating e.g. vein-tiu-no as three syllables.
+_SYLLABLES = {
+    1: "un dos tres seis diez cien mil y",
+    2: ("cero uno una cuatro cinco siete ocho nueve once doce trece quince veinte veintiún "
+        "treinta ciento menos millón billón trillón"),
+    3: ("catorce dieciséis dieciocho veintiuno veintiuna veintidós veintitrés veintiséis veintiocho "
+        "cuarenta cincuenta sesenta setenta ochenta noventa doscientos trescientos quinientos "
+        "seiscientos millardo millardos cuatrillón quintillón sextillón septillón octillón "
+        "nonillón decillón"),
+    4: ("diecisiete diecinueve veinticuatro veinticinco veintisiete veintinueve cuatrocientos "
+        "setecientos ochocientos novecientos negativo negativa undecillón duodecillón"),
+}
+_COUNTS = {word: n for n, words in _SYLLABLES.items() for word in words.split()}
+
+
+def syllables(form: str) -> int:
+    """Count the inflected form, including the extra syllable of -illones."""
+    if form.endswith("ientas"):
+        form = form[:-2] + "os"
+    if form.endswith("illones"):
+        return 1 + syllables(form[:-4] + "ón")
+    try:
+        return _COUNTS[form]
+    except KeyError:
+        raise ValueError(f"unknown syllable count for {form!r}") from None
+
+
 GrammaticalNumber = int
 SG, PL = 0, 1
 

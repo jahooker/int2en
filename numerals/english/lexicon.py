@@ -1,6 +1,8 @@
 """English lexical identities, independent of their numerical interpretation."""
 
+from collections.abc import Mapping
 from dataclasses import dataclass
+from typing import Optional
 
 from .suffixes import teen, ty
 
@@ -37,3 +39,34 @@ TENS_WORDS = tuple(
     Lexeme(root + ty()) for root in ("twen", "thir", "for", "five", "six", "seven", "eight", "nine")
 )
 CARDINAL_WORDS = (*DIGIT_WORDS, *TEEN_WORDS, *TENS_WORDS)
+
+
+# Citation forms, with full syllables in seven, eleven, etc.
+_SYLLABLES = {
+    1: "a and half oh one two three four five six eight nine ten twelve",
+    2: ("zero seven minus dozen hundred thousand thirteen fourteen fifteen sixteen eighteen nineteen "
+        "twenty thirty forty fifty sixty eighty ninety"),
+    3: "negative eleven seventeen seventy",
+}
+_COUNTS = {word: n for n, words in _SYLLABLES.items() for word in words.split()}
+_SCALE_PREFIXES = {
+    2: "m b tr",
+    3: "quadr quint sext sept oct non dec",
+    4: "undec",
+    5: "duodec",
+}
+_COUNTS.update({prefix + ending: n for n, prefixes in _SCALE_PREFIXES.items()
+                for prefix in prefixes.split() for ending in ("illion", "illiard")})
+
+
+def syllables(word: Lexeme, overrides: Optional[Mapping[str, int]] = None) -> int:
+    """Look up a pronunciation, allowing a speaker to supply their own counts."""
+    if overrides is not None and word.lemma in overrides:
+        count = overrides[word.lemma]
+        if type(count) is not int or count < 1:
+            raise ValueError("a syllable count must be a positive integer")
+        return count
+    try:
+        return _COUNTS[word.lemma]
+    except KeyError:
+        raise ValueError(f"unknown syllable count for {word.lemma!r}") from None

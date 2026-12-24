@@ -1,6 +1,7 @@
 """Configurable English number writing using the shared numeral grammar."""
 
 from collections.abc import Generator, Iterable
+from dataclasses import replace
 from operator import index
 from typing import ClassVar, Optional
 
@@ -268,8 +269,9 @@ class Writer:
                     yield tree
 
         preference = self.preference
-        if type(preference) is grammar.FewestLexemes and preference.read is grammar.lexicalise:
-            preference = grammar.FewestLexemes(phrases.__getitem__)
+        if isinstance(preference, grammar._LengthPreference) and preference.read is grammar.lexicalise:
+            preference = replace(preference, read=phrases.__getitem__,
+                                 inverted=self.two_part_strategy is Writer.tens_last)
         return prepare(value, choices, preference)
 
     def lexicalise(self, i: int, *, vocabulary_item_choice_function=None) -> CardinalPhrase:

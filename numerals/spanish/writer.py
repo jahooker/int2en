@@ -9,7 +9,7 @@ from ..expressions import Expr
 from ..preferences import Preference
 from .grammar import (
     GENDERS, MINUS, NEGATIVO, SCALE, SpanishAnalysis, analyse_tree,
-    decompositions, fewest_lexemes, scale_lexemes,
+    decompositions, fewest_lexemes, fewest_syllables, scale_lexemes,
 )
 from .scales import Scale
 
@@ -38,11 +38,13 @@ class Writer:
             raise ValueError("gender must be standalone, masculine or feminine")
         heads = SCALE if self.scale is Scale else scale_lexemes(self.scale)
         trees = partial(decompositions, millardo=self.millardo, scale=heads)
+        marker = MINUS if self.menos_or_negativo == "menos" else NEGATIVO
         preference = self.preference
         if preference is fewest_lexemes:
             preference = partial(fewest_lexemes, scale=heads)
+        elif preference is fewest_syllables:
+            preference = partial(fewest_syllables, scale=heads, gender=gender, negative=marker)
         tree = prepare(source, trees, preference)
-        marker = MINUS if self.menos_or_negativo == "menos" else NEGATIVO
         return analyse_tree(tree, gender=gender, negative=marker, scale=heads)
 
     def spell(self, source: int | Expr, *, gender: str = "standalone") -> str:

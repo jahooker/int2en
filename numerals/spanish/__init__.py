@@ -25,9 +25,11 @@ from .grammar import (
     decompositions,
     inflect,
     inflect_one,
+    lexeme_count,
     lexicalise,
     linearise,
     orthography,
+    syllable_count,
 )
 from .lexicon import PL, SG, cientos_compounds, maybe_apocopate, tens
 from .scales import Scale
@@ -38,6 +40,6 @@ __all__ = [
     "PL", "PLURALS", "SCALE", "SG", "Lexeme", "LexicalTree", "NegativePhrase",
     "NumeralPhrase", "Occurrence", "Scale", "SpanishAnalysis", "TensCompound",
     "UnsignedNumeral", "WordForm", "Writer", "analyse", "cardinal", "cientos_compounds", "decompositions",
-    "inflect", "inflect_one", "lexicalise", "linearise", "maybe_apocopate",
-    "orthography", "spell", "tens",
+    "inflect", "inflect_one", "lexeme_count", "lexicalise", "linearise", "maybe_apocopate",
+    "orthography", "spell", "syllable_count", "tens",
 ]

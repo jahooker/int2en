@@ -18,6 +18,7 @@ from .lexicon import (
     cientos_compounds,
     maybe_apocopate,
     mil,
+    syllables,
     tens,
 )
 from .scales import MILLARDO, Scale
@@ -183,9 +184,14 @@ def linearise(tree: LexicalTree, *, gender: str = "standalone") -> tuple[Occurre
             raise TypeError("expected a Spanish lexical tree")
 
 
-def fewest_lexemes(tree: Expr, *, scale: Mapping[int, Lexeme] = SCALE) -> int:
-    """Score a decomposition using the writer's own scale nouns."""
-    return -len(linearise(lexicalise(tree, scale=scale)))
+def lexeme_count(phrase: LexicalTree) -> int:
+    """Count ordered lexemes, including y and any sign marker."""
+    return len(linearise(phrase))
+
+
+def fewest_lexemes(tree: Expr | LexicalTree, *, scale: Mapping[int, Lexeme] = SCALE) -> int:
+    phrase = lexicalise(tree, scale=scale) if isinstance(tree, Expr) else tree
+    return -lexeme_count(phrase)
 
 
 @dataclass(frozen=True)
@@ -217,6 +223,17 @@ def inflect_one(item: Occurrence) -> WordForm:
 
 def inflect(occurrences: tuple[Occurrence, ...]) -> tuple[WordForm, ...]:
     return tuple(inflect_one(item) for item in occurrences)
+
+
+def syllable_count(phrase: LexicalTree, *, gender: str = "standalone") -> int:
+    """Count syllables after apocope, agreement and pluralisation."""
+    return sum(syllables(word.form) for word in inflect(linearise(phrase, gender=gender)))
+
+
+def fewest_syllables(tree: Expr | LexicalTree, *, gender: str = "standalone",
+                     negative: Lexeme = MINUS, scale: Mapping[int, Lexeme] = SCALE) -> int:
+    phrase = lexicalise(tree, negative=negative, scale=scale) if isinstance(tree, Expr) else tree
+    return -syllable_count(phrase, gender=gender)
 
 
 def orthography(words: tuple[WordForm, ...]) -> str:

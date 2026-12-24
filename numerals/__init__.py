@@ -11,7 +11,10 @@ if TYPE_CHECKING:
         prefer_sequence, prefer_year,
     )
     from .expressions import Add, Atom, Expr, Half, Mul, Neg, compose, evaluate, formula, regroup
-    from .generation import analyse, decompositions, prefer_fewest_lexemes, readings, spell
+    from .generation import (
+        analyse, decompositions, lexeme_count, prefer_fewest_lexemes, prefer_fewest_syllables,
+        readings, spell, syllable_count,
+    )
     from .japanese import JA
     from .parsing import AmbiguousNumeralError, ParseError, parse, parse_all
     from .preferences import Preference, prefer_largest_unit, select
@@ -26,7 +29,10 @@ _EXPORTS = {
         "prefer_sequence", "prefer_year",
     ),
     "expressions": ("Add", "Atom", "Expr", "Half", "Mul", "Neg", "compose", "evaluate", "formula", "regroup",),
-    "generation": ("analyse", "decompositions", "prefer_fewest_lexemes", "readings", "spell",),
+    "generation": (
+        "analyse", "decompositions", "lexeme_count", "prefer_fewest_lexemes", "prefer_fewest_syllables",
+        "readings", "spell", "syllable_count",
+    ),
     "japanese": ("JA",),
     "parsing": ("AmbiguousNumeralError", "ParseError", "parse", "parse_all",),
     "preferences": ("Preference", "prefer_largest_unit", "select",),

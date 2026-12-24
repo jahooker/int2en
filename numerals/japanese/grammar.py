@@ -57,9 +57,26 @@ def lexicalise(tree: Expr, *, context: str = "number") -> LexicalTree:
     return realisation.lexicalise(composition, context=context)
 
 
-def fewest_lexemes(tree: Expr) -> int:
-    """Score an ordinary Japanese cardinal by the number of lexemes it uses."""
-    return -len(linearise(lexicalise(tree)))
+def lexeme_count(phrase: LexicalTree) -> int:
+    """Count the expressed lexemes before sound changes."""
+    return len(linearise(phrase))
+
+
+def syllable_count(phrase: LexicalTree) -> int:
+    """Count syllables within each realised numeral or counter part."""
+    # Within this vocabulary, small glides, ん, っ and vowel extensions
+    # belong to the preceding syllable. Initial vowels start a new part,
+    # e.g. the お in じゅう + おく.
+    return sum(1 + sum(kana not in "ゃゅょんっいうお" for kana in part[1:])
+               for part in realise(phrase).parts)
+
+
+def fewest_lexemes(tree: Expr | LexicalTree) -> int:
+    return -lexeme_count(lexicalise(tree) if isinstance(tree, Expr) else tree)
+
+
+def fewest_syllables(tree: Expr | LexicalTree) -> int:
+    return -syllable_count(lexicalise(tree) if isinstance(tree, Expr) else tree)
 
 
 def analyse_tree(tree: Expr, *, context: str, kanji: bool) -> JapaneseAnalysis:

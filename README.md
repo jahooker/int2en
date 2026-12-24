@@ -120,9 +120,12 @@ the grammar accepts, starting with its usual reading.
 ```
 
 English offers the hundreds alternative for a whole four-digit magnitude,
-including negative numbers. For 2,000 the grammar licenses both *two
-thousand* and *twenty hundred*. The first is the default. A speaker can
-avoid the second without excluding it from the grammar.
+including negative numbers. A speaker who readily says *nineteen hundred*
+and *twenty-one hundred* may still prefer *two thousand* to *twenty
+hundred*. The grammar allows all three hundreds readings. For 2,000,
+*two thousand* is the default. Choosing the shorter pronunciation would
+reproduce this pattern, but the pattern alone cannot tell us why a
+speaker prefers those forms.
 
 The design note on [cardinal and collective-noun constructions](docs/cardinal-and-collective-noun-constructions.md)
 explores why *ten hundred men* and *ten hundreds* answer different questions.
@@ -149,13 +152,83 @@ or `spell` when starting from an integer.
 'un millardo'
 >>> spell(1521, "en", preference=prefer_fewest_lexemes("en"))
 'fifteen hundred and twenty-one'
+>>> brief = prefer_fewest_lexemes("en")
+>>> [spell(n, "en", preference=brief) for n in (1900, 2000, 2100)]
+['nineteen hundred', 'two thousand', 'twenty-one hundred']
 
 ```
 
 `prefer_largest_unit` scores the leading unit. `prefer_fewest_lexemes`
 counts the ordered lexemes in the ordinary cardinal reading, including
-conjunctions. A speaker can also supply a function of their own. For
-example, this speaker counts in hundreds for years before 2000.
+conjunctions. In the last example, *twenty-one hundred* has three lexemes
+and *two thousand one hundred* has four. At 2,000 both readings have two
+lexemes, so *two thousand* wins the tie by coming first.
+
+### Count lexemes and syllables
+
+`lexeme_count` and `syllable_count` return positive counts. Pass an
+integer for its default cardinal, or pass an expression, a phrase or an
+English reading to measure a particular choice.
+
+```pycon
+>>> from numerals import lexeme_count, syllable_count, prefer_fewest_syllables
+>>> for n in (2000, 2100):
+...     for tree in decompositions(n, "en"):
+...         print(spell(tree, "en"), lexeme_count(tree, "en"), syllable_count(tree, "en"))
+two thousand 2 3
+twenty hundred 2 4
+two thousand one hundred 4 6
+twenty-one hundred 3 5
+
+```
+
+Consider three separate questions about 500,000.
+
+- **Grammaticality.** Which phrases does the grammar allow? Both *half a
+  million* and *five hundred thousand* express the same number.
+- **Description.** How long is each phrase? Both contain three lexemes.
+  *Half a million* has four syllables and *five hundred thousand* has five.
+- **Speaker preference.** What does the speaker want to convey? Someone
+  reporting progress towards a target of a million signatures might say
+  *half a million* to emphasise the halfway point. Someone comparing
+  successive totals might say *four hundred thousand*, *five hundred
+  thousand* and *six hundred thousand* to keep the unit constant.
+
+The two built-in length preferences illustrate ways to rank phrases.
+Whether either count influences a speaker's choice in fluent speech is
+an empirical question. Each function negates its count because higher
+scores win. Here the lexeme counts tie, so the first phrase in grammar
+order wins. The syllable counts favour *half a million*.
+
+```pycon
+>>> spell(500_000, "en", preference=prefer_fewest_lexemes("en"))
+'five hundred thousand'
+>>> spell(500_000, "en", preference=prefer_fewest_syllables("en"))
+'half a million'
+
+```
+
+You can also rank phrases directly. For example, to fit a line of verse,
+choose the phrase closest to four syllables, breaking ties in favour of
+fewer lexemes. The language-specific functions take a lexical tree.
+
+```pycon
+>>> from numerals import english
+>>> def fit_line(phrase):
+...     return (abs(english.syllable_count(phrase) - 4), english.lexeme_count(phrase))
+>>> english.realise(min(english.generate(2000), key=fit_line))
+'twenty hundred'
+
+```
+
+Counts follow the grammar's pronunciation conventions. English counts
+full cardinal forms, including *and* and both parts of *twenty-one*.
+Spanish counts inflected words separately, so *cien* has one syllable
+and *ciento* has two. Japanese counts syllables after sound changes,
+so ろっぴゃく has three syllables. A long vowel stays within one syllable.
+
+You can pass a custom score to `spell` too. For example, this speaker
+counts in hundreds for years before 2000.
 
 ```pycon
 >>> def year_preference(tree):
@@ -764,8 +837,13 @@ full set that fits. This keeps *hundred* available for 500 both by itself
 and in *one thousand five hundred*. A scale can omit a unit entirely by
 leaving it out of `vocabulary()`.
 
-The built-in `prefer_fewest_lexemes("en")` counts the writer's own lexemes.
-Pass `english.FewestLexemes(read=...)` to supply a custom reading function.
+Both length preferences use the writer's own vocabulary and word order
+before any custom punctuation or formatting. Pass a custom reading function
+to `english.FewestLexemes(read=...)` or `english.FewestSyllables(read=...)`.
+For a new scale word or a different pronunciation, supply counts by lemma,
+as in `english.FewestSyllables(overrides={"grand": 1})`. The same
+`overrides` argument works with `english.syllable_count(phrase)`.
+An unknown word raises `ValueError` when its syllables are counted.
 
 ```pycon
 >>> from numerals import prefer_hundreds
@@ -877,7 +955,8 @@ context and explains how to inspect the derivation in Python.
 ## Repository layout
 
 [Generation](numerals/generation.py) exposes `spell`, `analyse`, `decompositions`,
-`readings` and `prefer_fewest_lexemes`. These functions are also available
+`readings`, `lexeme_count`, `syllable_count`, `prefer_fewest_lexemes` and
+`prefer_fewest_syllables`. These functions are also available
 directly from `numerals`. The [language registry](numerals/_languages.py)
 connects them to the [English](numerals/english/), [Spanish](numerals/spanish/)
 and [Japanese](numerals/japanese/) grammars and writers.
