@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from int2ja import CONTEXTS, Context, Lexeme, realise
-from int2ja.int2ja import LARGE_UNITS, LEXICON, MINUS
-
-from .expressions import Atom, Expr, compose
-from .japanese import JA
+from ..expressions import Atom, Expr, compose
+from .grammar import JA
+from .realisation import CONTEXTS, LARGE_UNITS, LEXICON, MINUS, Context, Lexeme, realise
 
 
 def _numeral_forms():

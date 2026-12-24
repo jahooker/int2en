@@ -21,4 +21,4 @@ jobs:
       - name: Run unit tests
         run: python -m unittest discover -v
       - name: Check documentation examples
-        run: python -m doctest README.md int2ja/int2ja.py
+        run: python -m doctest README.md numerals/japanese/realisation.py

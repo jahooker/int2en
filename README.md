@@ -452,7 +452,7 @@ python3 -m numerals --parse -l ja --context age はたち 二十一歳
 
 - **English** recovers the cardinal lemma of a final ordinal using the same clitic as the generator. In *one and twenty* the units come first in speech but occupy the right branch of the addition. The parser tries both orders where appropriate.
 - **Spanish** indexes the outputs of the existing inflection rules. *Cien* and *ciento* supply the same subtree. Bare *mil* supplies an implicit coefficient of one. In *mil millones* that whole thousand is the coefficient of *millones*.
-- **Japanese** uses [a segmenter](numerals/_japanese_forms.py) built from the kanji and the surface parts produced by the existing sound rules. In ろっぴゃく, ろっ contributes six and ぴゃく contributes the scale hundred. The segmenter tries all matching prefixes and bounds the search by the four available four-digit groups.
+- **Japanese** uses [a segmenter](numerals/japanese/forms.py) built from the kanji and the surface parts produced by the existing sound rules. In ろっぴゃく, ろっ contributes six and ぴゃく contributes the scale hundred. The segmenter tries all matching prefixes and bounds the search by the four available four-digit groups.
 
 The Japanese parser reads the current counter definitions on each call. You can
 [add a counter](docs/japanese.md#inspect-or-extend-the-model) after importing
@@ -669,7 +669,7 @@ context and explains how to inspect the derivation in Python.
 - [Analysis](numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. Only Japanese provides both a spelling and a pronunciation.
 - [English](numerals/english/grammar.py) supplies the vocabulary, lexical trees, linearisation and [ordinal rules](numerals/english/clitics.py) for both interfaces. [Writer](numerals/english/writer.py) configures the [scale](numerals/scales.py) and how the parts are joined. The British grammar in `numerals` uses the short scale and inserts *and* before an additive remainder below 100. It supports inverted order for cardinals.
 - [Spanish](numerals/spanish/grammar.py) reuses the [Spanish lexicon](numerals/spanish/lexicon.py). The default is a standalone cardinal. Gender selects ordinary prenominal forms, with feminine agreement through *mil* and masculine agreement before *millón*. The caller supplies any noun. Use `ES_MILLARDO` to compose a tree with that unit, or pass `millardo=True` when spelling an integer.
-- [Japanese](numerals/japanese.py) translates arithmetic nodes directly to [Place](int2ja/int2ja.py) and shares its lexical trees, linearisation and [sound rules](docs/japanese.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
+- [Japanese](numerals/japanese/grammar.py) translates arithmetic nodes directly to [Place](numerals/japanese/realisation.py) and shares its lexical trees, linearisation and [sound rules](docs/japanese.md) with the standalone converter. The supported contexts are `number`, `things`, `people`, `age`, `hour`, `minute`, `month` and `day`.
 
 The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. Generation and parsing cover complete signed integer expressions in these grammars. The parser does not extract numbers from running prose or accept arbitrary dialectal variants. The existing converters and [decimal decomposition experiments](experiments/decompose10.py) can be used independently.
 
@@ -694,7 +694,7 @@ and the examples in the Japanese module in separate commands.
 ```sh
 python3 -m unittest discover -v
 python3 -m doctest README.md
-python3 -m doctest int2ja/int2ja.py
+python3 -m doctest numerals/japanese/realisation.py
 ```
 
 [The shared tests](tests/test_numerals.py) check structural equality, meaning-preserving transformations, context-sensitive realisation and CLI behaviour. They also compare the new readings with the original converters across the first thousand integers.

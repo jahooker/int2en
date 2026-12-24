@@ -4,9 +4,8 @@ import argparse
 import re
 import sys
 
-from int2ja import CONTEXTS
-
 from . import EN, analyse, as_hundreds, compose, evaluate, formula, parse_all
+from .japanese import CONTEXTS
 
 
 def main():

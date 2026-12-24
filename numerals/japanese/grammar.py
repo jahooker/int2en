@@ -6,25 +6,20 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Optional
 
-import int2ja
-from int2ja import (
+from ..analysis import Analysis, check_magnitude, magnitude, prepare
+from ..expressions import Add, Atom, Expr, Mul, compose, evaluate
+from ..preferences import Preference
+from . import realisation
+from .realisation import (
     LIMIT,
+    UNITS,
     Composition,
-    CounterPhrase as CounterPhrase,
-    Lexeme as Lexeme,
     LexicalTree,
-    NegativePhrase as NegativePhrase,
-    NumeralPhrase as NumeralPhrase,
     Place,
     linearise,
     orthography,
     realise,
 )
-from int2ja.int2ja import UNITS
-
-from .analysis import Analysis, check_magnitude, magnitude, prepare
-from .expressions import Add, Atom, Expr, Mul, compose, evaluate
-from .preferences import Preference
 
 JA = tuple(sorted(UNITS))
 
@@ -56,7 +51,7 @@ def _place(tree: Expr) -> int | Place:
 def lexicalise(tree: Expr, *, context: str = "number") -> LexicalTree:
     """Select Japanese constituents directly from the shared arithmetic tree."""
     composition = Composition(evaluate(tree), _place(magnitude(tree)))
-    return int2ja.lexicalise(composition, context=context)
+    return realisation.lexicalise(composition, context=context)
 
 
 def analyse(source: int | Expr, *, context: str = "number",

@@ -6,12 +6,11 @@ from collections.abc import Iterator
 from typing import Optional, cast
 from unicodedata import normalize
 
-from int2ja import CONTEXTS
-
 from . import english, japanese, spanish
-from ._japanese_forms import readings
 from .analysis import Analysis
 from .expressions import Add, Atom, Expr, Mul, Neg
+from .japanese import CONTEXTS
+from .japanese.forms import readings
 
 
 class ParseError(ValueError):
