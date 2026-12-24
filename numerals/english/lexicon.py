@@ -4,8 +4,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Optional
 
-from .suffixes import teen, ty
-
 
 @dataclass(frozen=True)
 class Lexeme:
@@ -30,16 +28,40 @@ COUNTING_HEADS = (DOZEN, GROSS)
 HUNDRED = Lexeme("hundred")
 THOUSAND = Lexeme("thousand")
 
-ZERO, ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE = DIGIT_WORDS = tuple(
-    map(Lexeme, "zero one two three four five six seven eight nine".split())
-)
-TEN, ELEVEN, TWELVE = Lexeme("ten"), Lexeme("eleven"), Lexeme("twelve")
-TEEN_WORDS = (TEN, ELEVEN, TWELVE, *(
-    Lexeme(root + teen()) for root in ("thir", "four", "five", "six", "seven", "eight", "nine")
-))
-TENS_WORDS = tuple(
-    Lexeme(root + ty()) for root in ("twen", "thir", "for", "five", "six", "seven", "eight", "nine")
-)
+ZERO = Lexeme("zero")
+ONE = Lexeme("one")
+TWO = Lexeme("two")
+THREE = Lexeme("three")
+FOUR = Lexeme("four")
+FIVE = Lexeme("five")
+SIX = Lexeme("six")
+SEVEN = Lexeme("seven")
+EIGHT = Lexeme("eight")
+NINE = Lexeme("nine")
+
+TEN = Lexeme("ten")
+ELEVEN = Lexeme("eleven")
+TWELVE = Lexeme("twelve")
+THIRTEEN = Lexeme("thirteen")
+FOURTEEN = Lexeme("fourteen")
+FIFTEEN = Lexeme("fifteen")
+SIXTEEN = Lexeme("sixteen")
+SEVENTEEN = Lexeme("seventeen")
+EIGHTEEN = Lexeme("eighteen")
+NINETEEN = Lexeme("nineteen")
+
+TWENTY = Lexeme("twenty")
+THIRTY = Lexeme("thirty")
+FORTY = Lexeme("forty")
+FIFTY = Lexeme("fifty")
+SIXTY = Lexeme("sixty")
+SEVENTY = Lexeme("seventy")
+EIGHTY = Lexeme("eighty")
+NINETY = Lexeme("ninety")
+
+DIGIT_WORDS = (ZERO, ONE, TWO, THREE, FOUR, FIVE, SIX, SEVEN, EIGHT, NINE)
+TEEN_WORDS = (TEN, ELEVEN, TWELVE, THIRTEEN, FOURTEEN, FIFTEEN, SIXTEEN, SEVENTEEN, EIGHTEEN, NINETEEN)
+TENS_WORDS = (TWENTY, THIRTY, FORTY, FIFTY, SIXTY, SEVENTY, EIGHTY, NINETY)
 CARDINAL_WORDS = (*DIGIT_WORDS, *TEEN_WORDS, *TENS_WORDS)
 
 
