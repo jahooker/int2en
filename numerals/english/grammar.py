@@ -21,10 +21,10 @@ from ..reading import (
     grouped_reading,
 )
 from .generation import analyses, mixed_dozen_phrases
-from .lexicon import DOZEN, NEGATIVE, OH, Lexeme
+from .lexicon import DIGIT_NAMES, DOZEN, NEGATIVE, Lexeme
 from .realisation import lexeme_count, syllable_count
 from .semantics import (
-    DIGITS, DOZEN_SIZE, EN, GROSS_SIZE, GROUP_HEADS, LEXICON, MYRIAD_SIZE, SCALE, SCORE_SIZE,
+    DOZEN_SIZE, EN, GROSS_SIZE, GROUP_HEADS, LEXICON, MYRIAD_SIZE, SCALE, SCORE_SIZE,
 )
 from .syntax import (
     HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase,
@@ -56,7 +56,6 @@ class ReadingAnalysis:
 
 
 DIGIT_CONTEXTS = ("digits", "pairs", "year")
-DIGIT_NAMES = {str(n): word for n, word in DIGITS.items()} | {"0": OH}
 
 
 def as_hundreds(expr: Expr) -> Expr:

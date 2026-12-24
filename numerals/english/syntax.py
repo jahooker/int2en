@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from .lexicon import (
-    A, AND, CARDINAL_WORDS, COUNTING_HEADS, DIGIT_WORDS, DOZEN, HALF, MINUS, NEGATIVE, OH, ONE,
+    A, CARDINAL_WORDS, COUNTING_HEADS, DIGIT_WORDS, DOZEN, MINUS, NEGATIVE, NON_HEADS, ONE,
     TENS_WORDS, ZERO, Lexeme,
 )
 
@@ -24,7 +24,7 @@ class TensCompound:
 
 
 def _require_head(head: Lexeme) -> None:
-    if not isinstance(head, Lexeme) or head in (*CARDINAL_WORDS, A, AND, HALF, NEGATIVE, MINUS, OH):
+    if not isinstance(head, Lexeme) or head in NON_HEADS:
         raise ValueError("expected a scale head")
 
 

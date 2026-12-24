@@ -61,7 +61,8 @@ assert 'numerals.japanese.parsing' not in sys.modules
                     self.assertEqual(result.lexical_tree, phrase)
                     self.assertEqual(result.tree, english.interpret(phrase))
                     self.assertEqual(result.value, n)
-        for text in ("zero hundred", "one thousand zero", "one hundred hundred", "ten thousand hundred"):
+        for text in ("nil", "nilth", "zero hundred", "one thousand zero", "one hundred hundred",
+                     "ten thousand hundred"):
             self.assertFalse(parse_all(text, "en"), text)
 
     def test_english_dozens(self):

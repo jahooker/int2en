@@ -6,6 +6,7 @@ from numerals import (
     analyse, decompositions, english, lexeme_count, prefer_fewest_lexemes,
     prefer_fewest_syllables, readings, select, spell, syllable_count,
 )
+from numerals.english import lexicon
 
 
 class Counts(unittest.TestCase):
@@ -85,6 +86,10 @@ class Counts(unittest.TestCase):
                         self.assertEqual(prefer(lang)(tree), -count)
 
     def test_builtin_vocabulary_has_syllable_counts(self):
+        for word in vars(lexicon).values():
+            if isinstance(word, english.Lexeme):
+                with self.subTest(lemma=word.lemma):
+                    self.assertGreater(english.syllable_count(word), 0)
         for lang, limit in (("en", 42), ("es", 78), ("ja", 16)):
             for n in (*range(100), *range(100, 1000, 100), 10**limit - 1):
                 self.assertGreater(syllable_count(n, lang), 0)

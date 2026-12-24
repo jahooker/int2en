@@ -2,8 +2,11 @@
 
 from collections.abc import Mapping
 
-from ..expressions import Add, Atom, Expr, Half, Mul, Neg, evaluate
-from .lexicon import A, DIGIT_WORDS, DOZEN, GROSS, MYRIAD, SCORE, TEEN_WORDS, TENS_WORDS, Lexeme
+from ..expressions import Add, Atom, Expr, Half, Mul, Neg, compose, evaluate
+from .lexicon import (
+    A, CARDINAL_WORDS, DIGIT_WORDS, DOZEN, GROSS, GROUP_HEADS, MYRIAD, SCORE, TEEN_WORDS,
+    TENS_WORDS, VALUES, Lexeme,
+)
 from .scales import Scale, ShortScale, check_scale
 from .syntax import (
     Cardinal, HalfPhrase, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, SequencePhrase, TensCompound,
@@ -14,21 +17,15 @@ from .syntax import (
 DIGITS = dict(enumerate(DIGIT_WORDS))
 TEENS = dict(enumerate(TEEN_WORDS))
 TENS = dict(enumerate(TENS_WORDS, start=2))
-_TEN = Mul(Atom(1), Atom(10))
-_MEANINGS = {
-    **{word: Atom(n) for n, word in DIGITS.items()},
-    **{word: Add(_TEN, Atom(n)) if n else _TEN for n, word in TEENS.items()},
-    **{word: Mul(Atom(n), Atom(10)) for n, word in TENS.items()},
-}
-LEXICON = {expression: word for word, expression in _MEANINGS.items()}
+_MEANINGS = {word: compose(value, (10,)) for word, value in VALUES.items()}
+LEXICON = {_MEANINGS[word]: word for word in CARDINAL_WORDS}
 SCALE = {n: Lexeme(name) for n, name in ShortScale.vocabulary().items()}
 EN = (10, *sorted(SCALE))
-DOZEN_SIZE = 12
-SCORE_SIZE = 20
-GROSS_SIZE = DOZEN_SIZE ** 2
-MYRIAD_SIZE = 10_000
-GROUP_HEADS = {DOZEN_SIZE: DOZEN, SCORE_SIZE: SCORE, GROSS_SIZE: GROSS, MYRIAD_SIZE: MYRIAD}
 _GROUP_SIZES = {word: n for n, word in GROUP_HEADS.items()}
+DOZEN_SIZE = _GROUP_SIZES[DOZEN]
+SCORE_SIZE = _GROUP_SIZES[SCORE]
+GROSS_SIZE = _GROUP_SIZES[GROSS]
+MYRIAD_SIZE = _GROUP_SIZES[MYRIAD]
 _UNITS = {word: n for n, word in SCALE.items()}
 
 

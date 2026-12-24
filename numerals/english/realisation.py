@@ -6,7 +6,7 @@ from typing import Generic, Optional, TypeVar
 
 from .clitics import Ordinal
 from .lexicon import (
-    A, AND, COUNTING_HEADS, DIGIT_WORDS, HALF, ONE, PLURALS, TENS_WORDS,
+    A, AND, COUNTING_HEADS, DIGIT_WORDS, HALF, ONE, PLURALS, STANDALONE_WORDS, TENS_WORDS,
     Lexeme, syllables,
 )
 from .syntax import (
@@ -113,7 +113,7 @@ def inflect(lexemes: tuple[Lexeme, ...], *, ordinal: bool = False) -> tuple[Word
     forms = [WordForm(item, item.lemma) for item in lexemes]
     if ordinal:
         last = lexemes[-1]
-        if last in COUNTING_HEADS or HALF in lexemes:
+        if last in COUNTING_HEADS or last in STANDALONE_WORDS or HALF in lexemes:
             raise ValueError("ordinal requires an ordinary English numeral")
         forms[-1] = WordForm(last, ordinal_form(last.lemma))
     elif lexemes and lexemes[-1] in PLURALS:

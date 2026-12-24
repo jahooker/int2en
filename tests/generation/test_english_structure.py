@@ -11,7 +11,7 @@ from numerals.english import (
     MINUS, NEGATIVE, Lexeme, LongScale, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound,
     Writer, denote, generate, interpret, realise,
 )
-from numerals.english.lexicon import ELEVEN, FIVE, HUNDRED, OH, ONE, THOUSAND, ZERO
+from numerals.english.lexicon import ELEVEN, FIVE, HUNDRED, NIL, OH, ONE, THOUSAND, ZERO
 
 
 class Independence(unittest.TestCase):
@@ -50,6 +50,22 @@ for name in ('english.realisation', 'english.generation', 'english.writer', 'par
 
 
 class Constituents(unittest.TestCase):
+    def test_nil_shares_a_value_with_zero_but_has_its_own_pronunciation(self):
+        self.assertNotEqual(NIL, ZERO)
+        self.assertEqual(denote(NIL), 0)
+        self.assertEqual(realise(NIL), "nil")
+        self.assertEqual(english.syllable_count(NIL), 1)
+        self.assertEqual(english.syllable_count(Lexeme("nil")), 1)
+        self.assertEqual(english.syllable_count(NIL, overrides={"nil": 2}), 2)
+        self.assertEqual(english.syllable_count(ZERO), 2)
+        self.assertEqual(english.lexicalise(interpret(NIL)), ZERO)
+        self.assertEqual(list(generate(0)), [ZERO])
+        self.assertEqual(english.spell("0"), "oh")
+        with self.assertRaises(ValueError):
+            NumeralPhrase(ONE, NIL)
+        with self.assertRaises(ValueError):
+            realise(NIL, ordinal=True)
+
     def test_myriad_inflects_without_changing_the_lexeme(self):
         writer = Writer(preference=english.prefer_myriad, two_part_strategy=Writer.tens_first)
         result = writer.analyse(20_000, context="things")

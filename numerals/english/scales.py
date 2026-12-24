@@ -3,30 +3,17 @@
 from typing import ClassVar
 
 from .. import scales
+from .lexicon import SCALE_PREFIXES, SCALE_UNITS
 
 
 class Scale(scales.Scale[str]):
     """The English units common to both scales."""
 
-    # million, billion, etc.
-    prefixes: ClassVar = {
-        1: 'm',
-        2: 'b',
-        3: 'tr',
-        4: 'quadr',
-        5: 'quint',
-        6: 'sext',
-        7: 'sept',
-        8: 'oct',
-        9: 'non',
-        10: 'dec',
-        11: 'undec',
-        12: 'duodec',
-    }
+    prefixes: ClassVar = SCALE_PREFIXES
 
     @classmethod
     def vocabulary(cls) -> dict[int, str]:
-        return {100: "hundred", 1000: "thousand"}
+        return {n: word.lemma for n, word in SCALE_UNITS.items()}
 
 
 def check_scale(scale: type[Scale]) -> None:
