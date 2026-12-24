@@ -38,6 +38,26 @@ takes plural marking. On this account the utterance context determines
 what is being counted. The writer can still rank alternative cardinal
 readings within that context.
 
+## A Spanish comparison
+
+In *doscientos hombres* (“two hundred men”), *doscientos* is a single
+cardinal. Could *dos cientos* (“two hundreds”) answer the question
+*¿Cuántos cientos hay en doscientos?* (“How many hundreds are there in
+two hundred?”)? On that reading, *dos* would quantify the plural noun
+*cientos*. The [Nueva gramática de la lengua española, §21.3h](https://temporalweb.asale.org/gram%C3%A1tica/sintaxis/sustantivos-numerales-colectivos-o-de-grupo)
+distinguishes the noun *ciento*, meaning a group of a hundred, from the
+quantifier *cien(to)*. Whether speakers accept *dos cientos* in this
+context remains an open question.
+
+Fernando Llanos discusses agreement within *doscientos* in
+[“Asimetrías en la formación de numerales en español”](https://www.dialogodelalengua.com/articulo/pdf/4_llanos_dl.pdf#page=6)
+(*Diálogo de la Lengua* 1, 2009, pp. 70–88, note 11 and table 3).
+He analyses the plural marking on *-cientos* as agreement with *dos*
+inside the cardinal. His table accepts *doscientos* but marks
+*diezcientos* as ungrammatical. That restriction on forming compound
+cardinals leaves open whether *dos* or *diez* can quantify *cientos*
+as a separate noun.
+
 ## When to revisit
 
 - Start with *one hundred* and *two hundreds* as answers to the question
@@ -46,8 +66,9 @@ readings within that context.
 - For parsing, should *ten hundreds* yield a count of 10 with a unit of
   100, with 1,000 available by evaluation? What information would be
   needed to write the same phrase back?
-- Investigate Spanish independently. In which contexts, if any, does
-  *diez cientos* answer a question about groups of a hundred? What evidence
-  would establish a corresponding cardinal construction before a noun?
+- Ask Spanish speakers the same question about groups of a hundred
+  in 200 and 1,000. Do they accept *dos cientos* and *diez cientos*
+  as full answers? Compare their judgements with those for *doscientos
+  hombres* and *diezcientos hombres*.
 
 This note leaves the current cardinal grammars and parser unchanged.
