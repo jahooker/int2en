@@ -3,7 +3,7 @@
 from collections.abc import Mapping
 
 from ..expressions import Add, Atom, Expr, Half, Mul, Neg, evaluate
-from .lexicon import A, DIGIT_WORDS, DOZEN, GROSS, TEEN_WORDS, TENS_WORDS, Lexeme
+from .lexicon import A, DIGIT_WORDS, DOZEN, GROSS, MYRIAD, SCORE, TEEN_WORDS, TENS_WORDS, Lexeme
 from .scales import Scale, ShortScale, check_scale
 from .syntax import (
     Cardinal, HalfPhrase, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, SequencePhrase, TensCompound,
@@ -24,8 +24,10 @@ LEXICON = {expression: word for word, expression in _MEANINGS.items()}
 SCALE = {n: Lexeme(name) for n, name in ShortScale.vocabulary().items()}
 EN = (10, *sorted(SCALE))
 DOZEN_SIZE = 12
+SCORE_SIZE = 20
 GROSS_SIZE = DOZEN_SIZE ** 2
-GROUP_HEADS = {DOZEN_SIZE: DOZEN, GROSS_SIZE: GROSS}
+MYRIAD_SIZE = 10_000
+GROUP_HEADS = {DOZEN_SIZE: DOZEN, SCORE_SIZE: SCORE, GROSS_SIZE: GROSS, MYRIAD_SIZE: MYRIAD}
 _GROUP_SIZES = {word: n for n, word in GROUP_HEADS.items()}
 _UNITS = {word: n for n, word in SCALE.items()}
 

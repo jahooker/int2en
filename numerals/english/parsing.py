@@ -8,7 +8,7 @@ from ..expressions import evaluate
 from ..parsing.recognition import flags
 from .generation import generate
 from .grammar import EnglishAnalysis
-from .lexicon import A, AND, CARDINAL_WORDS, COUNTING_HEADS, HALF, NEGATIVE, Lexeme
+from .lexicon import A, AND, CARDINAL_WORDS, COUNTING_HEADS, HALF, NEGATIVE, PLURALS, Lexeme
 from .realisation import ordinal_form, render
 from .semantics import SCALE, interpret
 from .syntax import (
@@ -17,6 +17,7 @@ from .syntax import (
 
 _CARDINALS = (*CARDINAL_WORDS, *SCALE.values())
 _FORMS = {word.lemma: word for word in (*_CARDINALS, A, *COUNTING_HEADS, HALF)}
+_FORMS.update({form: head for head, form in PLURALS.items()})
 _ORDINALS = {ordinal_form(word.lemma): word.lemma for word in _CARDINALS}
 _HEADS = {word: unit for unit, word in SCALE.items()}
 

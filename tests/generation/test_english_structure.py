@@ -50,6 +50,17 @@ for name in ('english.realisation', 'english.generation', 'english.writer', 'par
 
 
 class Constituents(unittest.TestCase):
+    def test_myriad_inflects_without_changing_the_lexeme(self):
+        writer = Writer(preference=english.prefer_myriad, two_part_strategy=Writer.tens_first)
+        result = writer.analyse(20_000, context="things")
+        self.assertEqual(result.lexemes, ("two", "myriad"))
+        self.assertEqual(result.text, "two myriads")
+        self.assertEqual(result.changes, ("myriad → myriads (plural)",))
+        self.assertEqual(english.syllable_count(result.lexical_tree), 4)
+        self.assertEqual(realise(result.lexical_tree), result.text)
+        with self.assertRaises(ValueError):
+            realise(result.lexical_tree, ordinal=True)
+
     def test_a_gross_and_one_gross_share_an_interpretation(self):
         _, _, article, numeral = generate(144, context="things")
         self.assertEqual(article, NumeralPhrase(english.A, english.GROSS))

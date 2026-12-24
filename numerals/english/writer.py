@@ -309,7 +309,7 @@ class Writer:
             if not coefficient:
                 return (head.lemma,)
             prefix = ' '.join(self.join_strategy(coefficient))
-            return (f'{prefix} {head.lemma}',)
+            return (f'{prefix} {realisation.head_form(head, coefficient)}',)
 
         def group(whole, ending):
             # Apply the writer's joins inside the whole part. The ending has its own 'and'.

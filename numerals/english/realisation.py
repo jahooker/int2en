@@ -5,7 +5,10 @@ from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
 from .clitics import Ordinal
-from .lexicon import A, AND, COUNTING_HEADS, DIGIT_WORDS, HALF, ONE, TENS_WORDS, Lexeme, syllables
+from .lexicon import (
+    A, AND, COUNTING_HEADS, DIGIT_WORDS, HALF, ONE, PLURALS, TENS_WORDS,
+    Lexeme, syllables,
+)
 from .syntax import (
     HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, SequencePhrase,
     TensCompound, UnsignedNumeral,
@@ -98,14 +101,25 @@ class WordForm:
     form: str
 
 
+def head_form(head: Lexeme, coefficient: tuple[str, ...]) -> str:
+    """Use the head's plural form after a plural coefficient, if it has one."""
+    if coefficient in ((), ("a",), ("one",), ("half", "a")):
+        return head.lemma
+    return PLURALS.get(head, head.lemma)
+
+
 def inflect(lexemes: tuple[Lexeme, ...], *, ordinal: bool = False) -> tuple[WordForm, ...]:
-    """Only the last lexeme of an ordinal takes ordinal morphology."""
+    """Apply ordinal or plural inflection to the final lexeme."""
     forms = [WordForm(item, item.lemma) for item in lexemes]
     if ordinal:
         last = lexemes[-1]
         if last in COUNTING_HEADS or HALF in lexemes:
             raise ValueError("ordinal requires an ordinary English numeral")
         forms[-1] = WordForm(last, ordinal_form(last.lemma))
+    elif lexemes and lexemes[-1] in PLURALS:
+        last = lexemes[-1]
+        coefficient = tuple(word.lemma for word in lexemes[:-1])
+        forms[-1] = WordForm(last, head_form(last, coefficient))
     return tuple(forms)
 
 
@@ -135,9 +149,10 @@ def render(phrase: LexicalTree, *, inverted: bool = False, ordinal: bool = False
     lexemes = linearise(phrase, inverted=inverted, omit_initial_one=omit_initial_one)
     words = inflect(lexemes, ordinal=ordinal)
     changes = ()
-    if ordinal:
+    if words and (ordinal or words[-1].form != words[-1].lexeme.lemma):
         last = words[-1]
-        changes = (f"{last.lexeme.lemma} → {last.form} (ordinal)",)
+        rule = "ordinal" if ordinal else "plural"
+        changes = (f"{last.lexeme.lemma} → {last.form} ({rule})",)
     return tuple(word.lemma for word in lexemes), orthography(words), changes
 
 

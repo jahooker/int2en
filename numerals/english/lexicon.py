@@ -23,8 +23,11 @@ OH = Lexeme("oh")
 A = Lexeme("a")
 HALF = Lexeme("half")
 DOZEN = Lexeme("dozen")
+SCORE = Lexeme("score")
 GROSS = Lexeme("gross")
-COUNTING_HEADS = (DOZEN, GROSS)
+MYRIAD = Lexeme("myriad")
+COUNTING_HEADS = (DOZEN, SCORE, GROSS, MYRIAD)
+PLURALS = {MYRIAD: "myriads"}
 HUNDRED = Lexeme("hundred")
 THOUSAND = Lexeme("thousand")
 
@@ -67,10 +70,10 @@ CARDINAL_WORDS = (*DIGIT_WORDS, *TEEN_WORDS, *TENS_WORDS)
 
 # Citation forms, with full syllables in seven, eleven, etc.
 _SYLLABLES = {
-    1: "a and half gross oh one two three four five six eight nine ten twelve",
+    1: "a and half score gross oh one two three four five six eight nine ten twelve",
     2: ("zero seven minus dozen hundred thousand thirteen fourteen fifteen sixteen eighteen nineteen "
         "twenty thirty forty fifty sixty eighty ninety"),
-    3: "negative eleven seventeen seventy",
+    3: "negative eleven seventeen seventy myriad",
 }
 _COUNTS = {word: n for n, words in _SYLLABLES.items() for word in words.split()}
 _SCALE_PREFIXES = {

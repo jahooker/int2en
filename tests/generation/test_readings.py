@@ -21,6 +21,8 @@ from numerals import (
     prefer_dozens,
     prefer_gross,
     prefer_hundreds,
+    prefer_myriad,
+    prefer_score,
     prefer_sequence,
     prefer_year,
     readings,
@@ -116,6 +118,34 @@ class DecimalReadings(unittest.TestCase):
 
 
 class CountingGroups(unittest.TestCase):
+    def test_whole_scores_and_myriads(self):
+        for unit, preference, examples in [
+            (20, prefer_score, [(1, "a score"), (3, "three score"), (21, "twenty-one score")]),
+            (10_000, prefer_myriad, [(1, "a myriad"), (2, "two myriads"), (21, "twenty-one myriads")]),
+        ]:
+            writer = Writer(preference=preference)
+            for count, words in examples:
+                n = count * unit
+                with self.subTest(n=n):
+                    result = writer.analyse(n, context="things")
+                    self.assertEqual(result.text, words)
+                    self.assertEqual(result.tree, Mul(compose(count, EN), Atom(unit)))
+                    self.assertEqual(english.lexicalise(result.tree), result.lexical_tree)
+                    self.assertEqual(spell(CardinalReading(result.tree), "en"), words)
+                    self.assertEqual(writer.spell(n), spell(n, "en"))
+                    self.assertEqual(spell(n, "en", context="things"), spell(n, "en"))
+                    with self.assertRaises(ValueError):
+                        spell(result.tree, "en", context="number")
+            for n in (0, unit // 2, unit - 1, unit + 1, 87):
+                self.assertEqual(writer.spell(n, context="things"), spell(n, "en"))
+                self.assertFalse(any(map(preference, decompositions(n, "en", context="things"))))
+
+    def test_overlapping_counting_units(self):
+        self.assertEqual(spell(60, "en", context="things", preference=prefer_dozens), "five dozen")
+        self.assertEqual(spell(60, "en", context="things", preference=prefer_score), "three score")
+        self.assertEqual(spell(10_000, "en", context="things", preference=prefer_score), "five hundred score")
+        self.assertEqual(spell(10_000, "en", context="things", preference=prefer_myriad), "a myriad")
+
     def test_a_gross_and_twelve_dozen_are_distinct_readings(self):
         ordinary, dozens, gross = decompositions(144, "en", context="things")
         self.assertEqual(ordinary, compose(144, EN))

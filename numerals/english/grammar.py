@@ -23,7 +23,9 @@ from ..reading import (
 from .generation import analyses, mixed_dozen_phrases
 from .lexicon import DOZEN, NEGATIVE, OH, Lexeme
 from .realisation import lexeme_count, syllable_count
-from .semantics import DIGITS, DOZEN_SIZE, EN, GROSS_SIZE, GROUP_HEADS, LEXICON, SCALE
+from .semantics import (
+    DIGITS, DOZEN_SIZE, EN, GROSS_SIZE, GROUP_HEADS, LEXICON, MYRIAD_SIZE, SCALE, SCORE_SIZE,
+)
 from .syntax import (
     HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase,
     TensCompound, UnsignedNumeral,
@@ -81,6 +83,16 @@ def prefer_dozens(tree: Expr) -> int:
 def prefer_gross(tree: Expr) -> int:
     """Favour counting in whole groups of 144."""
     return int(counting_unit(tree) == GROSS_SIZE)
+
+
+def prefer_score(tree: Expr) -> int:
+    """Favour counting in whole groups of twenty."""
+    return int(counting_unit(tree) == SCORE_SIZE)
+
+
+def prefer_myriad(tree: Expr) -> int:
+    """Favour counting in whole groups of ten thousand."""
+    return int(counting_unit(tree) == MYRIAD_SIZE)
 
 
 def has_half(tree: int | Expr) -> bool:

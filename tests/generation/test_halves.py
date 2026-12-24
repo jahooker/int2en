@@ -29,13 +29,15 @@ class Halving(unittest.TestCase):
         class Groups(english.Scale):
             @classmethod
             def vocabulary(cls):
-                return {7: "septet", 20: "score"}
+                return {7: "septet", 10: "decade"}
 
-        score = HalfPhrase(Lexeme("score"))
-        self.assertEqual(realise(score), "half a score")
+        decade = HalfPhrase(Lexeme("decade"))
+        self.assertEqual(realise(decade), "half a decade")
         with self.assertRaisesRegex(ValueError, "unknown scale head"):
-            denote(score)
-        self.assertEqual(denote(score, scale=Groups), 10)
+            denote(decade)
+        self.assertEqual(denote(decade, scale=Groups), 5)
+        self.assertEqual(denote(HalfPhrase(english.SCORE)), 10)
+        self.assertNotIn(HalfPhrase(english.SCORE), english.generate(10, context="things"))
         odd = HalfPhrase(Lexeme("septet"))
         self.assertEqual(realise(odd), "half a septet")
         self.assertEqual(interpret(odd, scale=Groups), Half(Atom(7)))

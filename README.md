@@ -300,6 +300,22 @@ accepts *one gross*. The grouping in *twelve dozen* remains distinct.
 
 ```
 
+Use `prefer_score` for whole groups of twenty and `prefer_myriad` for
+whole groups of ten thousand. Here *myriad* has its exact numerical
+sense. The writer keeps *score* unchanged and pluralises *myriad*.
+The parser also accepts *one score* and *one myriad*.
+
+```pycon
+>>> from numerals import prefer_score, prefer_myriad
+>>> [spell(60, "en", context="things", preference=p) for p in (None, prefer_dozens, prefer_score)]
+['sixty', 'five dozen', 'three score']
+>>> [spell(n, "en", context="things", preference=prefer_score) for n in (20, 80, 87)]
+['a score', 'four score', 'eighty-seven']
+>>> [spell(n, "en", context="things", preference=prefer_myriad) for n in (10_000, 20_000)]
+['a myriad', 'two myriads']
+
+```
+
 The [note on counting groups](docs/cardinal-and-collective-noun-constructions.md#when-would-you-say-a-dozen)
 discusses exact counts and estimates.
 
@@ -624,6 +640,8 @@ python3 -m numerals 11 1000 10000 -1_000_000
 python3 -m numerals -l en --hundreds 1500 1905
 python3 -m numerals -l en --context things --prefer-dozens 6 12 18 24 30
 python3 -m numerals -l en --context things --prefer-gross 144 288
+python3 -m numerals -l en --context things --prefer-score 20 60 80
+python3 -m numerals -l en --context things --prefer-myriad 10000 20000
 python3 -m numerals -l en --prefer-halves --explain 2500 500000
 python3 -m numerals -l en --ordinal 5 12 21 201
 python3 -m numerals -l es --gender feminine 21 221 21000001

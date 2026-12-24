@@ -80,6 +80,21 @@ assert 'numerals.japanese.parsing' not in sys.modules
                      "a dozen and one", "a dozenth", "a dozen dozen", "twenty dozen three"):
             self.assertFalse(parse_all(text, "en"), text)
 
+    def test_english_scores_and_myriads(self):
+        for word, unit in [("score", 20), ("myriad", 10_000)]:
+            self.assertEqual(parse(f"a {word}", "en"), Mul(Atom(1), Atom(unit)))
+            self.assertEqual(parse(f"one {word}", "en"), parse(f"a {word}", "en"))
+        for text, n in [("three score", 60), ("one myriad", 10_000), ("two myriads", 20_000),
+                        ("one and twenty myriads", 210_000), ("one hundred and one myriads", 1_010_000)]:
+            result, = parse_all(text, "en")
+            self.assertEqual(result.value, n)
+            self.assertEqual(result.tree, parse(text, "en", context="things"))
+            self.assertFalse(parse_all(text, "en", context="number"))
+        for text in ("score", "zero score", "two scores", "half a score", "four score and seven",
+                     "myriad", "a myriads", "one myriads", "two myriad", "negative a myriad",
+                     "half a myriad", "a myriad and a half", "a myriadth", "a score myriads"):
+            self.assertFalse(parse_all(text, "en"), text)
+
     def test_english_gross(self):
         for text, count in [("a gross", 1), ("one gross", 1), ("two gross", 2),
                             ("twenty-one gross", 21), ("fifteen hundred gross", 1500)]:
