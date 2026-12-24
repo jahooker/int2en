@@ -55,18 +55,18 @@ class Scale(BaseScale):
             part1 = noun[num]  # "cien" (not "un ciento")
         elif noun is mil:
             num = SG
-            part1 = noun[num] if q == 1 else f'{maybe_apocopate(int2es(q, scale=cls))} {noun[num]}'
+            part1 = noun[num] if q == 1 else f'{maybe_apocopate(cardinal(q, scale=cls))} {noun[num]}'
             # "mil" (not "un mil")
             # "dos mil" (not "dos miles")
         else:
-            part1 = f'{maybe_apocopate(int2es(q, scale=cls))} {noun[num]}'
+            part1 = f'{maybe_apocopate(cardinal(q, scale=cls))} {noun[num]}'
             # e.g. "veintiún millones"
         if not r: return maybe_apocopate(part1)  # e.g. "cien" (not "ciento")
-        part2 = int2es(r, scale=cls)
+        part2 = cardinal(r, scale=cls)
         return f'{part1} {part2}'
 
 
-def int2es(i: int, *, scale: type = Scale, menos_or_negativo: str = 'menos') -> str:
+def cardinal(i: int, *, scale: type = Scale, menos_or_negativo: str = 'menos') -> str:
     ''' Return a written-Spanish representation of the integer `i`.
 
         `menos_or_negativo`: Whether we say e.g. "menos uno" or "uno negativo".
@@ -75,9 +75,9 @@ def int2es(i: int, *, scale: type = Scale, menos_or_negativo: str = 'menos') -> 
     if i < 0:
         match menos_or_negativo:
             case 'menos':
-                return f'{menos_or_negativo} {int2es(-i, scale=scale)}'
+                return f'{menos_or_negativo} {cardinal(-i, scale=scale)}'
             case 'negativo':
-                return f'{int2es(-i, scale=scale)} {menos_or_negativo}'
+                return f'{cardinal(-i, scale=scale)} {menos_or_negativo}'
             case _:
                 raise ValueError(menos_or_negativo)
 
@@ -99,7 +99,7 @@ def int2es(i: int, *, scale: type = Scale, menos_or_negativo: str = 'menos') -> 
     if i < 10 ** 2:
         part1 = tens[q]
         if not r: return part1
-        part2 = int2es(r, scale=scale)
+        part2 = cardinal(r, scale=scale)
         return f'{part1} y {part2}'
 
     # Use the greatest relevant vocabulary item first
@@ -112,4 +112,4 @@ def demo(n: int = 10):
 
     xs = np.abs(np.random.randn(n) * 1E5).astype(int)
     for x in list(xs) + [21, 100, 101, 10_000, 100_000, 1_000_000, 1_000_000_000, 2_100, 21_000, 31_000, 21_000_000, 1999, 9049]:
-        print(f'{x:,}: {int2es(x)}', end='\n\n')
+        print(f'{x:,}: {cardinal(x)}', end='\n\n')

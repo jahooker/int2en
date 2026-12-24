@@ -23,7 +23,6 @@ from .grammar import (
     UnsignedNumeral,
     WordForm,
     alternatives,
-    analyse,
     decompositions,
     inflect,
     lexicalise,
@@ -36,7 +35,9 @@ from .grammar import (
     segments,
     year_readings,
 )
-from .writer import Writer, asyndeton, minus, negative, nwise_from_back, polysyndeton, syndeton
+from .writer import (
+    Writer, analyse, asyndeton, minus, negative, nwise_from_back, polysyndeton, spell, syndeton,
+)
 
 __all__ = [
     "AND", "DIGIT_NAMES", "DIGITS", "EN", "LEXICON", "MINUS", "SCALE", "TEENS", "TENS",
@@ -45,5 +46,5 @@ __all__ = [
     "WordForm", "Writer", "alternatives", "analyse", "asyndeton", "decompositions", "inflect",
     "lexicalise", "linearise", "minus", "negative", "nwise_from_back", "ordinal_form",
     "orthography", "polysyndeton", "prefer_sequence", "prefer_year", "readings", "segments",
-    "syndeton", "year_readings",
+    "spell", "syndeton", "year_readings",
 ]

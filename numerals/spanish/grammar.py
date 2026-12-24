@@ -4,7 +4,6 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from functools import partial
 from typing import Optional
 
 from .converter import Scale
@@ -19,9 +18,8 @@ from .lexicon import (
     tens,
 )
 
-from ..analysis import Analysis, check_magnitude, prepare
+from ..analysis import Analysis, check_magnitude
 from ..expressions import Add, Atom, Expr, Mul, Neg, compose
-from ..preferences import Preference
 
 
 @dataclass(frozen=True)
@@ -64,6 +62,7 @@ class SpanishAnalysis(Analysis):
 
 
 MINUS = Lexeme("menos")
+NEGATIVO = Lexeme("negativo")
 AND = Lexeme("y")
 GENDERS = ("standalone", "masculine", "feminine")
 _SCALE_FORMS = Scale.vocabulary()
@@ -102,10 +101,10 @@ def decompositions(n: int, *, millardo: Optional[bool] = None) -> Iterator[Expr]
             yield alternative
 
 
-def lexicalise(tree: Expr) -> LexicalTree:
+def lexicalise(tree: Expr, *, negative: Lexeme = MINUS) -> LexicalTree:
     """Select constituents before resolving agreement or choosing word forms."""
     if isinstance(tree, Neg):
-        return NegativePhrase(MINUS, _magnitude(tree.operand))
+        return NegativePhrase(negative, _magnitude(tree.operand))
     return _magnitude(tree)
 
 
@@ -147,7 +146,10 @@ def linearise(tree: LexicalTree, *, gender: str = "standalone") -> tuple[Occurre
         case Lexeme():
             return (Occurrence(tree, gender),)
         case NegativePhrase(marker, complement):
-            return (Occurrence(marker), *linearise(complement, gender=gender))
+            words = linearise(complement, gender=gender)
+            if marker == NEGATIVO:
+                return (*words, Occurrence(marker, gender))
+            return (Occurrence(marker), *words)
         case TensCompound(tens, units):
             return (Occurrence(tens), Occurrence(AND), Occurrence(units, gender))
         case NumeralPhrase(coefficient, head, tail):
@@ -184,6 +186,8 @@ def inflect_one(item: Occurrence) -> WordForm:
     if item.gender == "masculine" and lemma.endswith("uno"):
         return WordForm(lexeme, maybe_apocopate(lemma), "apocope before a masculine noun or mil")
     if item.gender == "feminine":
+        if lexeme == NEGATIVO:
+            return WordForm(lexeme, "negativa", "feminine agreement")
         if lemma.endswith("uno"):
             return WordForm(lexeme, lemma[:-1] + "a", "feminine agreement")
         if lemma.endswith("ientos"):
@@ -199,13 +203,9 @@ def orthography(words: tuple[WordForm, ...]) -> str:
     return " ".join(word.form for word in words)
 
 
-def analyse(source: int | Expr, *, gender: str = "standalone",
-            millardo: Optional[bool] = None,
-            preference: Optional[Preference] = None) -> SpanishAnalysis:
-    if gender not in GENDERS:
-        raise ValueError("gender must be standalone, masculine or feminine")
-    tree = prepare(source, partial(decompositions, millardo=millardo), preference)
-    lexical_tree = lexicalise(tree)
+def analyse_tree(tree: Expr, *, gender: str, negative: Lexeme) -> SpanishAnalysis:
+    """Realise a selected tree with the agreement required by this utterance."""
+    lexical_tree = lexicalise(tree, negative=negative)
     occurrences = linearise(lexical_tree, gender=gender)
     words = inflect(occurrences)
     changes = tuple(f"{w.lexeme.lemma} → {w.form} ({w.reason})" for w in words if w.reason)

@@ -2,7 +2,6 @@
 
 import unittest
 
-from int2en import LongScale, Scale, Writer, minus
 from numerals import (
     EN,
     ES,
@@ -22,6 +21,8 @@ from numerals import (
     select,
     spell,
 )
+from numerals.english import Writer, minus
+from numerals.scales import LongScale, Scale
 
 
 def unexpected_score(tree):

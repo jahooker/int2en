@@ -4,11 +4,9 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
-from typing import Optional
 
-from ..analysis import Analysis, check_magnitude, magnitude, prepare
+from ..analysis import Analysis, check_magnitude, magnitude
 from ..expressions import Add, Atom, Expr, Mul, compose, evaluate
-from ..preferences import Preference
 from . import realisation
 from .realisation import (
     LIMIT,
@@ -54,11 +52,8 @@ def lexicalise(tree: Expr, *, context: str = "number") -> LexicalTree:
     return realisation.lexicalise(composition, context=context)
 
 
-def analyse(source: int | Expr, *, context: str = "number",
-            kanji: bool = False, preference: Optional[Preference] = None) -> JapaneseAnalysis:
-    if not isinstance(kanji, bool):
-        raise TypeError("kanji must be a boolean")
-    tree = prepare(source, decompositions, preference)
+def analyse_tree(tree: Expr, *, context: str, kanji: bool) -> JapaneseAnalysis:
+    """Realise a selected tree in its counter context, retaining both scripts."""
     lexical_tree = lexicalise(tree, context=context)
     words = linearise(lexical_tree)
     spelling = orthography(words)

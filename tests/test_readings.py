@@ -3,7 +3,6 @@
 import unittest
 from itertools import product
 
-from int2en import Scale, Writer, minus
 from numerals import (
     EN,
     Add,
@@ -26,6 +25,8 @@ from numerals import (
     select,
     spell,
 )
+from numerals.english import Writer, minus
+from numerals.scales import Scale
 
 
 class DecimalReadings(unittest.TestCase):

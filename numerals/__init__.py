@@ -49,8 +49,10 @@ __all__ = [
     "compose",
     "decompositions",
     "digits",
+    "english",
     "evaluate",
     "formula",
+    "japanese",
     "parse",
     "parse_all",
     "prefer_fewest_lexemes",
@@ -61,6 +63,7 @@ __all__ = [
     "readings",
     "regroup",
     "select",
+    "spanish",
     "spell",
 ]
 
@@ -106,4 +109,4 @@ def analyse(source: int | Expr | str | Reading, language: str, *,
 def spell(source: int | Expr | str | Reading, language: str, *,
           preference: Optional[Preference] = None, **options) -> str:
     """Return the reading selected by the grammar and optional speaker preference."""
-    return analyse(source, language, preference=preference, **options).text
+    return _grammar(language).spell(source, preference=preference, **options)

@@ -1,4 +1,4 @@
-"""Algebraic invariants, independent examples, and legacy compatibility."""
+"""Algebraic invariants, independent examples and agreement across interfaces."""
 
 import random
 import shutil
@@ -8,10 +8,6 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from int2en import Writer
-from int2es import int2es
-from int2ja import analyse as analyse_japanese
-from int2ja import int2ja
 from numerals import (
     EN,
     ES,
@@ -28,20 +24,18 @@ from numerals import (
     evaluate,
     formula,
     japanese,
+    prefer_hundreds,
+    prefer_sequence,
     regroup,
     spanish,
     spell,
 )
+from numerals.english import Writer
+from numerals.japanese.realisation import analyse as analyse_japanese
 
 
 class PackageLayout(unittest.TestCase):
-    def test_original_interfaces_use_the_language_packages(self):
-        self.assertIs(Writer, english.Writer)
-        self.assertIs(int2es, spanish.int2es)
-        self.assertIs(int2ja, japanese.int2ja)
-        self.assertIs(analyse_japanese, japanese.realisation.analyse)
-
-    def test_package_runs_without_the_top_level_converters(self):
+    def test_package_runs_in_isolation(self):
         root = Path(__file__).resolve().parents[1]
         with TemporaryDirectory() as directory:
             shutil.copytree(root / "numerals", Path(directory) / "numerals",
@@ -54,6 +48,34 @@ class PackageLayout(unittest.TestCase):
             "306  es  trescientos seis",
             "306  ja  さんびゃくろく",
         ])
+
+
+class LanguageInterfaces(unittest.TestCase):
+    def test_spelling_matches_analysis_and_shared_interface(self):
+        pairs = next(english.readings("1901", context="pairs"))
+        for language, grammar, source, options, expected in [
+            ("en", english, 21, {"ordinal": True}, "twenty-first"),
+            ("en", english, 21, {"inverted": True}, "one and twenty"),
+            ("en", english, 1500, {"preference": prefer_hundreds}, "fifteen hundred"),
+            ("en", english, "0044", {"context": "pairs"}, "oh oh forty-four"),
+            ("en", english, pairs, {}, "nineteen oh one"),
+            ("en", english, 2000, {"context": "year", "reading_preference": prefer_sequence},
+             "twenty oh oh"),
+            ("es", spanish, 221, {"gender": "feminine"}, "doscientas veintiuna"),
+            ("es", spanish, compose(10**9, ES_MILLARDO), {}, "un millardo"),
+            ("ja", japanese, 20, {"context": "age"}, "はたち"),
+            ("ja", japanese, compose(20, JA), {"context": "age", "kanji": True}, "二十歳"),
+        ]:
+            with self.subTest(language=language, source=source, options=options):
+                self.assertEqual(grammar.spell(source, **options), expected)
+                self.assertEqual(grammar.analyse(source, **options).text, expected)
+                self.assertEqual(spell(source, language, **options), expected)
+
+    def test_invalid_options_are_rejected_by_each_grammar(self):
+        for grammar, options in [(english, {"gender": "feminine"}),
+                                 (spanish, {"kanji": True}), (japanese, {"ordinal": True})]:
+            with self.subTest(grammar=grammar), self.assertRaises(TypeError):
+                grammar.spell(1, **options)
 
 
 class Arithmetic(unittest.TestCase):
@@ -249,7 +271,7 @@ class English(unittest.TestCase):
         with self.assertRaises(ValueError):
             spell(21, "en", inverted=True, ordinal=True)
 
-    def test_legacy_lexicon(self):
+    def test_writer_agrees_with_english_grammar(self):
         writer = Writer(two_part_strategy=Writer.tens_first)
         for n in range(1000):
             self.assertEqual(spell(n, "en"), writer.cardinal(n), n)
@@ -341,9 +363,9 @@ class Spanish(unittest.TestCase):
         self.assertEqual(spell(10**12, "es"), "un billón")
         self.assertEqual(spell(10**12, "en"), "one trillion")
 
-    def test_legacy_cardinals(self):
+    def test_spanish_converter_agrees_with_grammar(self):
         for n in [*range(1000), -21, 1000, 21000, 31001, 121000, 21000001, 123456789]:
-            self.assertEqual(spell(n, "es"), int2es(n), n)
+            self.assertEqual(spell(n, "es"), spanish.cardinal(n), n)
 
 
 class Japanese(unittest.TestCase):
@@ -384,11 +406,12 @@ class Japanese(unittest.TestCase):
         with self.assertRaises(ValueError):
             spell(13, "ja", context="month")
 
-    def test_legacy_adapter(self):
+    def test_japanese_converter_agrees_with_grammar(self):
         for n in [*range(1000), -1000, 88008800, 10**7, 10**12 + 8, 10**16 - 1]:
             a = analyse(n, "ja")
-            self.assertEqual(a.text, int2ja(n))
-            self.assertEqual(a.kanji, int2ja(n, kanji=True))
+            standalone = analyse_japanese(n)
+            self.assertEqual(a.text, standalone.hiragana)
+            self.assertEqual(a.kanji, standalone.kanji)
 
 
 class CommandLine(unittest.TestCase):

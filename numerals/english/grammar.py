@@ -6,14 +6,13 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Generic, Optional, TypeVar
 
-from ..analysis import Analysis, check_magnitude, prepare
+from ..analysis import Analysis, check_magnitude
 from ..expressions import Add, Atom, Expr, Mul, Neg, _integer, as_hundreds, compose, evaluate
-from ..preferences import Preference, prefer_hundreds, select
+from ..preferences import prefer_hundreds
 from ..reading import (
     CardinalReading,
     DigitReading,
     Reading,
-    ReadingPreference,
     SequenceReading,
     decimal_string,
     describe,
@@ -126,14 +125,15 @@ def decompositions(n: int) -> Iterator[Expr]:
     yield from alternatives(compose(n, EN))
 
 
-def readings(source: int | str, *, context: Optional[str] = None) -> Iterator[Reading]:
+def readings(source: int | str, *, context: Optional[str] = None,
+             decompose: Callable[[int], Iterable[Expr]] = decompositions) -> Iterator[Reading]:
     """Enumerate interpretations of a number, digit string or year."""
     if context is None:
         context = "digits" if isinstance(source, str) else "number"
     if not isinstance(context, str):
         raise TypeError("context must be a string")
     if context == "number":
-        for tree in decompositions(source):
+        for tree in decompose(source):
             yield CardinalReading(tree)
         return
     if context not in ("digits", "pairs", "year"):
@@ -149,7 +149,7 @@ def readings(source: int | str, *, context: Optional[str] = None) -> Iterator[Re
     if context == "pairs":
         yield grouped_reading(text, lambda n: compose(n, EN), step=2)
         return
-    yield from year_readings(text, decompositions)
+    yield from year_readings(text, decompose)
 
 
 def year_readings(text: str, decompose: Callable[[int], Iterable[Expr]]) -> Iterator[Reading]:
@@ -252,7 +252,8 @@ def _headed(coefficient: tuple[Lexeme, ...], head: Lexeme,
     return (*coefficient, head)
 
 
-def linearise(tree: LexicalTree, *, inverted: bool = False) -> tuple[Lexeme, ...]:
+def linearise(tree: LexicalTree, *, inverted: bool = False,
+              omit_initial_one: bool = False) -> tuple[Lexeme, ...]:
     """Order the lexemes and supply conjunctions from the phrase structure."""
     def compound(tens: Lexeme, units: Optional[Lexeme]) -> tuple[Lexeme, ...]:
         if units is None:
@@ -265,7 +266,7 @@ def linearise(tree: LexicalTree, *, inverted: bool = False) -> tuple[Lexeme, ...
         negative=lambda marker, complement: (marker, *complement),
         headed=_headed,
     )
-    return order(tree)
+    return order(tree, omit_initial_one=omit_initial_one)
 
 
 @dataclass(frozen=True)
@@ -315,49 +316,3 @@ def segments(tree: LexicalTree) -> Iterator[LexicalTree]:
             yield from segments(part)
     else:
         yield tree
-
-
-def _validate_reading(reading: Reading) -> None:
-    if isinstance(reading, CardinalReading):
-        prepare(reading.expression, decompositions, None)
-    elif isinstance(reading, SequenceReading):
-        for part in reading.parts:
-            _validate_reading(part)
-
-
-def _analyse_reading(reading: Reading) -> ReadingAnalysis:
-    tree = lexicalise(reading)
-    groups = [linearise(part) for part in segments(tree)]
-    text = " ".join(orthography(inflect(group)) for group in groups)
-    return ReadingAnalysis(reading, tree, tuple(w.lemma for group in groups for w in group), text)
-
-
-def analyse(source: int | Expr | str | Reading, *, ordinal: bool = False, inverted: bool = False,
-            preference: Optional[Preference] = None, context: Optional[str] = None,
-            reading_preference: Optional[ReadingPreference] = None) -> EnglishAnalysis | ReadingAnalysis:
-    if not isinstance(ordinal, bool) or not isinstance(inverted, bool):
-        raise TypeError("ordinal and inverted must be booleans")
-    if inverted and ordinal:
-        raise ValueError("inverted order is supported for cardinals only")
-    if isinstance(source, (str, Reading)) or context not in (None, "number") or reading_preference is not None:
-        if ordinal or inverted:
-            raise ValueError("ordinal and inverted require an ordinary English numeral")
-        if isinstance(source, Reading):
-            _validate_reading(source)
-            return _analyse_reading(source)
-        if preference is not None:
-            raise ValueError("use reading_preference to rank readings across constructions")
-        ranking = reading_preference
-        if ranking is None and context == "year":
-            ranking = prefer_year
-        return _analyse_reading(select(readings(source, context=context), ranking))
-    tree = prepare(source, decompositions, preference)
-    lexical_tree = lexicalise(tree)
-    lexemes = linearise(lexical_tree, inverted=inverted)
-    words = inflect(lexemes, ordinal=ordinal)
-    changes = ()
-    if ordinal:
-        last = words[-1]
-        changes = (f"{last.lexeme.lemma} → {last.form} (ordinal)",)
-    return EnglishAnalysis(tree, tuple(item.lemma for item in lexemes),
-                           orthography(words), changes, lexical_tree=lexical_tree)

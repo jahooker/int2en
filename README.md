@@ -5,7 +5,8 @@ and inspect how languages construct numerals.
 Use the [shared interface](#experiment-with-the-trees) to compare readings,
 [parse words back into trees](#parse-words-back-into-trees) to recover their
 structure, or use the [individual converters](#individual-converters) for
-English years, Spanish cardinals and Japanese counters.
+English years, Spanish cardinals and Japanese counters. Create a
+[writer](#writers-and-utterances) to reuse your preferences across calls.
 
 ## Supported languages
 
@@ -16,8 +17,9 @@ English years, Spanish cardinals and Japanese counters.
 ## Quick start
 
 Use [**Python 3.10 or newer**](#python-version-support) from the repository root. The converters and
-tests use only the standard library. Only the random demos in `int2en.py`
-and `int2es.py` require NumPy.
+tests use only the standard library. Only the optional `demo()` functions
+in the [English writer](numerals/english/writer.py) and
+[Spanish converter](numerals/spanish/converter.py) require NumPy.
 
 ```pycon
 >>> from numerals import spell
@@ -448,7 +450,7 @@ python3 -m numerals --parse -l ja --context age はたち 二十一歳
 
 ### How the inverse grammar works
 
-[The parser](numerals/parsing.py) recognises lexical constituents and open scale words. A lexical entry such as *eleven* already supplies a subtree. An open scale such as *hundred* needs a coefficient. The largest overt scale splits the expression into a coefficient and an optional remainder. Recursion on each side builds the `Mul` and `Add` nodes directly. A leading negative applies to the entire tree.
+[The parser](numerals/parsing.py) recognises lexical constituents and open scale words. A lexical entry such as *eleven* already supplies a subtree. An open scale such as *hundred* needs a coefficient. The largest overt scale splits the expression into a coefficient and an optional remainder. Recursion on each side builds the `Mul` and `Add` nodes directly. A negative marker applies to the entire tree, including when it follows a Spanish numeral.
 
 - **English** recovers the cardinal lemma of a final ordinal using the same clitic as the generator. In *one and twenty* the units come first in speech but occupy the right branch of the addition. The parser tries both orders where appropriate.
 - **Spanish** indexes the outputs of the existing inflection rules. *Cien* and *ciento* supply the same subtree. Bare *mil* supplies an implicit coefficient of one. In *mil millones* that whole thousand is the coefficient of *millones*.
@@ -498,38 +500,107 @@ python3 -m numerals -l ja --kanji 3608
 
 ## Individual converters
 
-Each language package exposes its converter. For example, English speakers
-can read 1901 as “one thousand, nine hundred and one” or, as a year,
-“nineteen oh one”.
+Use `spell()` on a language package when the language is fixed. Use
+`numerals.spell(source, language)` when the language is an input. Both
+accept the same options and return the text of the corresponding
+`analyse()` result.
 
 ```pycon
->>> from numerals.english import Writer
->>> from numerals.spanish import int2es
->>> from numerals.japanese import int2ja
->>> writer = Writer(two_part_strategy=Writer.tens_first)
->>> print(writer.cardinal(306))
-three hundred and six
->>> print(int2es(306))
-trescientos seis
->>> print(int2ja(306))
-さんびゃくろく
->>> print(int2ja(306, kanji=True))
-三百六
+>>> from numerals import english, spanish, japanese
+>>> [language.spell(306) for language in (english, spanish, japanese)]
+['three hundred and six', 'trescientos seis', 'さんびゃくろく']
+>>> english.spell("1901", context="year")
+'nineteen oh one'
+>>> spanish.spell(221, gender="feminine")
+'doscientas veintiuna'
+>>> japanese.spell(20, context="age", kanji=True)
+'二十歳'
+>>> japanese.analyse(20, context="age").hiragana
+'はたち'
 
 ```
 
-The original imports `from int2en import Writer`, `from int2es import int2es`
-and `from int2ja import int2ja` still work. Each refers to the same object
-as its counterpart above.
+Each package also exposes `decompositions()` for inspecting the arithmetic
+trees available to its grammar. Pass a chosen tree directly to `spell()`
+or `analyse()` to preserve it.
+
+```pycon
+>>> ordinary, hundreds = english.decompositions(1500)
+>>> english.spell(ordinary), english.spell(hundreds)
+('one thousand five hundred', 'fifteen hundred')
+
+```
+
+### Writers and utterances
+
+Each language has a `Writer`. Give it the preferences you want to keep.
+Pass the grammatical context of each utterance to `writer.spell()` or
+`writer.analyse()`. Both methods accept the same inputs. The first returns
+the text and the second shows how the writer chose it.
+
+| Language | Preferences on the writer | Context on each call |
+| --- | --- | --- |
+| [English](numerals/english/writer.py) | Arithmetic and reading preferences, scale, word order and punctuation | `ordinal` and `context` (number, digits, pairs or year) |
+| [Spanish](numerals/spanish/writer.py) | Scale inventory, arithmetic preference and negative marking | `gender` (standalone, masculine or feminine) |
+| [Japanese](numerals/japanese/writer.py) | Script (`kanji`) | `context` (number, people, month, day and other counters) |
+
+For example, a writer may favour hundreds for ordinary English numerals
+and pairs for years. The same number can occur in both contexts.
+
+```pycon
+>>> from numerals import english, spanish, japanese, prefer_hundreds, prefer_sequence
+>>> en = english.Writer(preference=prefer_hundreds, reading_preference=prefer_sequence)
+>>> en.spell(2000)
+'twenty hundred'
+>>> en.spell(2000, ordinal=True)
+'twenty hundredth'
+>>> en.spell(2000, context="year")
+'twenty oh oh'
+>>> en.spell(2000)
+'twenty hundred'
+
+```
+
+In Spanish the writer can choose *millardo* while the noun determines
+the gender of the final *veintiuno*.
+
+```pycon
+>>> es = spanish.Writer(millardo=True)
+>>> es.spell(10**9 + 21, gender="masculine")
+'un millardo veintiún'
+>>> es.spell(10**9 + 21, gender="feminine")
+'un millardo veintiuna'
+
+```
+
+In Japanese a writer can keep the same script when switching counters.
+The analysis retains both the spelling and the reading.
+
+```pycon
+>>> ja = japanese.Writer(kanji=True)
+>>> [ja.spell(4, context=c) for c in ("number", "people", "month", "day")]
+['四', '四人', '四月', '四日']
+>>> day = ja.analyse(4, context="day")
+>>> day.text, day.hiragana
+('四日', 'よっか')
+
+```
+
+The module functions configure a writer for one call. For instance,
+`japanese.spell(4, kanji=True, context="day")` gives the same result as
+`ja.spell(4, context="day")`. A new `japanese.Writer()` still uses hiragana.
+An explicit tree bypasses ranking and must fit the writer's scale.
 
 ### English
 
 [Writer](numerals/english/writer.py) and `numerals` use the same [English grammar](numerals/english/grammar.py).
 Use `Writer` to customise the scale, word order, punctuation and negative
-marker, or to read years and digit strings. Use `numerals` to inspect a
-complete analysis or parse a numeral in the British short-scale grammar.
+marker, or to read years and digit strings. Use `english.analyse()` to
+inspect a complete analysis or `numerals.parse(text, "en")` to recover a tree.
 
-Both interfaces can select the same lexical tree and punctuate it differently.
+By default, `Writer()` follows the British grammar used by `english.spell()`.
+Supplying a `two_part_strategy` or `join_strategy` selects grouped formatting.
+Both styles can select the same lexical tree and punctuate it differently.
 `Writer.parts()` groups each coefficient with its scale word before the
 joining strategy supplies punctuation and conjunctions.
 
@@ -556,11 +627,11 @@ True
 
 Pass `Writer.tens_first` for “twenty-one” or `Writer.tens_last` for “one and
 twenty”. The default scale is `ShortScale`, where a billion is 10⁹. On
-`LongScale` a billion is 10¹². For the ordinal of zero, `Writer` retains
-“zeroeth” and `numerals` uses “zeroth”.
+`LongScale` a billion is 10¹². The default spelling of the ordinal of zero
+is “zeroth”. Grouped formatting retains “zeroeth”.
 
 ```pycon
->>> from int2en import Writer
+>>> from numerals.english import Writer
 >>> writer = Writer(two_part_strategy=Writer.tens_first)
 >>> print(writer.cardinal(121))
 one hundred and twenty-one
@@ -611,47 +682,73 @@ integer into digits.
 
 ### Spanish
 
-[int2es()](numerals/spanish/converter.py) returns Spanish cardinal numbers. Compare how *uno*
+`spanish.spell()` returns Spanish cardinal numbers. Compare how *uno*
 changes before *mil* and *millones*, and how *cien* becomes *ciento* when
 followed by more digits in the same hundred.
 
 ```pycon
->>> from int2es import int2es
->>> print(int2es(21))
+>>> from numerals import spanish
+>>> print(spanish.spell(21))
 veintiuno
->>> print(int2es(21_000))
+>>> print(spanish.spell(21_000))
 veintiún mil
->>> print(int2es(31_000_000))
+>>> print(spanish.spell(31_000_000))
 treinta y un millones
->>> print(int2es(100))
+>>> print(spanish.spell(100))
 cien
->>> print(int2es(101))
+>>> print(spanish.spell(101))
 ciento uno
->>> print(int2es(-16))
+>>> print(spanish.spell(-16))
 menos dieciséis
->>> print(int2es(-16, menos_or_negativo="negativo"))
+>>> print(spanish.spell(10**9))
+mil millones
+>>> print(spanish.spell(10**9, millardo=True))
+un millardo
+
+```
+
+Choose `menos_or_negativo="negativo"` for a trailing adjective. Its form
+agrees with the gender supplied on each call. The parser accepts both
+the initial *menos* and the trailing *negativo* or *negativa*.
+
+```pycon
+>>> signed = spanish.Writer(menos_or_negativo="negativo")
+>>> signed.spell(-16)
+'dieciséis negativo'
+>>> signed.spell(-221, gender="feminine")
+'doscientas veintiuna negativa'
+
+```
+
+For a custom scale class, use [`spanish.cardinal()`](numerals/spanish/converter.py).
+This integer converter defaults to `spanish.Scale`, which includes *millardo*.
+
+```pycon
+>>> print(spanish.cardinal(10**9))
+un millardo
+>>> print(spanish.cardinal(-16, menos_or_negativo="negativo"))
 dieciséis negativo
 
 ```
 
 ### Japanese
 
-`int2ja()` returns hiragana by default. Use `kanji=True` for the written
+`japanese.spell()` returns hiragana by default. Use `kanji=True` for the written
 form. The default `number` context accepts integers with an absolute value
 below 10¹⁶. Other contexts select readings for things, people, ages, hours,
 minutes, months and days of the month.
 
 ```pycon
->>> from int2ja import int2ja
->>> print(int2ja(4))
+>>> from numerals import japanese
+>>> print(japanese.spell(4))
 よん
->>> print(int2ja(4, context="people"))
+>>> print(japanese.spell(4, context="people"))
 よにん
->>> print(int2ja(4, context="month"))
+>>> print(japanese.spell(4, context="month"))
 しがつ
->>> print(int2ja(4, context="day"))
+>>> print(japanese.spell(4, context="day"))
 よっか
->>> print(int2ja(4, context="day", kanji=True))
+>>> print(japanese.spell(4, context="day", kanji=True))
 四日
 
 ```
@@ -661,8 +758,8 @@ You can also run the Japanese converter from the command line. Use
 the converter builds the number and applies sound changes.
 
 ```sh
-python3 -m int2ja --both --context age 20 21
-python3 -m int2ja --explain 3608
+python3 -m numerals.japanese --both --context age 20 21
+python3 -m numerals.japanese --explain 3608
 ```
 
 The [Japanese converter guide](docs/japanese.md) lists the ranges for each
@@ -673,10 +770,10 @@ context and explains how to inspect the derivation in Python.
 The [numerals package](numerals/) contains the shared machinery and the
 [English](numerals/english/), [Spanish](numerals/spanish/) and
 [Japanese](numerals/japanese/) grammars. Each language has a `grammar.py`
-that works with the shared arithmetic trees. The top-level converters
-provide the original imports and command-line entry points.
+that works with the shared arithmetic trees. Run `python3 -m numerals`
+to compare languages or `python3 -m numerals.japanese` for the Japanese CLI.
 
-The [tests](tests/) cover the package and the original interfaces.
+The [tests](tests/) cover the Python interfaces and both command-line tools.
 The [guides and design notes](docs/) include the [style guide](docs/style.md).
 The [experiments](experiments/) explore alternative representations of integers.
 
@@ -714,10 +811,13 @@ python3 -m doctest README.md
 python3 -m doctest numerals/japanese/realisation.py
 ```
 
-[The shared tests](tests/test_numerals.py) check structural equality, meaning-preserving transformations, context-sensitive realisation and CLI behaviour. They also compare the new readings with the original converters across the first thousand integers.
+[The shared tests](tests/test_numerals.py) check structural equality, meaning-preserving transformations, context-sensitive realisation and CLI behaviour. They also compare the first thousand integers with the English writer, the configurable Spanish converter and the Japanese place-value analysis.
 
 [The reading tests](tests/test_readings.py) check grouping, recovery of the original
 digits and speaker preferences across English year readings.
+
+[The writer tests](tests/test_writers.py) check how preferences interact with
+the context of each utterance and with explicitly supplied trees.
 
 [The parsing tests](tests/test_parsing.py) check hand-built structures, invalid forms,
 counter extensions and ambiguity. For a generated arithmetic analysis `a`, the results of
@@ -730,6 +830,7 @@ To run just one suite, choose the corresponding command.
 python3 -m unittest -v tests.test_numerals
 python3 -m unittest -v tests.test_decompositions
 python3 -m unittest -v tests.test_readings
+python3 -m unittest -v tests.test_writers
 python3 -m unittest -v tests.test_parsing
 python3 -m unittest -v tests.test_english
 python3 -m unittest -v tests.test_spanish

@@ -1,4 +1,4 @@
-"""Run with python3 -m unittest -v or python3 test_int2ja.py."""
+"""Japanese numeral conversion, realisation and command-line behaviour."""
 
 import itertools
 import random
@@ -7,7 +7,8 @@ import sys
 import unittest
 from pathlib import Path
 
-from int2ja import (
+from numerals.japanese import spell
+from numerals.japanese.realisation import (
     LIMIT,
     CounterPhrase,
     Lexeme,
@@ -16,7 +17,6 @@ from int2ja import (
     Place,
     analyse,
     compose,
-    int2ja,
     lexicalise,
     linearise,
     orthography,
@@ -83,8 +83,8 @@ class Cardinals(unittest.TestCase):
         ]
         for n, spelling, reading in examples:
             with self.subTest(n=n):
-                self.assertEqual(int2ja(n), reading)
-                self.assertEqual(int2ja(n, kanji=True), spelling)
+                self.assertEqual(spell(n), reading)
+                self.assertEqual(spell(n, kanji=True), spelling)
 
     def test_trillions_depend_on_the_last_lexeme(self):
         for factor, expected in [
@@ -93,7 +93,7 @@ class Cardinals(unittest.TestCase):
             (18, "じゅうはっちょう"), (30, "さんじゅっちょう"),
             (100, "ひゃくちょう"), (600, "ろっぴゃくちょう"),
         ]:
-            self.assertEqual(int2ja(factor * 10**12), expected, factor)
+            self.assertEqual(spell(factor * 10**12), expected, factor)
 
     def test_large_round_trips(self):
         rand = random.Random(2026)
@@ -108,15 +108,15 @@ class Cardinals(unittest.TestCase):
     def test_reject_invalid_input(self):
         for n in (1.0, True, False, "1", None):
             with self.assertRaises(TypeError):
-                int2ja(n)
+                spell(n)
         for n in (-10**16, 10**16, 10**80):
             with self.assertRaises(ValueError):
-                int2ja(n)
+                spell(n)
 
     def test_kanji_requires_bool(self):
         for flag in ("False", 0, 1, None):
             with self.subTest(flag=flag), self.assertRaises(TypeError):
-                int2ja(24, kanji=flag)
+                spell(24, kanji=flag)
 
 
 class Lexicalisation(unittest.TestCase):
@@ -239,9 +239,9 @@ class Contexts(unittest.TestCase):
         }
         for context, cases in examples.items():
             for n, expected in cases.items():
-                self.assertEqual(int2ja(n, context=context), expected, (context, n))
-        self.assertEqual(int2ja(10, context="things", kanji=True), "十")
-        self.assertEqual(int2ja(20, context="age", kanji=True), "二十歳")
+                self.assertEqual(spell(n, context=context), expected, (context, n))
+        self.assertEqual(spell(10, context="things", kanji=True), "十")
+        self.assertEqual(spell(20, context="age", kanji=True), "二十歳")
         self.assertFalse(analyse(20, context="age").surface.changes)
 
     def test_context_limits(self):
@@ -249,7 +249,7 @@ class Contexts(unittest.TestCase):
                            ("hour", 13), ("minute", 60), ("month", 0),
                            ("month", 13), ("day", 32), ("unknown", 1)]:
             with self.assertRaises(ValueError):
-                int2ja(n, context=context)
+                spell(n, context=context)
 
     def test_context_requires_string(self):
         for context in (None, 1, []):
@@ -258,30 +258,35 @@ class Contexts(unittest.TestCase):
 
 
 class CommandLine(unittest.TestCase):
-    def test_module_and_direct_script_agree(self):
-        root = Path(__file__).resolve().parents[1]
-        for cwd, command in [(root, ["-m", "int2ja"]), (root / "int2ja", ["int2ja.py"])]:
-            with self.subTest(command=command):
-                proc = subprocess.run([sys.executable, *command, "--both", "600"],
-                                      cwd=cwd, text=True, capture_output=True)
-                self.assertEqual(proc.returncode, 0, proc.stderr)
-                self.assertEqual(proc.stdout.strip(), "六百  ろっぴゃく")
-
     def cli(self, *args):
-        path = Path(__file__).resolve().parents[1] / "int2ja" / "int2ja.py"
-        return subprocess.run([sys.executable, str(path), *args],
+        return subprocess.run([sys.executable, "-m", "numerals.japanese", *args],
+                              cwd=Path(__file__).resolve().parents[1],
                               text=True, capture_output=True, check=False)
+
+    def test_explanation_uses_japanese_composition(self):
+        proc = self.cli("--explain", "600")
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        self.assertEqual(proc.stdout.strip(), f"600\n{analyse(600).explain()}")
+        self.assertIn("ろく + ひゃく → ろっぴゃく", proc.stdout)
 
     def test_modes(self):
         for args, expected in [
             (["-8", "0"], "まいなすはち\nれい"),
             (["--kanji", "300"], "三百"),
+            (["--both", "600"], "六百  ろっぴゃく"),
             (["--context", "day", "--both", "20"], "二十日  はつか"),
         ]:
             proc = self.cli(*args)
             self.assertEqual(proc.returncode, 0, proc.stderr)
             self.assertEqual(proc.stdout.strip(), expected)
-        self.assertIn("ろく + ひゃく → ろっぴゃく", self.cli("--explain", "600").stdout)
+
+    def test_output_modes_are_mutually_exclusive(self):
+        for modes in itertools.combinations(("--kanji", "--both", "--explain"), 2):
+            with self.subTest(modes=modes):
+                proc = self.cli(*modes, "600")
+                self.assertEqual(proc.returncode, 2)
+                self.assertEqual(proc.stdout, "")
+                self.assertNotIn("Traceback", proc.stderr)
 
     def test_signed_digit_separators(self):
         proc = self.cli("--kanji", "-1_000", "0", "1_000", "-1_000_000")

@@ -3,36 +3,31 @@
 Read a Japanese integer or inspect how it was formed. The converter and tests use only the standard library on [Python 3.10 or newer](../README.md#python-version-support). From the repository root, run
 
 ```sh
-python3 -m int2ja --both -1_000 1_2345_6789
-python3 -m unittest -v tests.test_japanese
-```
-
-Inside the `int2ja` directory, run
-
-```sh
-python3 int2ja.py 12 20 22
-python3 int2ja.py --both 300 600 800 3000 8000
-python3 int2ja.py --kanji 123456789
-python3 int2ja.py --explain 3608
-python3 int2ja.py --context age --explain 20 21
+python3 -m numerals.japanese 12 20 22
+python3 -m numerals.japanese --both -1_000 1_2345_6789
+python3 -m numerals.japanese --both 300 600 800 3000 8000
+python3 -m numerals.japanese --kanji 123456789
+python3 -m numerals.japanese --explain 3608
+python3 -m numerals.japanese --context age --explain 20 21
 ```
 
 Use plain integers or underscores as digit separators, e.g. `1_2345_6789`. The default output is unspaced hiragana, one reading per line. Use `--help` for the complete command syntax.
 
 ## From Python
 
-Use `from numerals.japanese import int2ja` for conversion. The examples below
-use the original `int2ja` interface to inspect Japanese `Composition` and
-`Place` objects. For the shared arithmetic trees, see the
+Use `japanese.spell()` for conversion. To inspect the Japanese `Composition` and
+`Place` objects shown by `--explain`, use `numerals.japanese.realisation`.
+For the shared arithmetic trees used by `numerals.japanese.analyse()`, see the
 [Japanese counter example](../README.md#inspect-a-japanese-counter-phrase).
 
 ```python
-from int2ja import analyse, int2ja
+from numerals import japanese
+from numerals.japanese.realisation import analyse
 
-assert int2ja(305) == "さんびゃくご"
-assert int2ja(305, kanji=True) == "三百五"
-assert int2ja(-12) == "まいなすじゅうに"
-assert int2ja(4, context="month") == "しがつ"
+assert japanese.spell(305) == "さんびゃくご"
+assert japanese.spell(305, kanji=True) == "三百五"
+assert japanese.spell(-12) == "まいなすじゅうに"
+assert japanese.spell(4, context="month") == "しがつ"
 print(analyse(3608).explain())
 ```
 
@@ -49,10 +44,25 @@ A zero in the tens place contributes no word. The two changes affect the reading
 
 ## One value, several readings
 
+A [writer](../README.md#writers-and-utterances) keeps its preferred script
+across calls. The counter belongs to each utterance, so the next call
+without a counter returns to the ordinary number context.
+
+```python
+from numerals import japanese
+
+writer = japanese.Writer(kanji=True)
+assert writer.spell(4, context="people") == "四人"
+assert writer.spell(4, context="month") == "四月"
+day = writer.analyse(4, context="day")
+assert (day.text, day.hiragana) == ("四日", "よっか")
+assert writer.spell(4) == "四"
+```
+
 Try varying a single feature while keeping the arithmetic fixed.
 
 ```python
-from int2ja import compose, lexicalise, linearise, orthography, realise
+from numerals.japanese.realisation import compose, lexicalise, linearise, orthography, realise
 
 four = compose(4)
 for context in ("number", "things", "people", "age", "hour", "minute", "month", "day"):
@@ -115,7 +125,7 @@ A whole-word reading has priority over a final-digit choice. 一人 is ひとり
 `linearise()` visits the coefficient, head and tail in order, placing a sign before its complement and a counter after its numeral. `orthography()` joins the spellings. Compare how the two age readings are built.
 
 ```python
-from int2ja import Lexeme, compose, lexicalise, linearise, orthography, realise
+from numerals.japanese.realisation import Lexeme, compose, lexicalise, linearise, orthography, realise
 
 twenty = lexicalise(compose(20), context="age")
 assert twenty == Lexeme("二十歳", "はたち")
@@ -145,7 +155,7 @@ These are rules for the specified numeral constructions. They do not attempt to 
 ## Inspect or extend the model
 
 ```python
-from int2ja import Lexeme, analyse
+from numerals.japanese.realisation import Lexeme, analyse
 
 a = analyse(8_600)
 assert a.lexical_tree.head == Lexeme("千", "せん")
@@ -158,11 +168,12 @@ assert a.kanji == "八千六百"
 A simple extension is the counter 枚 for flat objects. It takes the ordinary numeral readings, so it needs only a context entry. This experiment affects the current Python process.
 
 ```python
-from int2ja import CONTEXTS, LIMIT, Context, Lexeme, int2ja
+from numerals import japanese
+from numerals.japanese import CONTEXTS, LIMIT, Context, Lexeme
 
 CONTEXTS["sheets"] = Context(LIMIT - 1, Lexeme("枚", "まい"), {}, {})
-assert int2ja(4, context="sheets") == "よんまい"
-assert int2ja(600, context="sheets") == "ろっぴゃくまい"
+assert japanese.spell(4, context="sheets") == "よんまい"
+assert japanese.spell(600, context="sheets") == "ろっぴゃくまい"
 ```
 
 For a counter with sound changes, test a productive form, a compound ending in the same digit, and a nearby form where the change must be absent. The current rules never rewrite the same word twice. If a future counter can change an already modified unit, define the order of application explicitly.

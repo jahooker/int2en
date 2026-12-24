@@ -1,6 +1,6 @@
 """Japanese grammar for shared arithmetic trees and standalone conversion."""
 
-from .grammar import JA, JapaneseAnalysis, analyse, decompositions, lexicalise
+from .grammar import JA, JapaneseAnalysis, decompositions, lexicalise
 from .realisation import (
     CONTEXTS,
     LIMIT,
@@ -16,15 +16,15 @@ from .realisation import (
     Place,
     Selection,
     Surface,
-    int2ja,
     linearise,
     orthography,
     realise,
 )
+from .writer import Writer, analyse, spell
 
 __all__ = [
     "CONTEXTS", "JA", "LIMIT", "UNITS", "Change", "Composition", "Context",
     "CounterPhrase", "JapaneseAnalysis", "Lexeme", "LexicalTree", "NegativePhrase",
-    "NumeralPhrase", "Place", "Selection", "Surface", "analyse", "decompositions",
-    "int2ja", "lexicalise", "linearise", "orthography", "realise",
+    "NumeralPhrase", "Place", "Selection", "Surface", "Writer", "analyse", "decompositions",
+    "lexicalise", "linearise", "orthography", "realise", "spell",
 ]

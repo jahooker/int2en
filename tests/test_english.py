@@ -1,18 +1,9 @@
 import unittest
 from functools import partial
 
-from int2en import (
-    LongScale,
-    Scale,
-    ShortScale,
-    Writer,
-    asyndeton,
-    minus,
-    nwise_from_back,
-    polysyndeton,
-    syndeton,
-)
 from numerals import EN, analyse, as_hundreds, compose, english, spell
+from numerals.english import Writer, asyndeton, minus, nwise_from_back, polysyndeton, syndeton
+from numerals.scales import LongScale, Scale, ShortScale
 
 
 class ScaleVocabulary(unittest.TestCase):

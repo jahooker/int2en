@@ -134,17 +134,33 @@ def _spanish_forms() -> dict[str, Token]:
 
 
 _ES = _spanish_forms()
+_NEGATIVE_SUFFIXES = {
+    spanish.inflect_one(spanish.Occurrence(spanish.NEGATIVO, gender)).form
+    for gender in spanish.GENDERS
+}
 
 
 def _spanish(text: str, *, gender: Optional[str] = None,
-             millardo: Optional[bool] = None) -> Iterator[Analysis]:
+             millardo: Optional[bool] = None,
+             menos_or_negativo: Optional[str] = None) -> Iterator[Analysis]:
     if gender is not None and gender not in spanish.GENDERS:
         raise ValueError("gender must be standalone, masculine or feminine")
     if millardo is not None and not isinstance(millardo, bool):
         raise TypeError("millardo must be a boolean")
+    if menos_or_negativo not in (None, "menos", "negativo"):
+        raise ValueError("menos_or_negativo must be menos or negativo")
     prefix = spanish.MINUS.lemma + " "
     negative = text.startswith(prefix)
     words = text.removeprefix(prefix).split()
+    sign = "menos"
+    if words and words[-1] in _NEGATIVE_SUFFIXES:
+        if negative:
+            return
+        words.pop()
+        negative = True
+        sign = "negativo"
+    if negative and menos_or_negativo is not None and sign != menos_or_negativo:
+        return
     try:
         tokens = [_ES[w] for w in words if w != spanish.AND.lemma]
     except KeyError:
@@ -155,7 +171,7 @@ def _spanish(text: str, *, gender: Optional[str] = None,
     agreements = spanish.GENDERS if gender is None else (gender,)
     for agreement in agreements:
         yield from _match(text, spanish, Neg(tree) if negative else tree,
-                          gender=agreement, millardo=millardo)
+                          gender=agreement, millardo=millardo, menos_or_negativo=sign)
 
 
 def _japanese(text: str, *, context: Optional[str] = None,

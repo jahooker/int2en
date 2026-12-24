@@ -1,8 +1,8 @@
 """Japanese integer readings, with an inspectable derivation. Python 3.10+.
 
->>> int2ja(3_608)
+>>> analyse(3_608).hiragana
 'さんぜんろっぴゃくはち'
->>> int2ja(3_608, kanji=True)
+>>> analyse(3_608).kanji
 '三千六百八'
 >>> analyse(4, context="month").hiragana
 'しがつ'
@@ -10,11 +10,7 @@
 
 from __future__ import annotations
 
-import argparse
 import itertools
-import re
-import sys
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -59,7 +55,7 @@ def _decompose(n: int) -> int | Place:
 
 
 def compose(n: int) -> Composition:
-    """Split at the largest applicable unit, as in int2en."""
+    """Split at the largest applicable Japanese unit."""
     if isinstance(n, bool) or not isinstance(n, int):
         raise TypeError("expected an integer, excluding bool")
     if abs(n) >= LIMIT:
@@ -320,7 +316,7 @@ def realise(selection: tuple[Lexeme, ...] | Selection | LexicalTree) -> Surface:
     return Surface(tuple(parts), tuple(changes))
 
 
-# 5. Public API and command line.
+# 5. Public API.
 
 @dataclass(frozen=True)
 class Analysis:
@@ -354,45 +350,3 @@ def analyse(n: int, *, context: str = "number") -> Analysis:
     lexical_tree = lexicalise(tree, context=context)
     words = linearise(lexical_tree)
     return Analysis(tree, lexical_tree, Selection(words, lexical_tree.note), realise(words))
-
-
-def int2ja(n: int, *, kanji: bool = False, context: str = "number") -> str:
-    """Return hiragana by default, or the conventional spelling with kanji=True."""
-    if not isinstance(kanji, bool):
-        raise TypeError("kanji must be a boolean")
-    tree = compose(n)
-    words = linearise(lexicalise(tree, context=context))
-    return orthography(words) if kanji else realise(words).hiragana
-
-
-def main(argv: Optional[Sequence[str]] = None) -> None:
-    parser = argparse.ArgumentParser(description="Read integers in Japanese.")
-    parser.add_argument("numbers", nargs="+", type=int, metavar="N")
-    parser.add_argument("-c", "--context", choices=["number", *CONTEXTS], default="number")
-    mode = parser.add_mutually_exclusive_group()
-    mode.add_argument("-k", "--kanji", action="store_true", help="show only the spelling")
-    mode.add_argument("-b", "--both", action="store_true", help="show spelling and reading")
-    mode.add_argument("-e", "--explain", action="store_true", help="show each derivation")
-    # Older argparse versions mistake -1_000 for an option. Strip only valid
-    # separators so malformed numbers still fail argument validation.
-    if argv is None:
-        argv = sys.argv[1:]
-    args = parser.parse_args([
-        arg.replace("_", "") if re.fullmatch(r"-\d+(?:_\d+)+", arg) else arg
-        for arg in argv
-    ])
-    for n in args.numbers:
-        try:
-            result = analyse(n, context=args.context)
-        except ValueError as error:
-            parser.error(f"{n}: {error}")
-        if args.explain:
-            print(f"{n:,}\n{result.explain()}")
-        elif args.both:
-            print(f"{result.kanji}  {result.hiragana}")
-        else:
-            print(result.kanji if args.kanji else result.hiragana)
-
-
-if __name__ == "__main__":
-    main()

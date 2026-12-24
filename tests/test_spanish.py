@@ -1,6 +1,6 @@
 import unittest
 
-from int2es import int2es
+from numerals.spanish import Scale, cardinal, spell
 
 
 class SpanishNumbers(unittest.TestCase):
@@ -9,7 +9,8 @@ class SpanishNumbers(unittest.TestCase):
                             (26, 'veintiséis'), (116, 'ciento dieciséis'),
                             (22_023, 'veintidós mil veintitrés')]:
             with self.subTest(n=n):
-                self.assertEqual(int2es(n), expected)
+                self.assertEqual(spell(n), expected)
+                self.assertEqual(cardinal(n), expected)
 
     def test_apocopation(self):
         for n, expected in [
@@ -20,4 +21,19 @@ class SpanishNumbers(unittest.TestCase):
             (21_000_000, 'veintiún millones'), (31_000_001, 'treinta y un millones uno'),
         ]:
             with self.subTest(n=n):
-                self.assertEqual(int2es(n), expected)
+                self.assertEqual(spell(n), expected)
+                self.assertEqual(cardinal(n), expected)
+
+    def test_scale_and_negative_form(self):
+        class Millions(Scale):
+            @classmethod
+            def vocabulary(cls):
+                units = super().vocabulary()
+                del units[10**9]
+                return units
+
+        self.assertEqual(spell(10**9), "mil millones")
+        self.assertEqual(spell(10**9, millardo=True), "un millardo")
+        self.assertEqual(cardinal(10**9), "un millardo")
+        self.assertEqual(cardinal(-10**9, scale=Millions), "menos mil millones")
+        self.assertEqual(cardinal(-16, menos_or_negativo="negativo"), "dieciséis negativo")

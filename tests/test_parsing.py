@@ -7,7 +7,6 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from int2ja import CONTEXTS, LIMIT, Context, Lexeme
 from numerals import (
     EN,
     ES,
@@ -26,6 +25,7 @@ from numerals import (
     parse,
     parse_all,
 )
+from numerals.japanese import CONTEXTS, LIMIT, Context, Lexeme
 
 
 class Structures(unittest.TestCase):

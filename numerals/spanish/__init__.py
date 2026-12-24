@@ -1,6 +1,6 @@
 """Spanish numeral grammar and configurable cardinal converter."""
 
-from .converter import Scale, int2es
+from .converter import Scale, cardinal
 from .grammar import (
     AND,
     ES,
@@ -9,6 +9,7 @@ from .grammar import (
     LEXICON,
     MIL,
     MINUS,
+    NEGATIVO,
     ONE,
     PLURALS,
     SCALE,
@@ -21,7 +22,6 @@ from .grammar import (
     TensCompound,
     UnsignedNumeral,
     WordForm,
-    analyse,
     decompositions,
     inflect,
     inflect_one,
@@ -30,12 +30,13 @@ from .grammar import (
     orthography,
 )
 from .lexicon import PL, SG, cientos_compounds, maybe_apocopate, tens
+from .writer import Writer, analyse, spell
 
 __all__ = [
-    "AND", "ES", "ES_MILLARDO", "GENDERS", "LEXICON", "MIL", "MINUS", "ONE",
+    "AND", "ES", "ES_MILLARDO", "GENDERS", "LEXICON", "MIL", "MINUS", "NEGATIVO", "ONE",
     "PL", "PLURALS", "SCALE", "SG", "Lexeme", "LexicalTree", "NegativePhrase",
     "NumeralPhrase", "Occurrence", "Scale", "SpanishAnalysis", "TensCompound",
-    "UnsignedNumeral", "WordForm", "analyse", "cientos_compounds", "decompositions",
-    "inflect", "inflect_one", "int2es", "lexicalise", "linearise", "maybe_apocopate",
-    "orthography", "tens",
+    "UnsignedNumeral", "WordForm", "Writer", "analyse", "cardinal", "cientos_compounds", "decompositions",
+    "inflect", "inflect_one", "lexicalise", "linearise", "maybe_apocopate",
+    "orthography", "spell", "tens",
 ]
