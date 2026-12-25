@@ -1018,6 +1018,10 @@ The [experiments](experiments/) explore alternative representations of integers.
 
 The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. The existing converters and [decimal decomposition experiments](experiments/decompose10.py) can be used independently.
 
+The [proposed Spanish refactor](docs/spanish-linguistic-structure.md)
+uses *veintiún mil veintiuno* to illustrate how one phrase can support
+independent numerical interpretation and written realisation.
+
 The design note [Should `LexicalTree` be `Tree[Lexeme]`?](docs/lexical-trees.md)
 explores a possible way to preserve grammatical roles through inflection.
 
