@@ -8,11 +8,25 @@ from ..expressions import evaluate
 from ..parsing.recognition import flags
 from .generation import generate
 from .grammar import EnglishAnalysis
-from .lexicon import A, AND, CARDINAL_WORDS, COUNTING_HEADS, HALF, NEGATIVE, PLURALS, Lexeme
+from .lexicon import (
+    AND,
+    CARDINAL_WORDS,
+    COUNTING_HEADS,
+    HALF,
+    NEGATIVE,
+    PLURALS,
+    A,
+    Lexeme,
+)
 from .realisation import ordinal_form, render
 from .semantics import SCALE, interpret
 from .syntax import (
-    HalfPhrase, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, TensCompound, UnsignedNumeral,
+    HalfPhrase,
+    NegativePhrase,
+    NumeralPhrase,
+    PostposedHalfPhrase,
+    TensCompound,
+    UnsignedNumeral,
 )
 
 _CARDINALS = (*CARDINAL_WORDS, *SCALE.values())

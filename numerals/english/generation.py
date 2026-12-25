@@ -9,7 +9,13 @@ from .lexicon import DOZEN, NEGATIVE, ONE, Lexeme
 from .scales import Scale, ShortScale
 from .semantics import DIGITS, EN, GROUP_HEADS, TEENS, TENS, interpret, scale_heads
 from .syntax import (
-    Cardinal, HalfPhrase, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, TensCompound, UnsignedNumeral,
+    Cardinal,
+    HalfPhrase,
+    NegativePhrase,
+    NumeralPhrase,
+    PostposedHalfPhrase,
+    TensCompound,
+    UnsignedNumeral,
 )
 
 Unit = tuple[int, str]

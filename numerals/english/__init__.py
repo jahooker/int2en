@@ -3,27 +3,66 @@
 from importlib import import_module
 from typing import TYPE_CHECKING
 
-from .lexicon import A, AND, DOZEN, GROSS, HALF, MINUS, MYRIAD, NEGATIVE, SCORE, Lexeme
+from .lexicon import AND, DOZEN, GROSS, HALF, MINUS, MYRIAD, NEGATIVE, SCORE, A, Lexeme
 
 if TYPE_CHECKING:
     from .generation import generate
     from .grammar import (
-        DIGIT_NAMES, EnglishAnalysis, FewestLexemes, FewestSyllables, ReadingAnalysis, alternatives, as_hundreds,
-        decompositions, lexicalise, prefer_dozens, prefer_gross, prefer_halves, prefer_hundreds,
-        prefer_myriad, prefer_score, prefer_sequence, prefer_year, readings, year_readings,
+        DIGIT_NAMES,
+        EnglishAnalysis,
+        FewestLexemes,
+        FewestSyllables,
+        ReadingAnalysis,
+        alternatives,
+        as_hundreds,
+        decompositions,
+        lexicalise,
+        prefer_dozens,
+        prefer_gross,
+        prefer_halves,
+        prefer_hundreds,
+        prefer_myriad,
+        prefer_score,
+        prefer_sequence,
+        prefer_year,
+        readings,
+        year_readings,
     )
     from .realisation import (
-        Lineariser, WordForm, inflect, lexeme_count, linearise, ordinal_form, orthography, realise,
-        segments, syllable_count,
+        Lineariser,
+        WordForm,
+        inflect,
+        lexeme_count,
+        linearise,
+        ordinal_form,
+        orthography,
+        realise,
+        segments,
+        syllable_count,
     )
     from .scales import LongScale, Scale, ShortScale
     from .semantics import DIGITS, EN, LEXICON, SCALE, TEENS, TENS, denote, interpret
     from .syntax import (
-        Cardinal, HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, PostposedHalfPhrase,
-        SequencePhrase, TensCompound, UnsignedNumeral,
+        Cardinal,
+        HalfPhrase,
+        LexicalTree,
+        NegativePhrase,
+        NumeralPhrase,
+        PostposedHalfPhrase,
+        SequencePhrase,
+        TensCompound,
+        UnsignedNumeral,
     )
     from .writer import (
-        Writer, analyse, asyndeton, minus, negative, nwise_from_back, polysyndeton, spell, syndeton,
+        Writer,
+        analyse,
+        asyndeton,
+        minus,
+        negative,
+        nwise_from_back,
+        polysyndeton,
+        spell,
+        syndeton,
     )
 
 # Keep a direct import of English syntax independent of arithmetic and parsing.

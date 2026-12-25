@@ -7,7 +7,18 @@ from dataclasses import dataclass
 from typing import Optional
 
 from ..analysis import Analysis
-from ..expressions import Add, Atom, Expr, Half, Mul, Neg, _integer, compose, evaluate, regroup
+from ..expressions import (
+    Add,
+    Atom,
+    Expr,
+    Half,
+    Mul,
+    Neg,
+    _integer,
+    compose,
+    evaluate,
+    regroup,
+)
 from ..preferences import prefer_largest_unit
 from ..reading import (
     CardinalReading,
@@ -24,11 +35,23 @@ from .generation import analyses, mixed_dozen_phrases
 from .lexicon import DIGIT_NAMES, DOZEN, NEGATIVE, Lexeme
 from .realisation import lexeme_count, syllable_count
 from .semantics import (
-    DOZEN_SIZE, EN, GROSS_SIZE, GROUP_HEADS, LEXICON, MYRIAD_SIZE, SCALE, SCORE_SIZE,
+    DOZEN_SIZE,
+    EN,
+    GROSS_SIZE,
+    GROUP_HEADS,
+    LEXICON,
+    MYRIAD_SIZE,
+    SCALE,
+    SCORE_SIZE,
 )
 from .syntax import (
-    HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, SequencePhrase,
-    TensCompound, UnsignedNumeral,
+    HalfPhrase,
+    LexicalTree,
+    NegativePhrase,
+    NumeralPhrase,
+    SequencePhrase,
+    TensCompound,
+    UnsignedNumeral,
 )
 
 
