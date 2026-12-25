@@ -3,8 +3,16 @@
 import unittest
 
 from numerals import (
-    analyse, decompositions, english, lexeme_count, prefer_fewest_lexemes,
-    prefer_fewest_syllables, readings, select, spell, syllable_count,
+    analyse,
+    decompositions,
+    english,
+    lexeme_count,
+    prefer_fewest_lexemes,
+    prefer_fewest_syllables,
+    readings,
+    select,
+    spell,
+    syllable_count,
 )
 from numerals.english import lexicon
 

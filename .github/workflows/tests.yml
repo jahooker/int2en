@@ -6,6 +6,17 @@ permissions:
   contents: read
 
 jobs:
+  imports:
+    name: Check imports
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+      - run: python -m pip install ruff==0.17.7
+      - run: ruff check --select I001 .
+
   test:
     name: Python ${{ matrix.python-version }}
     runs-on: ubuntu-latest

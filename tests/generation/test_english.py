@@ -3,7 +3,15 @@ from functools import partial
 
 from numerals import EN, analyse, as_hundreds, compose, english, spell
 from numerals.english import (
-    LongScale, Scale, ShortScale, Writer, asyndeton, minus, nwise_from_back, polysyndeton, syndeton,
+    LongScale,
+    Scale,
+    ShortScale,
+    Writer,
+    asyndeton,
+    minus,
+    nwise_from_back,
+    polysyndeton,
+    syndeton,
 )
 
 

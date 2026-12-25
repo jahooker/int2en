@@ -6,8 +6,20 @@ from dataclasses import dataclass
 from typing import Optional
 
 from .lexicon import (
-    A, CARDINAL_WORDS, COUNTING_HEADS, DIGIT_WORDS, DOZEN, MINUS, NEGATIVE, NON_HEADS, ONE,
-    SCORE, SCORE_REMAINDERS, TENS_WORDS, ZERO, Lexeme,
+    CARDINAL_WORDS,
+    COUNTING_HEADS,
+    DIGIT_WORDS,
+    DOZEN,
+    MINUS,
+    NEGATIVE,
+    NON_HEADS,
+    ONE,
+    SCORE,
+    SCORE_REMAINDERS,
+    TENS_WORDS,
+    ZERO,
+    A,
+    Lexeme,
 )
 
 

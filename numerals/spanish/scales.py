@@ -4,8 +4,14 @@ from typing import ClassVar
 
 from .. import scales
 from .lexicon import (
-    PL, SG, GrammaticalNumber, ciento, cientos_compounds, grammatical_number,
-    maybe_apocopate, mil,
+    PL,
+    SG,
+    GrammaticalNumber,
+    ciento,
+    cientos_compounds,
+    grammatical_number,
+    maybe_apocopate,
+    mil,
 )
 
 Forms = dict[GrammaticalNumber, str]

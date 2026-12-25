@@ -8,8 +8,16 @@ from ..analysis import prepare
 from ..expressions import Expr
 from ..preferences import Preference
 from .grammar import (
-    GENDERS, MINUS, NEGATIVO, SCALE, SpanishAnalysis, analyse_tree,
-    decompositions, fewest_lexemes, fewest_syllables, scale_lexemes,
+    GENDERS,
+    MINUS,
+    NEGATIVO,
+    SCALE,
+    SpanishAnalysis,
+    analyse_tree,
+    decompositions,
+    fewest_lexemes,
+    fewest_syllables,
+    scale_lexemes,
 )
 from .scales import Scale
 

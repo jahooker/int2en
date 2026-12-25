@@ -1,6 +1,13 @@
 """Japanese grammar for shared arithmetic trees and standalone conversion."""
 
-from .grammar import JA, JapaneseAnalysis, decompositions, lexeme_count, lexicalise, syllable_count
+from .grammar import (
+    JA,
+    JapaneseAnalysis,
+    decompositions,
+    lexeme_count,
+    lexicalise,
+    syllable_count,
+)
 from .realisation import (
     CONTEXTS,
     LIMIT,

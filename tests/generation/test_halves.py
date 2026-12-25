@@ -3,13 +3,49 @@
 import unittest
 
 from numerals import (
-    EN, Add, Atom, CardinalReading, Half, Mul, Neg, analyse, compose, decompositions, english,
-    evaluate, formula, prefer_dozens, prefer_halves, prefer_hundreds, prefer_score, readings, regroup, spell,
+    EN,
+    Add,
+    Atom,
+    CardinalReading,
+    Half,
+    Mul,
+    Neg,
+    analyse,
+    compose,
+    decompositions,
+    english,
+    evaluate,
+    formula,
+    prefer_dozens,
+    prefer_halves,
+    prefer_hundreds,
+    prefer_score,
+    readings,
+    regroup,
+    spell,
 )
 from numerals.english import (
-    HalfPhrase, Lexeme, NumeralPhrase, PostposedHalfPhrase, Writer, denote, interpret, realise,
+    HalfPhrase,
+    Lexeme,
+    NumeralPhrase,
+    PostposedHalfPhrase,
+    Writer,
+    denote,
+    interpret,
+    realise,
 )
-from numerals.english.lexicon import A, AND, DOZEN, HALF, HUNDRED, ONE, SIX, THOUSAND, TWO, ZERO
+from numerals.english.lexicon import (
+    AND,
+    DOZEN,
+    HALF,
+    HUNDRED,
+    ONE,
+    SIX,
+    THOUSAND,
+    TWO,
+    ZERO,
+    A,
+)
 
 
 class Halving(unittest.TestCase):

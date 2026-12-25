@@ -2,7 +2,12 @@ import re
 import unittest
 from pathlib import Path
 
-from experiments.decompose10 import Recursion, decompose_to_list, present_list, present_list_v2
+from experiments.decompose10 import (
+    Recursion,
+    decompose_to_list,
+    present_list,
+    present_list_v2,
+)
 
 
 class Decomposition(unittest.TestCase):

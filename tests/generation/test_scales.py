@@ -3,8 +3,13 @@
 import unittest
 
 from numerals import (
-    ES_MILLARDO, compose, english, prefer_fewest_lexemes, prefer_largest_unit,
-    scales, spanish,
+    ES_MILLARDO,
+    compose,
+    english,
+    prefer_fewest_lexemes,
+    prefer_largest_unit,
+    scales,
+    spanish,
 )
 
 

@@ -4,12 +4,28 @@ from collections.abc import Mapping
 
 from ..expressions import Add, Atom, Expr, Half, Mul, Neg, compose, evaluate
 from .lexicon import (
-    A, CARDINAL_WORDS, DIGIT_WORDS, DOZEN, GROSS, GROUP_HEADS, MYRIAD, SCORE, TEEN_WORDS,
-    TENS_WORDS, VALUES, Lexeme,
+    CARDINAL_WORDS,
+    DIGIT_WORDS,
+    DOZEN,
+    GROSS,
+    GROUP_HEADS,
+    MYRIAD,
+    SCORE,
+    TEEN_WORDS,
+    TENS_WORDS,
+    VALUES,
+    A,
+    Lexeme,
 )
 from .scales import Scale, ShortScale, check_scale
 from .syntax import (
-    Cardinal, HalfPhrase, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, SequencePhrase, TensCompound,
+    Cardinal,
+    HalfPhrase,
+    NegativePhrase,
+    NumeralPhrase,
+    PostposedHalfPhrase,
+    SequencePhrase,
+    TensCompound,
 )
 
 # Keep the shared decimal notation for a lexical atom such as ELEVEN.

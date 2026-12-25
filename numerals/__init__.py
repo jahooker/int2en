@@ -7,18 +7,51 @@ if TYPE_CHECKING:
     from . import english, japanese, spanish
     from .analysis import Analysis
     from .english import (
-        EN, ReadingAnalysis, as_hundreds, prefer_dozens, prefer_gross, prefer_halves, prefer_hundreds,
-        prefer_myriad, prefer_score, prefer_sequence, prefer_year,
+        EN,
+        ReadingAnalysis,
+        as_hundreds,
+        prefer_dozens,
+        prefer_gross,
+        prefer_halves,
+        prefer_hundreds,
+        prefer_myriad,
+        prefer_score,
+        prefer_sequence,
+        prefer_year,
     )
-    from .expressions import Add, Atom, Expr, Half, Mul, Neg, compose, evaluate, formula, regroup
+    from .expressions import (
+        Add,
+        Atom,
+        Expr,
+        Half,
+        Mul,
+        Neg,
+        compose,
+        evaluate,
+        formula,
+        regroup,
+    )
     from .generation import (
-        analyse, decompositions, lexeme_count, prefer_fewest_lexemes, prefer_fewest_syllables,
-        readings, spell, syllable_count,
+        analyse,
+        decompositions,
+        lexeme_count,
+        prefer_fewest_lexemes,
+        prefer_fewest_syllables,
+        readings,
+        spell,
+        syllable_count,
     )
     from .japanese import JA
     from .parsing import AmbiguousNumeralError, ParseError, parse, parse_all
     from .preferences import Preference, prefer_largest_unit, select
-    from .reading import CardinalReading, DigitReading, Reading, ReadingPreference, SequenceReading, digits
+    from .reading import (
+        CardinalReading,
+        DigitReading,
+        Reading,
+        ReadingPreference,
+        SequenceReading,
+        digits,
+    )
     from .spanish import ES, ES_MILLARDO
 
 # Keep a direct import of English syntax independent of arithmetic and parsing.

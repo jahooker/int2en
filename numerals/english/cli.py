@@ -2,7 +2,13 @@
 
 from ..expressions import compose
 from .grammar import (
-    DIGIT_CONTEXTS, as_hundreds, prefer_dozens, prefer_gross, prefer_halves, prefer_myriad, prefer_score,
+    DIGIT_CONTEXTS,
+    as_hundreds,
+    prefer_dozens,
+    prefer_gross,
+    prefer_halves,
+    prefer_myriad,
+    prefer_score,
 )
 from .semantics import EN
 

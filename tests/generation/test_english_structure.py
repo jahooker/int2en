@@ -8,8 +8,19 @@ from unittest.mock import patch
 
 from numerals import Atom, Mul, english, evaluate, prefer_hundreds, prefer_largest_unit
 from numerals.english import (
-    MINUS, NEGATIVE, Lexeme, LongScale, NegativePhrase, NumeralPhrase, SequencePhrase, TensCompound,
-    Writer, denote, generate, interpret, realise,
+    MINUS,
+    NEGATIVE,
+    Lexeme,
+    LongScale,
+    NegativePhrase,
+    NumeralPhrase,
+    SequencePhrase,
+    TensCompound,
+    Writer,
+    denote,
+    generate,
+    interpret,
+    realise,
 )
 from numerals.english.lexicon import ELEVEN, FIVE, HUNDRED, NIL, OH, ONE, THOUSAND, ZERO
 

@@ -6,14 +6,29 @@ from typing import Generic, Optional, TypeVar
 
 from .clitics import Ordinal
 from .lexicon import (
-    A, AND, COUNTING_HEADS, DIGIT_WORDS, HALF, ONE, PLURALS, SCORE, STANDALONE_WORDS, TENS_WORDS,
-    Lexeme, syllables,
+    AND,
+    COUNTING_HEADS,
+    DIGIT_WORDS,
+    HALF,
+    ONE,
+    PLURALS,
+    SCORE,
+    STANDALONE_WORDS,
+    TENS_WORDS,
+    A,
+    Lexeme,
+    syllables,
 )
 from .syntax import (
-    HalfPhrase, LexicalTree, NegativePhrase, NumeralPhrase, PostposedHalfPhrase, SequencePhrase,
-    TensCompound, UnsignedNumeral,
+    HalfPhrase,
+    LexicalTree,
+    NegativePhrase,
+    NumeralPhrase,
+    PostposedHalfPhrase,
+    SequencePhrase,
+    TensCompound,
+    UnsignedNumeral,
 )
-
 
 T = TypeVar("T")
 

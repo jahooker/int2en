@@ -7,7 +7,6 @@ from .._languages import get_language
 from ..analysis import Analysis
 from ..expressions import Expr
 
-
 __all__ = ["AmbiguousNumeralError", "ParseError", "parse", "parse_all"]
 
 

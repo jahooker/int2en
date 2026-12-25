@@ -14,15 +14,16 @@ from ..reading import (
     Reading,
     ReadingPreference,
     SequenceReading,
-    bunches as _bunches,
     digit_reading,
     grouped_reading,
 )
+from ..reading import bunches as _bunches
 from . import generation, grammar, realisation
 from .lexicon import MINUS, NEGATIVE, Lexeme
 from .scales import Scale, ShortScale, check_scale
 from .semantics import DIGITS, TEENS, TENS
-from .syntax import Cardinal as CardinalPhrase, LexicalTree, NegativePhrase, SequencePhrase
+from .syntax import Cardinal as CardinalPhrase
+from .syntax import LexicalTree, NegativePhrase, SequencePhrase
 
 Source = int | Expr | str | Reading
 Result = grammar.EnglishAnalysis | grammar.ReadingAnalysis
