@@ -281,7 +281,7 @@ tree. Use `english.generate` to see the distinct phrases.
 >>> english.interpret(postposed) == english.interpret(mixed)
 True
 >>> [english.realise(p) for p in english.generate(30, context="things")]
-['thirty', 'two and a half dozen', 'two dozen and a half']
+['thirty', 'two and a half dozen', 'two dozen and a half', 'a score and ten', 'one score and ten']
 
 ```
 
@@ -292,7 +292,7 @@ accepts *one gross*. The grouping in *twelve dozen* remains distinct.
 ```pycon
 >>> from numerals import prefer_gross
 >>> [spell(t, "en") for t in decompositions(144, "en", context="things")]
-['one hundred and forty-four', 'twelve dozen', 'a gross']
+['one hundred and forty-four', 'twelve dozen', 'seven score and four', 'a gross']
 >>> grocer.spell(144, context="things")
 'twelve dozen'
 >>> [spell(n, "en", context="things", preference=prefer_gross) for n in (72, 144, 288)]
@@ -300,17 +300,27 @@ accepts *one gross*. The grouping in *twelve dozen* remains distinct.
 
 ```
 
-Use `prefer_score` for whole groups of twenty and `prefer_myriad` for
-whole groups of ten thousand. Here *myriad* has its exact numerical
-sense. The writer keeps *score* unchanged and pluralises *myriad*.
-The parser also accepts *one score* and *one myriad*.
+For counts of twenty or more, `prefer_score` groups items in twenties.
+If one to nineteen items remain, the writer adds *and* followed by the
+remainder. The parser accepts both *a score* and *one score*, with or
+without a remainder.
 
 ```pycon
->>> from numerals import prefer_score, prefer_myriad
+>>> from numerals import formula, parse, prefer_score
 >>> [spell(60, "en", context="things", preference=p) for p in (None, prefer_dozens, prefer_score)]
 ['sixty', 'five dozen', 'three score']
->>> [spell(n, "en", context="things", preference=prefer_score) for n in (20, 80, 87)]
-['a score', 'four score', 'eighty-seven']
+>>> [spell(n, "en", context="things", preference=prefer_score) for n in (20, 21, 80, 87)]
+['a score', 'a score and one', 'four score', 'four score and seven']
+>>> formula(parse("four score and seven", "en"))
+'(4 × 20) + 7'
+
+```
+
+Use `prefer_myriad` for whole groups of ten thousand. Here *myriad* has
+its exact numerical sense. The parser also accepts *one myriad*.
+
+```pycon
+>>> from numerals import prefer_myriad
 >>> [spell(n, "en", context="things", preference=prefer_myriad) for n in (10_000, 20_000)]
 ['a myriad', 'two myriads']
 
@@ -640,7 +650,7 @@ python3 -m numerals 11 1000 10000 -1_000_000
 python3 -m numerals -l en --hundreds 1500 1905
 python3 -m numerals -l en --context things --prefer-dozens 6 12 18 24 30
 python3 -m numerals -l en --context things --prefer-gross 144 288
-python3 -m numerals -l en --context things --prefer-score 20 60 80
+python3 -m numerals -l en --context things --prefer-score 20 60 80 87
 python3 -m numerals -l en --context things --prefer-myriad 10000 20000
 python3 -m numerals -l en --prefer-halves --explain 2500 500000
 python3 -m numerals -l en --ordinal 5 12 21 201

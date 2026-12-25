@@ -4,7 +4,7 @@ import unittest
 
 from numerals import (
     EN, Add, Atom, CardinalReading, Half, Mul, Neg, analyse, compose, decompositions, english,
-    evaluate, formula, prefer_dozens, prefer_halves, prefer_hundreds, readings, regroup, spell,
+    evaluate, formula, prefer_dozens, prefer_halves, prefer_hundreds, prefer_score, readings, regroup, spell,
 )
 from numerals.english import (
     HalfPhrase, Lexeme, NumeralPhrase, PostposedHalfPhrase, Writer, denote, interpret, realise,
@@ -97,7 +97,8 @@ class Halving(unittest.TestCase):
             n = 12 * whole + 6
             with self.subTest(n=n):
                 tree = Add(Mul(compose(whole, EN), Atom(12)), Half(Atom(12)))
-                *ordinary, mixed, postposed = english.generate(n, context="things")
+                phrases = english.generate(n, context="things")
+                *ordinary, mixed, postposed = (p for p in phrases if not prefer_score(interpret(p)))
                 self.assertEqual(ordinary, list(english.generate(n)))
                 self.assertEqual(realise(ordinary[0]), spell(n, "en", context="things"))
                 self.assertEqual(realise(ordinary[0]), spell(n, "en", preference=prefer_dozens))
@@ -106,7 +107,8 @@ class Halving(unittest.TestCase):
                 self.assertEqual(interpret(mixed), tree)
                 self.assertEqual(interpret(postposed), tree)
                 self.assertEqual(english.lexicalise(tree), mixed)
-                self.assertEqual(list(decompositions(n, "en", context="things")),
+                choices = decompositions(n, "en", context="things")
+                self.assertEqual([t for t in choices if not prefer_score(t)],
                                  [*decompositions(n, "en"), tree])
 
     def test_whole_and_half_share_the_head(self):

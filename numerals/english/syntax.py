@@ -7,7 +7,7 @@ from typing import Optional
 
 from .lexicon import (
     A, CARDINAL_WORDS, COUNTING_HEADS, DIGIT_WORDS, DOZEN, MINUS, NEGATIVE, NON_HEADS, ONE,
-    TENS_WORDS, ZERO, Lexeme,
+    SCORE, SCORE_REMAINDERS, TENS_WORDS, ZERO, Lexeme,
 )
 
 
@@ -50,11 +50,12 @@ class NumeralPhrase:
     tail: Optional[UnsignedNumeral] = None
 
     @classmethod
-    def grouped(cls, count: UnsignedNumeral, head: Lexeme) -> NumeralPhrase:
+    def grouped(cls, count: UnsignedNumeral, head: Lexeme,
+                tail: Optional[UnsignedNumeral] = None) -> NumeralPhrase:
         """Use the article for a single group by default."""
         if head not in COUNTING_HEADS:
             raise ValueError("expected a counting unit")
-        return cls(A if count == ONE else count, head)
+        return cls(A if count == ONE else count, head, tail)
 
     @classmethod
     def dozens(cls, count: UnsignedNumeral) -> NumeralPhrase:
@@ -63,8 +64,8 @@ class NumeralPhrase:
     def __post_init__(self):
         _require_head(self.head)
         if self.head in COUNTING_HEADS:
-            if self.tail is not None:
-                raise ValueError("expected a whole number of groups")
+            if self.tail is not None and (self.head != SCORE or self.tail not in SCORE_REMAINDERS):
+                raise ValueError("only score accepts a remainder from one to nineteen")
             if self.coefficient == A:
                 return
         _require_positive(self.coefficient)

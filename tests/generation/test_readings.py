@@ -136,9 +136,29 @@ class CountingGroups(unittest.TestCase):
                     self.assertEqual(spell(n, "en", context="things"), spell(n, "en"))
                     with self.assertRaises(ValueError):
                         spell(result.tree, "en", context="number")
-            for n in (0, unit // 2, unit - 1, unit + 1, 87):
+            for n in (0, unit // 2, unit - 1):
                 self.assertEqual(writer.spell(n, context="things"), spell(n, "en"))
                 self.assertFalse(any(map(preference, decompositions(n, "en", context="things"))))
+        self.assertEqual(spell(10_001, "en", context="things", preference=prefer_myriad), "ten thousand and one")
+
+    def test_scores_with_a_remainder(self):
+        writer = Writer(preference=prefer_score)
+        for n, words in [(21, "a score and one"), (39, "a score and nineteen"),
+                         (42, "two score and two"), (87, "four score and seven"),
+                         (99, "four score and nineteen"), (100, "five score"),
+                         (431, "twenty-one score and eleven")]:
+            with self.subTest(n=n):
+                result = writer.analyse(n, context="things")
+                self.assertEqual(result.text, words)
+                self.assertEqual(result.value, n)
+                self.assertEqual(english.lexicalise(result.tree), result.lexical_tree)
+                self.assertEqual(spell(CardinalReading(result.tree), "en"), words)
+                self.assertEqual(writer.spell(n), spell(n, "en"))
+                self.assertEqual(spell(n, "en", context="things"), spell(n, "en"))
+                with self.assertRaises(ValueError):
+                    spell(result.tree, "en", context="number")
+        self.assertEqual(writer.analyse(87, context="things").tree,
+                         Add(Mul(Atom(4), Atom(20)), Atom(7)))
 
     def test_overlapping_counting_units(self):
         self.assertEqual(spell(60, "en", context="things", preference=prefer_dozens), "five dozen")
@@ -147,9 +167,10 @@ class CountingGroups(unittest.TestCase):
         self.assertEqual(spell(10_000, "en", context="things", preference=prefer_myriad), "a myriad")
 
     def test_a_gross_and_twelve_dozen_are_distinct_readings(self):
-        ordinary, dozens, gross = decompositions(144, "en", context="things")
+        ordinary, dozens, scores, gross = decompositions(144, "en", context="things")
         self.assertEqual(ordinary, compose(144, EN))
         self.assertEqual(dozens, Mul(compose(12, EN), Atom(12)))
+        self.assertEqual(scores, Add(Mul(Atom(7), Atom(20)), Atom(4)))
         self.assertEqual(gross, Mul(Atom(1), Atom(144)))
         self.assertEqual(spell(144, "en", context="things"), "one hundred and forty-four")
         self.assertEqual(spell(144, "en", context="things", preference=prefer_dozens), "twelve dozen")
@@ -212,11 +233,11 @@ class CountingGroups(unittest.TestCase):
         self.assertEqual(writer.spell("12", context="pairs"), "twelve")
         self.assertEqual(writer.spell(2012, context="year"), "twenty twelve")
 
-    def test_other_counts_retain_the_ordinary_choices(self):
+    def test_other_counts_retain_the_ordinary_choices_with_prefer_dozens(self):
         for n in (0, 13, 25, 29, 31, 106, 112, 118, 1213):
             with self.subTest(n=n):
-                self.assertEqual(list(decompositions(n, "en", context="things")),
-                                 list(decompositions(n, "en")))
+                choices = decompositions(n, "en", context="things")
+                self.assertEqual([t for t in choices if not prefer_score(t)], list(decompositions(n, "en")))
                 self.assertEqual(spell(n, "en", context="things", preference=prefer_dozens),
                                  spell(n, "en"))
         with self.assertRaises(ValueError):

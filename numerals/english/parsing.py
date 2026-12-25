@@ -15,6 +15,7 @@ from .lexicon import (
     HALF,
     NEGATIVE,
     PLURALS,
+    SCORE,
     A,
     Lexeme,
 )
@@ -63,6 +64,8 @@ def _magnitude(words: list[Lexeme], inverted: bool) -> UnsignedNumeral:
             return PostposedHalfPhrase(NumeralPhrase(_phrase(coefficient, inverted), head))
         case [*whole, article, half, head] if (article, half) == (A, HALF):
             return HalfPhrase(head, _phrase(whole, inverted))
+        case [*coefficient, head, tail] if head == SCORE:
+            return NumeralPhrase(_phrase(coefficient, inverted), head, tail)
         case [*coefficient, head] if head in COUNTING_HEADS:
             return NumeralPhrase(_phrase(coefficient, inverted), head)
     return _phrase(words, inverted)

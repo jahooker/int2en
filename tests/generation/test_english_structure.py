@@ -77,8 +77,19 @@ class Constituents(unittest.TestCase):
         with self.assertRaises(ValueError):
             realise(result.lexical_tree, ordinal=True)
 
+    def test_score_takes_a_cardinal_remainder_with_and(self):
+        phrase = NumeralPhrase(english.A, english.SCORE, ELEVEN)
+        self.assertEqual(denote(phrase), 31)
+        self.assertEqual(english.linearise(phrase), (english.A, english.SCORE, english.AND, ELEVEN))
+        self.assertEqual(Writer(join_strategy=english.asyndeton).realise(phrase), "a score and eleven")
+        with self.assertRaises(ValueError):
+            realise(phrase, ordinal=True)
+        for tail in (ZERO, Lexeme("twenty"), NumeralPhrase(ONE, HUNDRED)):
+            with self.assertRaises(ValueError):
+                NumeralPhrase(english.A, english.SCORE, tail)
+
     def test_a_gross_and_one_gross_share_an_interpretation(self):
-        _, _, article, numeral = generate(144, context="things")
+        article, numeral = (p for p in generate(144, context="things") if p.head == english.GROSS)
         self.assertEqual(article, NumeralPhrase(english.A, english.GROSS))
         self.assertEqual(numeral, NumeralPhrase(ONE, english.GROSS))
         self.assertEqual([realise(article), realise(numeral)], ["a gross", "one gross"])

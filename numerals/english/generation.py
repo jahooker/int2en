@@ -5,7 +5,7 @@ from typing import Optional
 
 from ..analysis import check_magnitude
 from ..expressions import Expr, _integer
-from .lexicon import DOZEN, NEGATIVE, ONE, Lexeme
+from .lexicon import DOZEN, NEGATIVE, ONE, SCORE, Lexeme
 from .scales import Scale, ShortScale
 from .semantics import DIGITS, EN, GROUP_HEADS, TEENS, TENS, interpret, scale_heads
 from .syntax import (
@@ -113,11 +113,12 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
 
     def groups(value: int, size: int, head: Lexeme) -> Iterator[UnsignedNumeral]:
         whole, remainder = divmod(value, size)
-        if not remainder:
+        if whole and (not remainder or head == SCORE):
+            tail = _small(remainder) if remainder else None
             for count in unsigned(whole):
-                yield NumeralPhrase.grouped(count, head)
+                yield NumeralPhrase.grouped(count, head, tail)
                 if variants and count == ONE:
-                    yield NumeralPhrase(ONE, head)
+                    yield NumeralPhrase(ONE, head, tail)
         elif head == DOZEN and 2 * remainder == size:
             if not whole:
                 yield HalfPhrase(DOZEN)

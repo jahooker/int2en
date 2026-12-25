@@ -32,7 +32,7 @@ from ..reading import (
     grouped_reading,
 )
 from .generation import analyses, mixed_dozen_phrases
-from .lexicon import DIGIT_NAMES, DOZEN, NEGATIVE, Lexeme
+from .lexicon import DIGIT_NAMES, DOZEN, NEGATIVE, SCORE, SCORE_REMAINDERS, Lexeme
 from .realisation import lexeme_count, syllable_count
 from .semantics import (
     DOZEN_SIZE,
@@ -108,7 +108,7 @@ def prefer_gross(tree: Expr) -> int:
 
 
 def prefer_score(tree: Expr) -> int:
-    """Favour counting in whole groups of twenty."""
+    """Favour groups of twenty with an optional remainder, as in 'four score and seven'."""
     return int(counting_unit(tree) == SCORE_SIZE)
 
 
@@ -200,9 +200,11 @@ def prefer_year(reading: Reading) -> int:
 
 
 def counting_unit(tree: int | Expr) -> Optional[int]:
-    """Identify the unit grouping the entire count, including half dozens."""
+    """Identify the unit grouping the count, including half dozens and scores with a remainder."""
     match tree:
         case Mul(_, Atom(unit)) if unit in GROUP_HEADS:
+            return unit
+        case Add(Mul(_, Atom(unit)), rest) if unit == SCORE_SIZE and LEXICON.get(rest) in SCORE_REMAINDERS:
             return unit
         case Half(Atom(unit)) if unit == DOZEN_SIZE:
             return unit
@@ -255,6 +257,8 @@ def _magnitude(tree: Expr, scale: Mapping[int, Lexeme]) -> UnsignedNumeral:
         case Add(Mul(_, Atom(10)) as tens, ones):
             return TensCompound(LEXICON[tens], LEXICON[ones])
         case Add(Mul(q, Atom(unit)), rest):
+            if unit == SCORE_SIZE and unit not in scale:
+                return NumeralPhrase.grouped(_magnitude(q, scale), SCORE, _magnitude(rest, scale))
             return NumeralPhrase(_magnitude(q, scale), scale[unit], _magnitude(rest, scale))
         case Mul(q, Atom(unit)):
             return NumeralPhrase(_magnitude(q, scale), scale[unit])

@@ -6,7 +6,7 @@ from typing import Generic, Optional, TypeVar
 
 from .clitics import Ordinal
 from .lexicon import (
-    A, AND, COUNTING_HEADS, DIGIT_WORDS, HALF, ONE, PLURALS, STANDALONE_WORDS, TENS_WORDS,
+    A, AND, COUNTING_HEADS, DIGIT_WORDS, HALF, ONE, PLURALS, SCORE, STANDALONE_WORDS, TENS_WORDS,
     Lexeme, syllables,
 )
 from .syntax import (
@@ -48,7 +48,10 @@ class Lineariser(Generic[T]):
                                   tuple(item for word in ending for item in self.word(word)))
             case NumeralPhrase(coefficient, head, tail):
                 omit = omit_initial_one and coefficient == ONE
-                prefix = self.headed(() if omit else self(coefficient), head, tail)
+                count = () if omit else self(coefficient)
+                if head == SCORE and tail is not None:
+                    return self.group(self.headed(count, head, None), (*self.word(AND), *self(tail)))
+                prefix = self.headed(count, head, tail)
                 return prefix if tail is None else (*prefix, *self(tail))
             case _:
                 raise TypeError("expected an English lexical tree")
@@ -113,7 +116,7 @@ def inflect(lexemes: tuple[Lexeme, ...], *, ordinal: bool = False) -> tuple[Word
     forms = [WordForm(item, item.lemma) for item in lexemes]
     if ordinal:
         last = lexemes[-1]
-        if last in COUNTING_HEADS or last in STANDALONE_WORDS or HALF in lexemes:
+        if any(head in lexemes for head in COUNTING_HEADS) or last in STANDALONE_WORDS or HALF in lexemes:
             raise ValueError("ordinal requires an ordinary English numeral")
         forms[-1] = WordForm(last, ordinal_form(last.lemma))
     elif lexemes and lexemes[-1] in PLURALS:

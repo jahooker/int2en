@@ -454,7 +454,7 @@ class CommandLine(unittest.TestCase):
             (("en", "--context", "things", "--prefer-gross", "72", "144", "288"),
              "seventy-two\na gross\ntwo gross"),
             (("en", "--context", "things", "--prefer-score", "20", "60", "87"),
-             "a score\nthree score\neighty-seven"),
+             "a score\nthree score\nfour score and seven"),
             (("en", "--context", "things", "--prefer-myriad", "10000", "20000"),
              "a myriad\ntwo myriads"),
             (("en", "--context", "things", "--prefer-halves", "2500"), "two and a half thousand"),
@@ -464,6 +464,7 @@ class CommandLine(unittest.TestCase):
              "2500 = (2 × 1000) + (1000 ÷ 2)"),
             (("en", "--parse", "--context", "things", "two dozen"), "24 = 2 × 12"),
             (("en", "--parse", "--context", "things", "a gross"), "144 = 1 × 144"),
+            (("en", "--parse", "--context", "things", "four score and seven"), "87 = (4 × 20) + 7"),
             (("es", "--gender", "feminine", "21"), "veintiuna"),
             (("ja", "--kanji", "-1_000"), "−千"),
         ]:

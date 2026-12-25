@@ -8,7 +8,7 @@ from .semantics import EN
 
 _COUNTING_OPTIONS = {
     prefer_dozens: ("--prefer-dozens", "readings in dozens"),
-    prefer_score: ("--prefer-score", "groups of 20"),
+    prefer_score: ("--prefer-score", "groups of 20 with an optional remainder"),
     prefer_gross: ("--prefer-gross", "groups of 144"),
     prefer_myriad: ("--prefer-myriad", "groups of 10,000"),
 }

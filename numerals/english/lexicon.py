@@ -124,6 +124,7 @@ CARDINAL_WORDS = (*DIGIT_WORDS, *TEEN_WORDS, *TENS_WORDS)
 STANDALONE_WORDS = VALUES.keys() - set(CARDINAL_WORDS)
 DIGIT_NAMES = {str(n): word for n, word in enumerate(DIGIT_WORDS)} | _DIGIT_NAMES
 COUNTING_HEADS = tuple(GROUP_HEADS.values())
+SCORE_REMAINDERS = (*DIGIT_WORDS[1:], *TEEN_WORDS)
 
 # Both scale endings have the same syllable count for a given prefix.
 _SCALE_PREFIXES = (

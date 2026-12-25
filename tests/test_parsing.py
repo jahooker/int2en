@@ -91,10 +91,24 @@ assert 'numerals.japanese.parsing' not in sys.modules
             self.assertEqual(result.value, n)
             self.assertEqual(result.tree, parse(text, "en", context="things"))
             self.assertFalse(parse_all(text, "en", context="number"))
-        for text in ("score", "zero score", "two scores", "half a score", "four score and seven",
+        for text in ("score", "zero score", "two scores", "half a score", "four score seven",
+                     "a score and zero", "a score and twenty", "four score and twenty-one",
+                     "score and one", "a score and a half", "four score and seventh",
                      "myriad", "a myriads", "one myriads", "two myriad", "negative a myriad",
                      "half a myriad", "a myriad and a half", "a myriadth", "a score myriads"):
             self.assertFalse(parse_all(text, "en"), text)
+
+    def test_scores_with_remainders(self):
+        for remainder in range(1, 20):
+            for prefix, count in [("a", 1), ("one", 1), ("four", 4), ("twenty-one", 21)]:
+                text = f"{prefix} score and {english.spell(remainder)}"
+                with self.subTest(text=text):
+                    result, = parse_all(text, "en")
+                    expected = Add(Mul(compose(count, EN), Atom(20)), compose(remainder, EN))
+                    self.assertEqual(result.tree, expected)
+                    self.assertEqual(english.realise(result.lexical_tree), text)
+                    self.assertEqual(parse(text, "en", context="things"), expected)
+                    self.assertFalse(parse_all(text, "en", context="number"))
 
     def test_english_gross(self):
         for text, count in [("a gross", 1), ("one gross", 1), ("two gross", 2),
