@@ -150,6 +150,7 @@ def readings(source: int | str, *, context: Optional[str] = None,
     if not isinstance(context, str):
         raise TypeError("context must be a string")
     if context in ("number", "things"):
+        _integer(source)
         trees = decompositions(source, context=context) if decompose is None else decompose(source)
         yield from map(CardinalReading, trees)
         return
