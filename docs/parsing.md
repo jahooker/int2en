@@ -1,6 +1,8 @@
 # Parse words back into trees
 
-[Generation](../README.md) starts with a value and chooses a way to express it.
+[Quick start](../README.md) · [Generation](generation.md) · [English](english.md) · [Spanish](spanish.md) · [Japanese](japanese.md)
+
+[Generation](generation.md) starts with a value and chooses a way to express it.
 Parsing starts with a complete expression and asks which analyses could
 have produced it. Different trees can have the same value, and different
 readings can share a spelling. The inverse API preserves those distinctions.
@@ -166,7 +168,7 @@ Each candidate must pass the forward grammar's structural and range checks **and
 
 The parser recognises complete arithmetic numerals. It does not extract
 numbers from running prose. Sequential readings such as *nineteen oh one*
-belong to [generation from digit strings](../README.md#read-english-digit-strings-and-years).
+belong to [generation from digit strings](english.md#read-english-digit-strings-and-years).
 The Spanish parser accepts both initial *menos* and a final *negativo* or
 *negativa*.
 

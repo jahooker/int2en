@@ -60,7 +60,7 @@ recorded in [Collins](https://www.collinsdictionary.com/dictionary/english/dozen
 The choice can be pragmatic even when everyone agrees on the exact
 count. A customer ordering eggs might say *a dozen*. Checking the same
 carton for breakages, the customer might report that *all twelve* are
-intact. The [counting context](../README.md#count-things) makes both
+intact. The [counting context](english.md#count-things) makes both
 readings available. A speaker can favour the grouping with `prefer_dozens`.
 
 In *two dozen eggs*, *dozen* stays singular in form. The expression

@@ -1,6 +1,15 @@
 # Japanese numerals
 
-Read a Japanese integer or inspect how it was formed. The converter and tests use only the standard library on [Python 3.10 or newer](../README.md#python-version-support). From the repository root, run
+[Quick start](../README.md) · [Shared generation API](generation.md) · [Parsing](parsing.md)
+
+Write Japanese numerals in hiragana or kanji. The converter and tests use
+only the standard library on [Python 3.10 or newer](../README.md#python-version-support).
+See [supported contexts](#supported-contexts) for the range of each counter.
+
+## From the command line
+
+Run the Japanese converter from the repository root. Use `--both` for the
+spelling and reading together or `--explain` to inspect sound changes.
 
 ```sh
 python3 -m numerals.japanese 12 20 22
@@ -8,17 +17,60 @@ python3 -m numerals.japanese --both -1_000 1_2345_6789
 python3 -m numerals.japanese --both 300 600 800 3000 8000
 python3 -m numerals.japanese --kanji 123456789
 python3 -m numerals.japanese --explain 3608
+python3 -m numerals.japanese --both --context age 20 21
 python3 -m numerals.japanese --context age --explain 20 21
 ```
 
 Use plain integers or underscores as digit separators, e.g. `1_2345_6789`. The default output is unspaced hiragana, one reading per line. Use `--help` for the complete command syntax.
 
+The shared command accepts `-l ja`.
+
+```sh
+python3 -m numerals -l ja --context age --explain 20 21
+python3 -m numerals -l ja --kanji 3608
+```
+
 ## From Python
 
-Use `japanese.spell()` for conversion. To inspect the Japanese `Composition` and
-`Place` objects shown by `--explain`, use `numerals.japanese.realisation`.
-For the shared arithmetic trees used by `numerals.japanese.analyse()`, see the
-[Japanese counter example](../README.md#inspect-a-japanese-counter-phrase).
+`japanese.spell()` returns hiragana by default. Use `kanji=True` for the written
+form. The default `number` context accepts integers with an absolute value
+below 10¹⁶. Other contexts select readings for things, people, ages, hours,
+minutes, months and days of the month.
+
+```pycon
+>>> from numerals import japanese
+>>> print(japanese.spell(4))
+よん
+>>> print(japanese.spell(4, context="people"))
+よにん
+>>> print(japanese.spell(4, context="month"))
+しがつ
+>>> print(japanese.spell(4, context="day"))
+よっか
+>>> print(japanese.spell(4, context="day", kanji=True))
+四日
+
+```
+
+The [shared analysis](../numerals/japanese/grammar.py) keeps both scripts
+and the underlying lexemes. Its `.tree` uses the same arithmetic expressions
+as the English and Spanish converters.
+
+```pycon
+>>> from numerals import JA, analyse, compose, spell
+>>> four = compose(4, JA)
+>>> [spell(four, "ja", context=c) for c in ("number", "hour", "month", "day")]
+['よん', 'よじ', 'しがつ', 'よっか']
+>>> reading = analyse(3608, "ja")
+>>> reading.kanji, reading.hiragana
+('三千六百八', 'さんぜんろっぴゃくはち')
+>>> reading.lexemes
+('さん', 'せん', 'ろく', 'ひゃく', 'はち')
+
+```
+
+For the Japanese `Composition` and `Place` objects shown by the Japanese
+command's `--explain` option, use `numerals.japanese.realisation`.
 
 ```python
 from numerals import japanese
@@ -44,20 +96,26 @@ A zero in the tens place contributes no word. The two changes affect the reading
 
 ## One value, several readings
 
-A [writer](../README.md#writers-and-utterances) keeps its preferred script
+A [writer](generation.md#writers-and-utterances) keeps its preferred script
 across calls. The counter belongs to each utterance, so the next call
 without a counter returns to the ordinary number context.
 
-```python
-from numerals import japanese
+```pycon
+>>> from numerals import japanese
+>>> ja = japanese.Writer(kanji=True)
+>>> [ja.spell(4, context=c) for c in ("number", "people", "month", "day")]
+['四', '四人', '四月', '四日']
+>>> day = ja.analyse(4, context="day")
+>>> day.text, day.hiragana
+('四日', 'よっか')
+>>> ja.spell(4)
+'四'
 
-writer = japanese.Writer(kanji=True)
-assert writer.spell(4, context="people") == "四人"
-assert writer.spell(4, context="month") == "四月"
-day = writer.analyse(4, context="day")
-assert (day.text, day.hiragana) == ("四日", "よっか")
-assert writer.spell(4) == "四"
 ```
+
+The module functions configure a writer for one call. For instance,
+`japanese.spell(4, kanji=True, context="day")` gives the same result as
+`ja.spell(4, context="day")`. A new `japanese.Writer()` still uses hiragana.
 
 Try varying a single feature while keeping the arithmetic fixed.
 
@@ -100,7 +158,7 @@ The Python API requires an integer for `n` (excluding booleans), a boolean for `
 
 ### 1. Compose the value
 
-The starting point is the largest-unit recursion in [the English writer](../numerals/english/writer.py). Choose the largest unit that fits, call `divmod`, then recursively compose the quotient and remainder. The result is a tree of `Place(coefficient, unit, remainder)` objects and integer leaves. Each node means *coefficient × unit + remainder*.
+The starting point is the largest-unit recursion in [the English generator](../numerals/english/generation.py). Choose the largest unit that fits, call `divmod`, then recursively compose the quotient and remainder. The result is a tree of `Place(coefficient, unit, remainder)` objects and integer leaves. Each node means *coefficient × unit + remainder*.
 
 In English the teens and tens need special treatment. Japanese lets the same recursion run down to 十. In 12, two is the remainder (十**二**). In 20, two is the coefficient (**二**十). In 22, it occupies both positions.
 
@@ -124,21 +182,42 @@ A whole-word reading has priority over a final-digit choice. 一人 is ひとり
 
 `linearise()` visits the coefficient, head and tail in order, placing a sign before its complement and a counter after its numeral. `orthography()` joins the spellings. Compare how the two age readings are built.
 
-```python
-from numerals.japanese.realisation import Lexeme, compose, lexicalise, linearise, orthography, realise
+The age readings for 20 and 21 have different lexical structures.
+二十歳 (*はたち*) is a single lexeme. 二十一歳 combines a numeral with
+the counter 歳 in a `CounterPhrase`.
 
-twenty = lexicalise(compose(20), context="age")
-assert twenty == Lexeme("二十歳", "はたち")
-phrase = lexicalise(compose(21), context="age")
-assert phrase.numeral.tail == Lexeme("一", "いち")
-assert phrase.counter == Lexeme("歳", "さい")
-words = linearise(phrase)
-assert tuple(w.kana for w in words) == ("に", "じゅう", "いち", "さい")
-assert orthography(words) == "二十一歳"
-assert realise(words).hiragana == "にじゅういっさい"
+```pycon
+>>> from numerals import JA, analyse, compose, japanese
+>>> japanese.lexicalise(compose(20, JA), context="age")
+Lexeme(kanji='二十歳', kana='はたち')
+>>> phrase = analyse(21, "ja", context="age").lexical_tree
+>>> phrase.numeral == japanese.lexicalise(compose(21, JA))
+True
+>>> phrase.numeral.tail, phrase.counter
+(Lexeme(kanji='一', kana='いち'), Lexeme(kanji='歳', kana='さい'))
+
 ```
 
-Use `analyse(n).lexical_tree` to inspect the structure and `analyse(n).selection` for the ordered lexemes and selection note. Code that previously inspected `.words`, `.kanji` or `.note` on the result of `lexicalise()` can still do so.
+Linearisation places 一 next to 歳. The sound rule changes いち to
+いっ before さい. The spelling and the reading both come from the same
+ordered lexemes.
+
+```pycon
+>>> words = japanese.linearise(phrase)
+>>> tuple(word.kana for word in words)
+('に', 'じゅう', 'いち', 'さい')
+>>> japanese.orthography(words)
+'二十一歳'
+>>> japanese.realise(words).hiragana
+'にじゅういっさい'
+
+```
+
+The [Japanese realisation module](../numerals/japanese/realisation.py)
+also accepts its own `Composition` objects. Its `analyse(n)` exposes
+`.lexical_tree` for the structure and `.selection` for the ordered lexemes
+and selection note. The result of `lexicalise()` also exposes `.words`,
+`.kanji` and `.note`.
 
 ### 4. Realise the boundaries
 
@@ -180,6 +259,6 @@ For a counter with sound changes, test a productive form, a compound ending in t
 
 ## Verification and reading
 
-Run `python3 -m unittest -v tests.generation.test_japanese` from the repository root. To test the module examples, run `python3 -m doctest numerals/japanese/realisation.py` from the same location. The tests compare 0–9,999 with an independent grid of place readings. A separate left-to-right kanji reader checks numerical round trips, including 1,000 reproducible random signed integers. Selected examples check the exact spelling and pronunciation of the higher units.
+Run `python3 -m unittest -v tests.generation.test_japanese` from the repository root. To test the module examples, run `python3 -m doctest docs/japanese.md numerals/japanese/realisation.py` from the same location. The tests compare 0–9,999 with an independent grid of place readings. A separate left-to-right kanji reader checks numerical round trips, including 1,000 reproducible random signed integers. Selected examples check the exact spelling and pronunciation of the higher units.
 
 The examples follow sets 1–4 and 12 of *Japanese numbers · Numerals, counters and dates*. Further references include the [University of Duisburg-Essen lesson on large numbers](https://www.uni-due.de/imperia/md/content/japan/grammar_9.pdf#page=15) for the two readings of ten million and the [Japanese–Lao dictionary numeral list](https://tetchan.net/home/lao/dic/ver2.0-web.pdf#page=321) for multiples of 兆.
