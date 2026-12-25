@@ -198,6 +198,16 @@ class Stages(unittest.TestCase):
         self.assertEqual(surface.changes[1].after, ("ろっ", "ぴゃく"))
         self.assertEqual(realise(words), surface)
 
+    def test_both_edges_of_the_same_unit_can_change(self):
+        result = analyse(600, context="long_objects")
+        self.assertEqual(result.kanji, "六百本")
+        self.assertEqual(tuple(w.kana for w in result.selection.words), ("ろく", "ひゃく", "ほん"))
+        self.assertEqual(result.surface.parts, ("ろっ", "ぴゃっ", "ぽん"))
+        first, second = result.surface.changes
+        self.assertEqual(first.after, ("ろっ", "ぴゃく"))
+        self.assertEqual(second.before, ("ぴゃく", "ほん"))
+        self.assertEqual(second.after, ("ぴゃっ", "ぽん"))
+
     def test_negative_controls(self):
         for n in (400, 4_000, 6_000, 80, 8 * 10**8):
             self.assertEqual(analyse(n).surface.changes, (), n)
@@ -213,6 +223,7 @@ class Contexts(unittest.TestCase):
         tree = compose(4)
         for context, kanji, kana in [
             ("number", "四", "よん"), ("things", "四つ", "よっつ"),
+            ("long_objects", "四本", "よんほん"),
             ("people", "四人", "よにん"), ("age", "四歳", "よんさい"),
             ("hour", "四時", "よじ"), ("minute", "四分", "よんぷん"),
             ("month", "四月", "しがつ"), ("day", "四日", "よっか"),
@@ -224,6 +235,15 @@ class Contexts(unittest.TestCase):
     def test_whole_words_and_productive_patterns(self):
         examples = {
             "things": {1: "ひとつ", 10: "とお"},
+            "long_objects": {
+                1: "いっぽん", 2: "にほん", 3: "さんぼん", 4: "よんほん", 5: "ごほん",
+                6: "ろっぽん", 7: "ななほん", 8: "はっぽん", 9: "きゅうほん", 10: "じゅっぽん",
+                11: "じゅういっぽん", 13: "じゅうさんぼん", 14: "じゅうよんほん",
+                20: "にじゅっぽん", 26: "にじゅうろっぽん", 100: "ひゃっぽん",
+                300: "さんびゃっぽん", 600: "ろっぴゃっぽん", 800: "はっぴゃっぽん",
+                1_000: "せんぼん", 3_000: "さんぜんぼん", 3_604: "さんぜんろっぴゃくよんほん",
+                10_000: "いちまんぼん", 10**8: "いちおくほん",
+            },
             "people": {1: "ひとり", 2: "ふたり", 11: "じゅういちにん",
                        12: "じゅうににん", 14: "じゅうよにん", 40: "よんじゅうにん"},
             "age": {1: "いっさい", 8: "はっさい", 10: "じゅっさい",
@@ -246,6 +266,7 @@ class Contexts(unittest.TestCase):
 
     def test_context_limits(self):
         for context, n in [("things", 11), ("people", -1), ("age", 0),
+                           ("long_objects", 0), ("long_objects", -1),
                            ("hour", 13), ("minute", 60), ("month", 0),
                            ("month", 13), ("day", 32), ("unknown", 1)]:
             with self.assertRaises(ValueError):

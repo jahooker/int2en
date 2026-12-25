@@ -19,6 +19,7 @@ python3 -m numerals.japanese --kanji 123456789
 python3 -m numerals.japanese --explain 3608
 python3 -m numerals.japanese --both --context age 20 21
 python3 -m numerals.japanese --context age --explain 20 21
+python3 -m numerals.japanese --context long_objects --explain 6 60 600
 ```
 
 Use plain integers or underscores as digit separators, e.g. `1_2345_6789`. The default output is unspaced hiragana, one reading per line. Use `--help` for the complete command syntax.
@@ -34,8 +35,8 @@ python3 -m numerals -l ja --kanji 3608
 
 `japanese.spell()` returns hiragana by default. Use `kanji=True` for the written
 form. The default `number` context accepts integers with an absolute value
-below 10¹⁶. Other contexts select readings for things, people, ages, hours,
-minutes, months and days of the month.
+below 10¹⁶. Other contexts select readings for things, long objects, people,
+ages, hours, minutes, months and days of the month.
 
 ```pycon
 >>> from numerals import japanese
@@ -123,7 +124,7 @@ Try varying a single feature while keeping the arithmetic fixed.
 from numerals.japanese.realisation import compose, lexicalise, linearise, orthography, realise
 
 four = compose(4)
-for context in ("number", "things", "people", "age", "hour", "minute", "month", "day"):
+for context in ("number", "things", "long_objects", "people", "age", "hour", "minute", "month", "day"):
     phrase = lexicalise(four, context=context)
     words = linearise(phrase)
     print(orthography(words), realise(words).hiragana)
@@ -132,6 +133,7 @@ for context in ("number", "things", "people", "age", "hour", "minute", "month", 
 ```text
 四 よん
 四つ よっつ
+四本 よんほん
 四人 よにん
 四歳 よんさい
 四時 よじ
@@ -146,6 +148,7 @@ In 四時 and 四月 the context selects a reading of 四. In 四分, 四 keeps 
 
 - `number` accepts integers with absolute value below 10¹⁶. The first unsupported unit is 京. Zero is 零 (れい). A negative number takes the sign −, read まいなす.
 - `things` covers the native series from 1 to 10. The last form is 十 (とお), without つ.
+- [`long_objects`](#counting-long-objects-with-本) uses 本 for long, slender objects such as pencils. It accepts positive integers below 10¹⁶.
 - `people` and `age` accept positive integers within the same numerical limit. These are grammatical forms, with no check for a plausible human lifespan.
 - `hour` means a clock hour from 1 to 12. `minute` covers the minute component from 1 to 59. Omit this component for an exact hour.
 - `month` means a calendar month from 1 to 12. `day` means a day of the month from 1 to 31. The two are independent. 一日 here is ついたち, the first of the month.
@@ -231,6 +234,55 @@ The sound rules inspect neighbouring lexemes. They operate on kana as a compact 
 
 These are rules for the specified numeral constructions. They do not attempt to derive the history of Japanese sound changes.
 
+## Counting long objects with 本
+
+Compare 6, 60 and 600 pencils. Which lexeme immediately precedes 本?
+
+```pycon
+>>> from numerals import japanese, parse
+>>> [japanese.spell(n, context="long_objects") for n in (6, 60, 600)]
+['ろっぽん', 'ろくじゅっぽん', 'ろっぴゃっぽん']
+
+```
+
+The counter has three forms. The following examples use broad IPA, with [ɴ]
+for the final nasal in isolation.
+
+- **ほん** is the default, as in にほん [ɲihoɴ].
+- **ぼん** follows 三, 千 and 万. In さんぼん [samboɴ], the first ん is
+  pronounced [m] before [b]. Compare よんほん. Both よん and さん end
+  in ん, so the final kana alone cannot predict the form of 本.
+- **ぽん** follows 一, 六, 八, 十 and 百 with gemination. In ろっぽん
+  [ɾopːoɴ], っ contributes one mora to the long [pː]. In ろくじゅっぽん
+  it is 十 that changes before 本, so 六 keeps its ordinary reading.
+
+The [reading table from Tofugu](https://www.tofugu.com/japanese/japanese-counter-hon/)
+also lists alternatives. Generation and parsing here use ななほん, はっぽん,
+じゅっぽん and ひゃっぽん for 7, 8, 10 and 100. You may also hear しちほん,
+はちほん, じっぽん and ひゃくほん.
+
+In 六百本, 百 participates in **both** changes. The rules run from left to
+right, and the second rule starts with the result of the first.
+
+```pycon
+>>> a = japanese.analyse(600, context="long_objects")
+>>> a.lexemes
+('ろく', 'ひゃく', 'ほん')
+>>> surface = japanese.realise(a.lexical_tree)
+>>> [(c.before, c.after) for c in surface.changes]
+[(('ろく', 'ひゃく'), ('ろっ', 'ぴゃく')), (('ぴゃく', 'ほん'), ('ぴゃっ', 'ぽん'))]
+>>> surface.parts
+('ろっ', 'ぴゃっ', 'ぽん')
+>>> parse("ろっぴゃっぽん", "ja") == parse("六百本", "ja") == a.tree
+True
+
+```
+
+The [parser](../numerals/japanese/parsing.py) already knows that ぴゃく can
+express 百 after 六 or 八. Trying that form before 本 lets it recognise
+ぴゃっぽん as a possible ending. It rebuilds the tree and generates the
+whole reading to check the preceding context. This excludes *ろっひゃっぽん*.
+
 ## Inspect or extend the model
 
 ```python
@@ -255,7 +307,7 @@ assert japanese.spell(4, context="sheets") == "よんまい"
 assert japanese.spell(600, context="sheets") == "ろっぴゃくまい"
 ```
 
-For a counter with sound changes, test a productive form, a compound ending in the same digit, and a nearby form where the change must be absent. The current rules never rewrite the same word twice. If a future counter can change an already modified unit, define the order of application explicitly.
+For a counter with sound changes, test a productive form, a compound ending in the same digit, and a nearby form where the change must be absent. If two changes can affect the same unit, check both steps in the trace and parse the result in both scripts.
 
 ## Verification and reading
 

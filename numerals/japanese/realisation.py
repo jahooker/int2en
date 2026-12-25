@@ -170,6 +170,7 @@ CONTEXTS = {
         1: "ひとつ", 2: "ふたつ", 3: "みっつ", 4: "よっつ", 5: "いつつ",
         6: "むっつ", 7: "ななつ", 8: "やっつ", 9: "ここのつ", 10: "とお",
     }, {}),
+    "long_objects": Context(LIMIT - 1, Lexeme("本", "ほん"), {}, {}),
     "people": Context(LIMIT - 1, Lexeme("人", "にん"),
                       {1: "ひとり", 2: "ふたり"}, {4: "よ"}),
     "age": Context(LIMIT - 1, Lexeme("歳", "さい"), {20: "はたち"}, {}),
@@ -252,13 +253,17 @@ class Selection:
 # 4. Morphophonology. Only adjacent lexical identities license an alternation.
 # For example, both さん and よん end in ん, but only 三 voices 百.
 
-VOICED = {"百": "びゃく", "千": "ぜん"}
+VOICED = {
+    ("三", "百"): "びゃく", ("三", "千"): "ぜん",
+    ("三", "本"): "ぼん", ("千", "本"): "ぼん", ("万", "本"): "ぼん",
+}
 GEMINATING = {
     "百": (("六", "八"), "ぴゃく"),
     "千": (("一", "八"), "せん"),
     "兆": (("一", "八", "十"), "ちょう"),
     "歳": (("一", "八", "十"), "さい"),
     "分": (("一", "六", "八", "十"), "ぷん"),
+    "本": (("一", "六", "八", "十", "百"), "ぽん"),
 }
 
 
@@ -273,21 +278,20 @@ class Change:
         return f"{' + '.join(self.before)} → {''.join(self.after)}  ({self.reason})"
 
 
-def _boundary(i: int, left: Lexeme, right: Lexeme) -> Optional[Change]:
-    a, b = left.kanji, right.kanji
-    before = (left.kana, right.kana)
-    if a == "三" and b in VOICED:
-        after = (left.kana, VOICED[b])
-        return Change(i, before, after, f"voicing after 三 in 三{b}")
+def _boundary(i: int, a: str, b: str, before: tuple[str, str]) -> Optional[Change]:
+    left, right = before
+    if (a, b) in VOICED:
+        after = (left, VOICED[a, b])
+        return Change(i, before, after, f"voicing after {a} in {a}{b}")
     if b == "分" and a in ("三", "四"):
-        return Change(i, before, (left.kana, "ぷん"), "分 takes ぷん after 三 or 四")
+        return Change(i, before, (left, "ぷん"), "分 takes ぷん after 三 or 四")
     if b in GEMINATING:
         triggers, unit_form = GEMINATING[b]
         if a in triggers:
-            # For these four stems the final kana is ち, く or う.
-            after = (left.kana[:-1] + "っ", unit_form)
+            # For these stems the final kana is ち, く or う.
+            after = (left[:-1] + "っ", unit_form)
             reason = "っ marks a long consonant"
-            if unit_form != right.kana:
+            if unit_form != right:
                 reason += f", with {unit_form} as the form of {b}"
             return Change(i, before, after, reason)
     return None
@@ -309,7 +313,9 @@ def realise(selection: tuple[Lexeme, ...] | Selection | LexicalTree) -> Surface:
     parts = [word.kana for word in words]
     changes = []
     for i, (left, right) in enumerate(itertools.pairwise(words)):
-        change = _boundary(i, left, right)
+        # Keep lexical identities but feed each change into the next boundary.
+        # In 六百本 the second rule sees ぴゃく, already changed by 六.
+        change = _boundary(i, left.kanji, right.kanji, (parts[i], parts[i + 1]))
         if change:
             parts[i:i + 2] = change.after
             changes.append(change)

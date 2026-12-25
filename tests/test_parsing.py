@@ -279,6 +279,20 @@ assert 'numerals.japanese.parsing' not in sys.modules
                 self.assertEqual(result.lexemes, expected.lexemes)
                 self.assertEqual(result.changes, expected.changes)
 
+    def test_long_objects_in_both_scripts(self):
+        for n, kanji, kana in [
+            (1, "一本", "いっぽん"), (3, "三本", "さんぼん"), (4, "四本", "よんほん"),
+            (21, "二十一本", "にじゅういっぽん"), (300, "三百本", "さんびゃっぽん"),
+            (600, "六百本", "ろっぴゃっぽん"), (800, "八百本", "はっぴゃっぽん"),
+            (3_000, "三千本", "さんぜんぼん"), (10_000, "一万本", "いちまんぼん"),
+        ]:
+            for text in (kanji, kana):
+                with self.subTest(text=text):
+                    result, = parse_all(text, "ja")
+                    self.assertEqual(result.tree, compose(n, JA))
+                    self.assertEqual((result.kanji, result.hiragana), (kanji, kana))
+                    self.assertEqual(parse(text, "ja", context="long_objects"), result.tree)
+
     def test_reading_ambiguity_and_redundant_options(self):
         readings = parse_all("十", "ja")
         self.assertEqual({a.hiragana for a in readings}, {"じゅう", "とお"})
@@ -413,6 +427,8 @@ class Rejection(unittest.TestCase):
                     "doscientas veintiún", "mil mil", "menos cero", "menos menos uno"]),
             ("ja", ["一十", "万", "百百", "十百", "千万円", "一万万", "まいなすれい",
                     "さんせん", "ろくひゃく", "よんびゃく", "じゅうさい歳", "いちにん",
+                    "いちほん", "よんぼん", "じゅうさんぽん", "ろっひゃっぽん",
+                    "さんせんぼん", "ぴゃっぽん", "零本", "−一本",
                     "にじゅっさい", "いちふん", "十三月", "零人", "−三歳", "一" * 5000]),
         ]:
             for text in ["", "  ", "0", "123", *bad]:
@@ -429,6 +445,7 @@ class Rejection(unittest.TestCase):
             ("es", "mil millones", {"millardo": True}),
             ("es", "un millardo", {"millardo": False}),
             ("ja", "よっか", {"context": "number"}), ("ja", "十", {"context": "age"}),
+            ("ja", "いっぽん", {"context": "number"}), ("ja", "三", {"context": "long_objects"}),
             ("ja", "三", {"kanji": False}), ("ja", "さん", {"kanji": True}),
         ]:
             with self.assertRaises(ParseError):

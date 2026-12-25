@@ -17,14 +17,18 @@ def _numeral_forms():
     # whether each variant is licensed by its actual neighbours.
     kana = {word.kana: n for n, word in LEXICON.items()}
     kanji = {word.kanji: n for n, word in LEXICON.items()}
+    # A numeral immediately before a counter can already have been changed
+    # by its left neighbour, e.g. 百 is ぴゃく in 六百 before 本 attaches.
+    final = kana.copy()
     for n, left in LEXICON.items():
         for m, right in LEXICON.items():
             a, b = realise((left, right)).parts
             kana[a], kana[b] = n, m
-    return kana, kanji
+            final[b] = m
+    return kana, kanji, final
 
 
-_KANA, _KANJI = _numeral_forms()
+_KANA, _KANJI, _FINAL_KANA = _numeral_forms()
 # Each four-digit block has at most three digit-unit pairs and one digit.
 _MAX_PARTS = (len(LARGE_UNITS) + 1) * 7 + len(LARGE_UNITS)
 
@@ -53,10 +57,10 @@ def _counter_readings(text: str, spec: Context) -> Iterator[list[Token]]:
 
     # Only the final numeral touches the counter. Keep alternative readings
     # here so they cannot overwrite ordinary forms or affect other contexts.
-    for n, word in LEXICON.items():
-        left = Lexeme(word.kanji, spec.final.get(n % 10, word.kana))
+    for kana, n in _FINAL_KANA.items():
+        left = Lexeme(LEXICON[n].kanji, spec.final.get(n % 10, kana))
         stem, ending = realise((left, spec.suffix)).parts
-        if stem == word.kana and ending == spec.suffix.kana:
+        if stem == kana and ending == spec.suffix.kana:
             continue
         if text.endswith(stem + ending):
             prefix = text.removesuffix(stem + ending)
