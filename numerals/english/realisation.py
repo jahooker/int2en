@@ -141,13 +141,21 @@ def inflect(lexemes: tuple[Lexeme, ...], *, ordinal: bool = False) -> tuple[Word
     return tuple(forms)
 
 
-def orthography(words: tuple[WordForm, ...]) -> str:
-    """Hyphenate adjacent tens and units, including inflected units."""
+def head_separator(prefix: str, head: Lexeme, *, fuse_score: bool) -> str:
+    """Join score to a numerical coefficient, keeping the article in 'a score' separate."""
+    return "" if fuse_score and head == SCORE and prefix != A.lemma else " "
+
+
+def orthography(words: tuple[WordForm, ...], *, fuse_score: bool = False) -> str:
+    """Hyphenate tens and units and optionally join score to its coefficient."""
+    if not isinstance(fuse_score, bool):
+        raise TypeError("fuse_score must be a boolean")
     pieces = []
     for i, word in enumerate(words):
         if i:
-            compound = words[i - 1].lexeme in TENS_WORDS and word.lexeme in DIGIT_WORDS
-            pieces.append("-" if compound else " ")
+            previous = words[i - 1]
+            compound = previous.lexeme in TENS_WORDS and word.lexeme in DIGIT_WORDS
+            pieces.append("-" if compound else head_separator(previous.form, word.lexeme, fuse_score=fuse_score))
         pieces.append(word.form)
     return "".join(pieces)
 
@@ -162,7 +170,7 @@ def segments(tree: LexicalTree) -> Iterator[LexicalTree]:
 
 
 def render(phrase: LexicalTree, *, inverted: bool = False, ordinal: bool = False,
-           omit_initial_one: bool = False) -> tuple[tuple[str, ...], str, tuple[str, ...]]:
+           omit_initial_one: bool = False, fuse_score: bool = False) -> tuple[tuple[str, ...], str, tuple[str, ...]]:
     """Keep the lemmas and inflection of one segment alongside the written form."""
     lexemes = linearise(phrase, inverted=inverted, omit_initial_one=omit_initial_one)
     words = inflect(lexemes, ordinal=ordinal)
@@ -171,16 +179,17 @@ def render(phrase: LexicalTree, *, inverted: bool = False, ordinal: bool = False
         last = words[-1]
         rule = "ordinal" if ordinal else "plural"
         changes = (f"{last.lexeme.lemma} → {last.form} ({rule})",)
-    return tuple(word.lemma for word in lexemes), orthography(words), changes
+    return tuple(word.lemma for word in lexemes), orthography(words, fuse_score=fuse_score), changes
 
 
-def realise(phrase: LexicalTree, *, inverted: bool = False, ordinal: bool = False) -> str:
+def realise(phrase: LexicalTree, *, inverted: bool = False, ordinal: bool = False,
+            fuse_score: bool = False) -> str:
     """Write a phrase directly, without computing or selecting a denotation."""
     if not isinstance(ordinal, bool) or not isinstance(inverted, bool):
         raise TypeError("ordinal and inverted must be booleans")
     if ordinal and (inverted or isinstance(phrase, SequencePhrase)):
         raise ValueError("ordinal requires an ordinary English numeral")
     return " ".join(
-        render(part, inverted=inverted, ordinal=ordinal)[1]
+        render(part, inverted=inverted, ordinal=ordinal, fuse_score=fuse_score)[1]
         for part in segments(phrase)
     )

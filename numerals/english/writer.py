@@ -98,6 +98,7 @@ class Writer:
     def __init__(self, *,
                  scale: type[Scale] = ShortScale,
                  inverted: bool = False,
+                 fuse_score: bool = False,
                  two_part_strategy=None,
                  join_strategy=None,
                  negative_strategy=negative,
@@ -106,6 +107,8 @@ class Writer:
         '''
         `inverted`: Use "one and twenty" for ordinary cardinals.
         With no explicit formatting strategies, use the British grammar.
+
+        `fuse_score`: Write "fourscore" for "four score" when counting in twenties.
 
         `two_part_strategy`: How does this `Writer` express integers
             in terms of a 'tens' component and a 'ones' component?
@@ -125,6 +128,8 @@ class Writer:
         check_scale(scale)
         if not isinstance(inverted, bool):
             raise TypeError("inverted must be a boolean")
+        if not isinstance(fuse_score, bool):
+            raise TypeError("fuse_score must be a boolean")
         if inverted and two_part_strategy is not None:
             raise ValueError("choose either inverted order or a two_part_strategy")
         if preference is not None and not callable(preference):
@@ -134,6 +139,7 @@ class Writer:
         self.reading_preference = reading_preference
         self.scale = scale
         self.inverted = inverted
+        self.fuse_score = fuse_score
         self.digit_names = self.digit_names.copy()
         self._grouped = two_part_strategy is not None or join_strategy is not None
         if two_part_strategy is None:
@@ -181,7 +187,8 @@ class Writer:
         """Linearise a single phrase, keeping punctuation local to that phrase."""
         inverted = self.two_part_strategy is Writer.tens_last
         lexemes, text, changes = realisation.render(
-            phrase, inverted=inverted, ordinal=ordinal, omit_initial_one=omit_initial_one)
+            phrase, inverted=inverted, ordinal=ordinal, omit_initial_one=omit_initial_one,
+            fuse_score=self.fuse_score)
         if self._grouped:
             parts = tuple(self._parts(phrase, omit_initial_one=omit_initial_one))
             if ordinal:
@@ -310,7 +317,8 @@ class Writer:
             if not coefficient:
                 return (head.lemma,)
             prefix = ' '.join(self.join_strategy(coefficient))
-            return (f'{prefix} {realisation.head_form(head, coefficient)}',)
+            sep = realisation.head_separator(prefix, head, fuse_score=self.fuse_score)
+            return (f'{prefix}{sep}{realisation.head_form(head, coefficient)}',)
 
         def group(whole, ending):
             # Apply the writer's joins inside the whole part. The ending has its own 'and'.
@@ -463,10 +471,12 @@ class Writer:
 
 
 def analyse(source: Source, *, ordinal: bool = False, inverted: bool = False,
+            fuse_score: bool = False,
             preference: Optional[Preference] = None, context: Optional[str] = None,
             reading_preference: Optional[ReadingPreference] = None) -> Result:
     """Configure a writer for one English utterance."""
-    writer = Writer(inverted=inverted, preference=preference, reading_preference=reading_preference)
+    writer = Writer(inverted=inverted, fuse_score=fuse_score, preference=preference,
+                    reading_preference=reading_preference)
     if not isinstance(ordinal, bool):
         raise TypeError("ordinal must be a boolean")
     reading = isinstance(source, (str, Reading)) or context not in (None, "number", "things")
@@ -482,11 +492,12 @@ def analyse(source: Source, *, ordinal: bool = False, inverted: bool = False,
 
 
 def spell(source: Source, *, ordinal: bool = False, inverted: bool = False,
+          fuse_score: bool = False,
           preference: Optional[Preference] = None, context: Optional[str] = None,
           reading_preference: Optional[ReadingPreference] = None) -> str:
     """Write an English numeral, digit string or explicit reading."""
     if (type(source) is int and context in (None, "number")
             and preference is None and reading_preference is None):
-        return Writer(inverted=inverted).spell(source, ordinal=ordinal)
-    return analyse(source, ordinal=ordinal, inverted=inverted, preference=preference,
+        return Writer(inverted=inverted, fuse_score=fuse_score).spell(source, ordinal=ordinal)
+    return analyse(source, ordinal=ordinal, inverted=inverted, fuse_score=fuse_score, preference=preference,
                    context=context, reading_preference=reading_preference).text

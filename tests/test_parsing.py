@@ -110,6 +110,30 @@ assert 'numerals.japanese.parsing' not in sys.modules
                     self.assertEqual(parse(text, "en", context="things"), expected)
                     self.assertFalse(parse_all(text, "en", context="number"))
 
+    def test_fused_and_spaced_score_share_a_reading(self):
+        for coefficient, ending, n in [
+            ("one", "", 20), ("four", " and seven", 87), ("twelve", "", 240),
+            ("twenty-one", " and eleven", 431), ("one and twenty", " and eleven", 431),
+            ("one hundred and one", " and nineteen", 2039), ("fifteen hundred", "", 30_000),
+        ]:
+            spaced = f"{coefficient} score{ending}"
+            fused = f"{coefficient}score{ending}"
+            with self.subTest(fused=fused):
+                ordinary, = parse_all(spaced, "en")
+                joined, = parse_all(fused, "en")
+                self.assertEqual(joined.value, n)
+                self.assertEqual(joined.text, fused)
+                self.assertEqual(joined.lexical_tree, ordinary.lexical_tree)
+                self.assertEqual(joined.lexemes, ordinary.lexemes)
+                self.assertEqual(joined.tree, ordinary.tree)
+                self.assertEqual(parse(fused, "en", context="things"), ordinary.tree)
+                self.assertFalse(parse_all(fused, "en", context="number"))
+                self.assertFalse(parse_all(fused, "en", fuse_score=False))
+                self.assertFalse(parse_all(spaced, "en", fuse_score=True))
+        for text in ("ascore", "zeroscore", "four-score", "fourscores", "fourscore seven",
+                     "fourscore and twenty", "fourscore and seventh", "twentyonescore", "fourdozen"):
+            self.assertFalse(parse_all(text, "en"), text)
+
     def test_english_gross(self):
         for text, count in [("a gross", 1), ("one gross", 1), ("two gross", 2),
                             ("twenty-one gross", 21), ("fifteen hundred gross", 1500)]:

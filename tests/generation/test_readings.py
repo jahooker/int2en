@@ -160,6 +160,28 @@ class CountingGroups(unittest.TestCase):
         self.assertEqual(writer.analyse(87, context="things").tree,
                          Add(Mul(Atom(4), Atom(20)), Atom(7)))
 
+    def test_fusing_score_changes_only_the_spelling(self):
+        writer = Writer(preference=prefer_score, fuse_score=True)
+        for n, text in [(20, "a score"), (21, "a score and one"), (80, "fourscore"),
+                        (87, "fourscore and seven"), (240, "twelvescore"), (431, "twenty-onescore and eleven"),
+                        (2000, "one hundredscore")]:
+            with self.subTest(n=n):
+                spaced = analyse(n, "en", context="things", preference=prefer_score)
+                joined = writer.analyse(n, context="things")
+                self.assertEqual(joined.text, text)
+                self.assertEqual(joined.lexemes, spaced.lexemes)
+                self.assertEqual(joined.tree, spaced.tree)
+                self.assertEqual(joined.lexical_tree, spaced.lexical_tree)
+                self.assertEqual(spell(spaced.tree, "en", fuse_score=True), text)
+                self.assertEqual(english.realise(joined.lexical_tree), spaced.text)
+                self.assertEqual(english.realise(joined.lexical_tree, fuse_score=True), text)
+        self.assertEqual(spell(87, "en", context="things", fuse_score=True), "eighty-seven")
+        self.assertEqual(writer.spell(87), "eighty-seven")
+        custom = Writer(preference=prefer_score, fuse_score=True, two_part_strategy=Writer.tens_last)
+        self.assertEqual(custom.spell(431, context="things"), "one and twentyscore and eleven")
+        with self.assertRaises(TypeError):
+            Writer(fuse_score="yes")
+
     def test_overlapping_counting_units(self):
         self.assertEqual(spell(60, "en", context="things", preference=prefer_dozens), "five dozen")
         self.assertEqual(spell(60, "en", context="things", preference=prefer_score), "three score")

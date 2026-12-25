@@ -1,5 +1,6 @@
-"""Recognise English signs, ordinal endings and alternative word orders."""
+"""Recognise English signs, ordinal endings, spellings and alternative word orders."""
 
+import re
 from collections.abc import Iterator
 from typing import Optional
 
@@ -35,6 +36,7 @@ _FORMS = {word.lemma: word for word in (*_CARDINALS, A, *COUNTING_HEADS, HALF)}
 _FORMS.update({form: head for head, form in PLURALS.items()})
 _ORDINALS = {ordinal_form(word.lemma): word.lemma for word in _CARDINALS}
 _HEADS = {word: unit for unit, word in SCALE.items()}
+_FUSED_SCORE = re.compile(r"(?<=\w)score\b")
 
 
 def _phrase(words: list[Lexeme], inverted: bool) -> UnsignedNumeral:
@@ -72,7 +74,8 @@ def _magnitude(words: list[Lexeme], inverted: bool) -> UnsignedNumeral:
 
 
 def candidates(text: str, *, ordinal: Optional[bool] = None,
-               inverted: Optional[bool] = None, context: Optional[str] = None) -> Iterator[Analysis]:
+               inverted: Optional[bool] = None, fuse_score: Optional[bool] = None,
+               context: Optional[str] = None) -> Iterator[Analysis]:
     ordinals = flags(ordinal, "ordinal")
     orders = flags(inverted, "inverted")
     if ordinal and inverted:
@@ -83,7 +86,13 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
         raise ValueError("counting things requires a cardinal count")
     prefix = NEGATIVE.lemma + " "
     negative = text.startswith(prefix)
-    words = text.removeprefix(prefix).replace("-", " ").split()
+    # Recover the word boundary before parsing. Rendering checks the original spelling.
+    spaced, joins = _FUSED_SCORE.subn(" score", text.removeprefix(prefix))
+    if fuse_score is None:
+        fuse_score = bool(joins)
+    elif not isinstance(fuse_score, bool):
+        raise TypeError("fuse_score must be a boolean")
+    words = spaced.replace("-", " ").split()
     if not words:
         return
     is_ordinal = words[-1] in _ORDINALS
@@ -113,6 +122,6 @@ def candidates(text: str, *, ordinal: Optional[bool] = None,
                 continue
         except ValueError:
             continue
-        lemmas, surface, changes = render(phrase, ordinal=is_ordinal, inverted=order)
+        lemmas, surface, changes = render(phrase, ordinal=is_ordinal, inverted=order, fuse_score=fuse_score)
         if surface == text:
             yield EnglishAnalysis(tree, lemmas, surface, changes, lexical_tree=phrase)

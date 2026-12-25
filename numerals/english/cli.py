@@ -30,6 +30,7 @@ def add_arguments(parser):
     return (
         group.add_argument("--ordinal", action="store_true"),
         group.add_argument("--inverted", action="store_true", help="one and twenty"),
+        group.add_argument("--fuse-score", action="store_true", help="write fourscore for four score"),
         group.add_argument("--hundreds", action="store_true", help="fifteen hundred"),
         *(preferences.add_argument(flag, action="store_const", dest="preference", const=preference,
                                    help=f"prefer {description} with --context things")
@@ -44,7 +45,7 @@ def _hundreds(raw: str):
 
 
 def configure(args):
-    options = {"ordinal": args.ordinal, "inverted": args.inverted}
+    options = {"ordinal": args.ordinal, "inverted": args.inverted, "fuse_score": args.fuse_score}
     if args.preference:
         if args.parse or args.hundreds or args.context in DIGIT_CONTEXTS or args.ordinal:
             raise ValueError("these preferences require cardinal generation without --hundreds")
