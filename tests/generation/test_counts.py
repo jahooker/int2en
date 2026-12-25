@@ -6,6 +6,7 @@ from numerals import (
     analyse,
     decompositions,
     english,
+    japanese,
     lexeme_count,
     prefer_fewest_lexemes,
     prefer_fewest_syllables,
@@ -114,3 +115,37 @@ class Counts(unittest.TestCase):
             self.assertEqual(syllable_count(n, "ja"), count)
         age = analyse(20, "ja", context="age", kanji=True).lexical_tree
         self.assertEqual(syllable_count(age, "ja"), 3)
+
+    def test_japanese_morae_and_syllables(self):
+        for n, context, reading, morae, syllables in [
+            (-3, "number", "まいなすさん", 6, 4),
+            (0, "number", "れい", 2, 1),
+            (3, "number", "さん", 2, 1),
+            (9, "number", "きゅう", 2, 1),
+            (600, "number", "ろっぴゃく", 4, 3),
+            (3_608, "number", "さんぜんろっぴゃくはち", 10, 7),
+            (10**9, "number", "じゅうおく", 4, 3),
+            (10**12, "number", "いっちょう", 4, 2),
+            (2, "things", "ふたつ", 3, 3),
+            (3, "things", "みっつ", 3, 2),
+            (10, "things", "とお", 2, 1),
+            (1, "minute", "いっぷん", 4, 2),
+            (21, "age", "にじゅういっさい", 7, 4),
+        ]:
+            with self.subTest(n=n, context=context):
+                result = japanese.analyse(n, context=context, kanji=True)
+                self.assertEqual(result.hiragana, reading)
+                self.assertEqual(japanese.mora_count(result.lexical_tree), morae)
+                self.assertEqual(japanese.syllable_count(result.lexical_tree), syllables)
+
+    def test_japanese_adjacent_vowels(self):
+        # Both readings contain /ui/. Only the second has a part boundary there.
+        for n, context, parts, syllables in [
+            (1, "day", ("ついたち",), 3),
+            (101, "number", ("ひゃく", "いち"), 4),
+        ]:
+            with self.subTest(n=n, context=context):
+                phrase = japanese.analyse(n, context=context).lexical_tree
+                self.assertEqual(japanese.realise(phrase).parts, parts)
+                self.assertEqual(japanese.syllable_count(phrase), syllables)
+                self.assertEqual(japanese.mora_count(phrase), 4)

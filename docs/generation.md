@@ -273,8 +273,54 @@ fewer lexemes. The language-specific functions take a lexical tree.
 Counts follow the grammar's pronunciation conventions. English counts
 full cardinal forms, including *and* and both parts of *twenty-one*.
 Spanish counts inflected words separately, so *cien* has one syllable
-and *ciento* has two. Japanese counts syllables after sound changes,
-so ろっぴゃく has three syllables. A long vowel stays within one syllable.
+and *ciento* has two. Japanese estimates syllables after sound changes.
+
+### Japanese syllables and morae
+
+Compare 3 as a number with 3 in the native counting series. A syllable
+can carry one or two morae in these examples. The nasal ん in さん and
+the first half of the long consonant in みっつ each add a mora without
+starting a syllable.
+
+```pycon
+>>> from numerals import japanese
+>>> for n, context in [(3, "number"), (3, "things"), (9, "number"), (600, "number")]:
+...     result = japanese.analyse(n, context=context)
+...     phrase = result.lexical_tree
+...     print(result.hiragana, japanese.syllable_count(phrase), japanese.mora_count(phrase))
+さん 1 2
+みっつ 2 3
+きゅう 1 2
+ろっぴゃく 3 4
+
+```
+
+For the hiragana this grammar produces, count one mora per character
+except small ゃ, ゅ and ょ. Each combines with the preceding character.
+Thus きゅ・う [kʲɯː] has two morae, with the second prolonging the vowel.
+
+For 600, the grammar selects ろく + ひゃく and realises ろっ + ぴゃく.
+The vowel of く disappears and the closure of the following consonant
+occupies its mora. The result still has four morae (ろ・っ・ぴゃ・く)
+but only three syllables (ろっ・ぴゃ・く, broadly [ɾop.pʲa.kɯ]).
+
+The syllable heuristic groups any non-initial い, う or お with the
+preceding syllable within each realised part. This covers long vowels
+such as とお and also groups distinct vowels such as つい in ついたち.
+A new part always starts a syllable. Compare the same vowel sequence
+across the boundary in ひゃく + いち.
+
+```pycon
+>>> for n, context in [(1, "day"), (101, "number")]:
+...     phrase = japanese.analyse(n, context=context).lexical_tree
+...     print(japanese.realise(phrase).parts, japanese.syllable_count(phrase), japanese.mora_count(phrase))
+('ついたち',) 3 4
+('ひゃく', 'いち') 4 4
+
+```
+
+Both readings have four morae. Counting them requires no decision about
+whether adjacent vowels belong to the same syllable.
 
 ## Choosing a scale
 

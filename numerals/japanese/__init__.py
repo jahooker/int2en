@@ -6,6 +6,7 @@ from .grammar import (
     decompositions,
     lexeme_count,
     lexicalise,
+    mora_count,
     syllable_count,
 )
 from .realisation import (
@@ -33,5 +34,6 @@ __all__ = [
     "CONTEXTS", "JA", "LIMIT", "UNITS", "Change", "Composition", "Context",
     "CounterPhrase", "JapaneseAnalysis", "Lexeme", "LexicalTree", "NegativePhrase",
     "NumeralPhrase", "Place", "Selection", "Surface", "Writer", "analyse", "decompositions",
-    "lexeme_count", "lexicalise", "linearise", "orthography", "realise", "spell", "syllable_count",
+    "lexeme_count", "lexicalise", "linearise", "mora_count", "orthography", "realise", "spell",
+    "syllable_count",
 ]

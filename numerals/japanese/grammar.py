@@ -63,12 +63,18 @@ def lexeme_count(phrase: LexicalTree) -> int:
 
 
 def syllable_count(phrase: LexicalTree) -> int:
-    """Count syllables within each realised numeral or counter part."""
-    # Within this vocabulary, small glides, ん, っ and vowel extensions
-    # belong to the preceding syllable. Initial vowels start a new part,
-    # e.g. the お in じゅう + おく.
+    """Estimate syllables within each realised numeral or counter part."""
+    # Group non-initial い, う and お with the preceding syllable, including
+    # both long vowels (きゅう) and sequences such as つい in ついたち.
+    # A part boundary always starts a syllable, as in ひゃく + いち.
     return sum(1 + sum(kana not in "ゃゅょんっいうお" for kana in part[1:])
                for part in realise(phrase).parts)
+
+
+def mora_count(phrase: LexicalTree) -> int:
+    """Count morae in the realised hiragana of this grammar."""
+    # Only small ゃ, ゅ and ょ share a mora with the preceding kana.
+    return sum(kana not in "ゃゅょ" for kana in realise(phrase).hiragana)
 
 
 def fewest_lexemes(tree: Expr | LexicalTree) -> int:
