@@ -34,10 +34,10 @@ python3 -m numerals -l es --millardo 1000000000
 
 ## Gender and negative numbers
 
-The [Spanish grammar](../numerals/spanish/grammar.py) and
+The [Spanish inflection rules](../numerals/spanish/realisation.py) and
 [lexicon](../numerals/spanish/lexicon.py) give the standalone form by
 default. When a noun follows, pass its gender and supply the noun yourself.
-Feminine agreement passes through *mil*. A coefficient of *millón* takes
+Feminine agreement passes through *mil*. The pre-head dependent of *millón* takes
 masculine agreement.
 
 ```pycon
@@ -74,13 +74,13 @@ agrees with the gender supplied on each call. The default is the prefix *menos*.
 
 ## Inspect a Spanish numeral phrase
 
-In *veintiún mil veintiuno*, the coefficient of *mil* and the tail are
+In *veintiún mil veintiuno*, the pre-head and post-head dependents of *mil* are
 the same lexeme. Linearisation records the local agreement of each
 occurrence. Inflection then shortens the first *veintiuno* to *veintiún*.
 
 ```pycon
->>> from numerals import analyse, spanish
->>> phrase = analyse(21_021, "es").lexical_tree
+>>> from numerals import spanish
+>>> phrase = next(spanish.generate(21_021))
 >>> phrase.pre_head, phrase.head, phrase.post_head
 (Lexeme(lemma='veintiuno'), Lexeme(lemma='mil'), Lexeme(lemma='veintiuno'))
 >>> items = spanish.linearise(phrase)
@@ -96,11 +96,10 @@ occurrence. Inflection then shortens the first *veintiuno* to *veintiún*.
 
 In *treinta y uno*, linearisation supplies *y* between the two parts of a
 `TensCompound`. In *quinientos treinta y uno*, the single lexeme
-*quinientos* heads the phrase. Like bare *mil*, it has no separate
-coefficient.
+*quinientos* heads the phrase. Like bare *mil*, it has no pre-head dependent.
 
 ```pycon
->>> phrase = analyse(531, "es").lexical_tree
+>>> phrase = next(spanish.generate(531))
 >>> phrase.pre_head, phrase.head
 (None, Lexeme(lemma='quinientos'))
 >>> phrase.post_head
@@ -159,7 +158,7 @@ only *mil millones* for 10⁹, even when the writer prefers the largest unit.
 
 ## Further reading
 
-The [proposed Spanish refactor](spanish-linguistic-structure.md)
+The [guide to Spanish phrase structure](spanish-linguistic-structure.md)
 uses *veintiún mil veintiuno* to illustrate how one phrase can support
 independent numerical interpretation and written realisation.
 

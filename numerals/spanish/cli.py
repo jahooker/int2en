@@ -3,7 +3,7 @@
 import argparse
 
 from .._cli import Arguments, Converter, Options
-from .grammar import GENDERS
+from .lexicon import GENDERS
 
 
 def contexts():

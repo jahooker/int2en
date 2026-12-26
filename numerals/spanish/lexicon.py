@@ -1,5 +1,8 @@
 """Spanish cardinal vocabulary, agreement and apocope."""
 
+from dataclasses import dataclass, field
+from typing import Optional
+
 # https://en.wiktionary.org/wiki/Appendix:Spanish_numerals
 
 # Count each word in isolation, treating e.g. vein-tiu-no as three syllables.
@@ -56,7 +59,7 @@ mil = {SG: 'mil', PL: 'miles'}
 
 ciento = {SG: 'ciento', PL: 'cientos'}
 
-_0_to_9 = {
+digits = {
     0: 'cero',
     1: 'uno',
     2: 'dos',
@@ -69,7 +72,7 @@ _0_to_9 = {
     9: 'nueve'
 }
 
-_10_to_19 = {i: f'dieci{s}' for i, s in _0_to_9.items()} | {
+teens = {i: f'dieci{s}' for i, s in digits.items()} | {
     0: 'diez',
     1: 'once',
     2: 'doce',
@@ -79,7 +82,7 @@ _10_to_19 = {i: f'dieci{s}' for i, s in _0_to_9.items()} | {
     6: 'dieciséis',
 }
 
-_20_to_29 = {i: f'veinti{s}' for i, s in _0_to_9.items()} | {
+twenties = {i: f'veinti{s}' for i, s in digits.items()} | {
     0: 'veinte',
     2: 'veintidós',
     3: 'veintitrés',
@@ -87,8 +90,8 @@ _20_to_29 = {i: f'veinti{s}' for i, s in _0_to_9.items()} | {
 }
 
 tens = {
-    1: _10_to_19[0],
-    2: _20_to_29[0],
+    1: teens[0],
+    2: twenties[0],
 } | {i: f'{prefix}nta' for i, prefix in {
     3: 'trei',
     4: 'cuare',
@@ -99,7 +102,7 @@ tens = {
     9: 'nove',
 }.items()}
 
-def maybe_monophthongise(s):
+def maybe_monophthongise(s: str) -> str:
     return {
         'siete': 'sete',
         'nueve': 'nove',
@@ -107,7 +110,38 @@ def maybe_monophthongise(s):
 
 cientos_compounds = {
     i: f'{maybe_monophthongise(s)}{ciento[grammatical_number(i)]}'
-    for i, s in _0_to_9.items() if i > 1
+    for i, s in digits.items() if i > 1
 } | {
     5: 'quinientos',  # not "cincocientos"
 }
+
+
+@dataclass(frozen=True)
+class Lexeme:
+    lemma: str
+    # A writer can supply a different plural for the same lemma.
+    plural_form: Optional[str] = field(default=None, repr=False, compare=False)
+
+
+MINUS = Lexeme("menos")
+NEGATIVO = Lexeme("negativo")
+AND = Lexeme("y")
+GENDERS = ("standalone", "masculine", "feminine")
+
+
+# A single lexical entry can cover a whole hundred or a number in the twenties.
+CARDINALS = {
+    n: Lexeme(word)
+    for n, word in {
+        **digits,
+        **{10 + i: word for i, word in teens.items()},
+        **{20 + i: word for i, word in twenties.items()},
+        **{i * 10: word for i, word in tens.items()},
+        100: ciento[SG],
+        **{i * 100: word for i, word in cientos_compounds.items()},
+    }.items()
+}
+ZERO = CARDINALS[0]
+ONE = CARDINALS[1]
+MIL = Lexeme(mil[SG])
+HUNDREDS = {CARDINALS[i * 100] for i in range(1, 10)}
