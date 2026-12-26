@@ -5,10 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
-
-def _integer(n: int) -> None:
-    if isinstance(n, bool) or not isinstance(n, int):
-        raise TypeError("expected an integer, excluding bool")
+from ._validation import check_integer
 
 
 @dataclass(frozen=True)
@@ -16,7 +13,7 @@ class Atom:
     value: int
 
     def __post_init__(self):
-        _integer(self.value)
+        check_integer(self.value)
         if self.value < 0:
             raise ValueError("use Neg for a negative expression")
 
@@ -91,10 +88,10 @@ def formula(expr: Expr) -> str:
 
 def compose(n: int, units: Iterable[int]) -> Expr:
     """Build a tree by recursively taking the greatest available decimal unit."""
-    _integer(n)
+    check_integer(n)
     inventory = tuple(units)
     for unit in inventory:
-        _integer(unit)
+        check_integer(unit)
         if unit < 10 or str(unit).rstrip("0") != "1":
             raise ValueError("units must be positive powers of ten, starting at 10")
     if 10 not in inventory:
@@ -111,7 +108,7 @@ def compose(n: int, units: Iterable[int]) -> Expr:
 
 def compose_by(n: int, split: Callable[[int], tuple[int, int, int]]) -> Expr:
     """Build a decimal tree given a choice of coefficient, unit and remainder."""
-    _integer(n)
+    check_integer(n)
 
     def build(value: int) -> Expr:
         if value < 10:

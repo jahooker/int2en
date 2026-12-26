@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
 
-from ..analysis import Analysis, check_magnitude, magnitude
-from ..expressions import Add, Atom, Expr, Mul, compose, evaluate
+from .._validation import check_magnitude
+from ..analysis import JapaneseAnalysis
+from ..expressions import Add, Atom, Expr, Mul, Neg, compose, evaluate
 from . import realisation
 from .realisation import (
     LIMIT,
@@ -20,16 +20,6 @@ from .realisation import (
 )
 
 JA = tuple(sorted(UNITS))
-
-
-@dataclass(frozen=True, kw_only=True)
-class JapaneseAnalysis(Analysis):
-    kanji: str
-    hiragana: str
-    lexical_tree: LexicalTree
-
-    def _result_lines(self) -> tuple[str, ...]:
-        return "Kanji    " + self.kanji, "Reading  " + self.hiragana
 
 
 def decompositions(n: int) -> Iterator[Expr]:
@@ -53,7 +43,7 @@ def _place(tree: Expr) -> int | Place:
 
 def lexicalise(tree: Expr, *, context: str = "number") -> LexicalTree:
     """Select Japanese constituents directly from the shared arithmetic tree."""
-    composition = Composition(evaluate(tree), _place(magnitude(tree)))
+    composition = Composition(evaluate(tree), _place(tree.operand if isinstance(tree, Neg) else tree))
     return realisation.lexicalise(composition, context=context)
 
 

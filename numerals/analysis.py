@@ -4,10 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
-from typing import Optional
+from typing import TYPE_CHECKING, Optional
 
-from .expressions import Expr, Neg, _integer, evaluate, formula
+from .expressions import Expr, evaluate, formula
 from .preferences import Preference, select
+
+if TYPE_CHECKING:
+    from . import english, japanese, spanish
 
 
 @dataclass(frozen=True)
@@ -32,10 +35,24 @@ class Analysis:
         return ("Result   " + self.text,)
 
 
-def check_magnitude(n: int, limit: int) -> None:
-    _integer(n)
-    if abs(n) >= limit:
-        raise ValueError(f"magnitude must be below {limit:,}")
+@dataclass(frozen=True, kw_only=True)
+class EnglishAnalysis(Analysis):
+    lexical_tree: english.LexicalTree
+
+
+@dataclass(frozen=True, kw_only=True)
+class SpanishAnalysis(Analysis):
+    lexical_tree: spanish.LexicalTree
+
+
+@dataclass(frozen=True, kw_only=True)
+class JapaneseAnalysis(Analysis):
+    kanji: str
+    hiragana: str
+    lexical_tree: japanese.LexicalTree
+
+    def _result_lines(self) -> tuple[str, ...]:
+        return "Kanji    " + self.kanji, "Reading  " + self.hiragana
 
 
 def prepare(source: int | Expr, decompositions: Callable[[int], Iterator[Expr]],
@@ -46,7 +63,3 @@ def prepare(source: int | Expr, decompositions: Callable[[int], Iterator[Expr]],
     if source in decompositions(evaluate(source)):
         return source
     raise ValueError("incompatible tree for this grammar, use regroup(tree, units) first")
-
-
-def magnitude(tree: Expr) -> Expr:
-    return tree.operand if isinstance(tree, Neg) else tree

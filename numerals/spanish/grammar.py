@@ -6,7 +6,8 @@ from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import Optional
 
-from ..analysis import Analysis, check_magnitude
+from .._validation import check_magnitude
+from ..analysis import SpanishAnalysis
 from ..expressions import Add, Atom, Expr, Mul, Neg, compose
 from .lexicon import (
     PL,
@@ -58,11 +59,6 @@ class NegativePhrase:
 
 
 LexicalTree = UnsignedNumeral | NegativePhrase
-
-
-@dataclass(frozen=True, kw_only=True)
-class SpanishAnalysis(Analysis):
-    lexical_tree: LexicalTree
 
 
 MINUS = Lexeme("menos")

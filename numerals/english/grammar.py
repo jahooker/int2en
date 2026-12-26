@@ -6,7 +6,8 @@ from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from typing import Optional
 
-from ..analysis import Analysis
+from .._validation import check_integer
+from ..analysis import EnglishAnalysis
 from ..expressions import (
     Add,
     Atom,
@@ -14,7 +15,6 @@ from ..expressions import (
     Half,
     Mul,
     Neg,
-    _integer,
     compose,
     evaluate,
     regroup,
@@ -53,11 +53,6 @@ from .syntax import (
     TensCompound,
     UnsignedNumeral,
 )
-
-
-@dataclass(frozen=True, kw_only=True)
-class EnglishAnalysis(Analysis):
-    lexical_tree: LexicalTree
 
 
 @dataclass(frozen=True)
@@ -150,14 +145,14 @@ def readings(source: int | str, *, context: Optional[str] = None,
     if not isinstance(context, str):
         raise TypeError("context must be a string")
     if context in ("number", "things"):
-        _integer(source)
+        check_integer(source)
         trees = decompositions(source, context=context) if decompose is None else decompose(source)
         yield from map(CardinalReading, trees)
         return
     if context not in DIGIT_CONTEXTS:
         raise ValueError(f"unknown English context {context!r}")
     if not isinstance(source, str):
-        _integer(source)
+        check_integer(source)
         if source < 0:
             raise ValueError("expected unsigned decimal notation")
     text = str(source)

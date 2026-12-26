@@ -3,8 +3,8 @@
 from collections.abc import Callable, Iterator
 from typing import Optional
 
-from ..analysis import check_magnitude
-from ..expressions import Expr, _integer
+from .._validation import check_integer, check_magnitude
+from ..expressions import Expr
 from .lexicon import DOZEN, NEGATIVE, ONE, SCORE, Lexeme
 from .scales import Scale, ShortScale
 from .semantics import DIGITS, EN, GROUP_HEADS, TEENS, TENS, interpret, scale_heads
@@ -71,7 +71,7 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
     if scale is ShortScale:
         check_magnitude(n, max(EN) * 1000)
     else:
-        _integer(n)
+        check_integer(n)
     if context == "things" and n < 0:
         raise ValueError("expected a nonnegative count")
     if context not in ("number", "things"):
