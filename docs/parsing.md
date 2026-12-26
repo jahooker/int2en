@@ -5,9 +5,52 @@
 [Generation](generation.md) starts with a value and chooses a way to express it.
 Parsing starts with a complete expression and asks which analyses could
 have produced it. Different trees can have the same value, and different
-readings can share a spelling. The inverse API preserves those distinctions.
+readings can share a spelling. The parser preserves those distinctions.
 
-## Recover the structure
+## Recognise a phrase
+
+For *fifteen hundred*, the English grammar identifies *hundred* as the
+head and *fifteen* as its modifier. `recognise` returns a tuple of distinct
+phrases, preserving the structure even when several phrases share a value.
+
+```pycon
+>>> from numerals import english, recognise
+>>> phrase, = recognise("fifteen hundred", "en")
+>>> phrase
+NumeralPhrase(pre_head=Lexeme(lemma='fifteen'), head=Lexeme(lemma='hundred'), post_head=None)
+>>> english.realise(phrase)
+'fifteen hundred'
+
+```
+
+The [English interpreter](../numerals/interpretation/english.py) assigns
+multiplication to this construction. The decimal expansion of *fifteen*
+belongs to the arithmetic notation. In the phrase it is a single lexeme.
+
+```pycon
+>>> from numerals import evaluate, formula
+>>> from numerals.interpretation.english import interpret
+>>> expression = interpret(phrase)
+>>> formula(expression), evaluate(expression)
+('((1 × 10) + 5) × 100', 1500)
+
+```
+
+`recognise` checks structure and spelling. `parse_all` also checks
+constraints on the value. In Japanese, 十三月 has a numeral followed by
+the month counter, but the calendar context permits only months 1 to 12.
+
+```pycon
+>>> from numerals import parse_all
+>>> month, = recognise("十三月", "ja", context="month")
+>>> month.numeral.kanji, month.counter.kanji
+('十三', '月')
+>>> parse_all("十三月", "ja", context="month")
+()
+
+```
+
+## Recover the arithmetic structure
 
 Use `--parse` with a language and one or more complete expressions. Quote each expression containing spaces.
 
@@ -90,11 +133,11 @@ python3 -m numerals --parse -l ja --explain 十
 python3 -m numerals --parse -l ja --context age はたち 二十一歳
 ```
 
-## How the inverse grammar works
+## How the parser works
 
 [The shared parser](../numerals/parsing/__init__.py) normalises the input and asks the selected language to recognise a complete numeral. A negative marker applies to the entire tree, including when it follows a Spanish numeral.
 
-[English](../numerals/english/parsing.py) recovers the cardinal lemma of a final ordinal and tries the permissible word orders. Both *twenty-one* and *one and twenty* give the same `TensCompound`. The parser splits larger phrases at their highest scale head. It [interprets](../numerals/interpretation/english.py) the resulting phrase, checks that the English generator licenses that structure for the value and verifies that writing it reproduces the input.
+[English](../numerals/english/parsing.py) recovers the cardinal lemma of a final ordinal and tries the permissible word orders. Both *twenty-one* and *one and twenty* give the same `TensCompound`. The parser splits larger phrases at their highest scale head. The position of a head limits which pre-head dependents it allows. *Fifteen hundred* can be a complete count, but a nested *hundred* in this grammar takes a single digit. This rules out *fifteen hundred thousand* before [interpretation](../numerals/interpretation/english.py).
 
 ```pycon
 >>> from numerals import english, parse_all
@@ -106,7 +149,7 @@ True
 
 ```
 
-In *a dozen* and *one dozen*, the coefficient has two possible forms.
+In *a dozen* and *one dozen*, the pre-head dependent has two possible forms.
 The arithmetic tree preserves the grouping. The lexical tree preserves
 the speaker's choice of words.
 The counting context accepts both *twelve* and *a dozen* regardless of
@@ -151,10 +194,18 @@ and supplies the unit for both parts of the arithmetic expression.
 
 ```
 
-Spanish and Japanese use the [shared reconstruction algorithm](../numerals/parsing/recognition.py). It splits at the largest overt scale and recursively builds the arithmetic product and optional remainder.
+[Spanish](../numerals/spanish/parsing.py) looks up the lexeme behind each
+inflected word. *Cien* and *ciento* both recover *ciento*. The parser builds
+a phrase with no pre-head dependent for bare *mil*. In *mil millones* that
+whole phrase is the pre-head dependent of *millón*. Only the [interpretation](../numerals/interpretation/spanish.py)
+supplies the implicit one.
 
-- [**Spanish**](../numerals/spanish/parsing.py) indexes the outputs of the existing inflection rules. *Cien* and *ciento* supply the same subtree. Bare *mil* supplies an implicit coefficient of one. In *mil millones* that whole thousand is the coefficient of *millones*.
-- [**Japanese**](../numerals/japanese/parsing.py) uses a segmenter built from the kanji and the surface parts produced by the existing sound rules. In ろっぴゃく, ろっ contributes six and ぴゃく contributes the scale hundred. The segmenter tries all matching prefixes and bounds the search by the four available four-digit groups.
+[Japanese](../numerals/japanese/parsing.py) segments kanji and kana using
+the lexicon and the existing sound rules. In ろっぴゃく, ろっ recovers 六
+and ぴゃく recovers 百. The grammar combines them into a phrase headed by
+百. It checks the position of 一, which appears before 千 in 一千万 and
+stays silent in 千. The segmenter tries all matching prefixes within the
+four available four-digit groups.
 
 The Japanese parser reads the current counter definitions on each call. You can
 [add a counter](japanese.md#inspect-or-extend-the-model) after importing
@@ -162,7 +213,9 @@ The Japanese parser reads the current counter definitions on each call. You can
 or with a regular counter construction, `parse_all()` returns every matching
 analysis. Use `parse()` when you expect a single tree.
 
-Each candidate must pass the forward grammar's structural and range checks **and** reproduce the complete input. This final check enforces *and*, hyphens, agreement, counter limits and phonological environments without duplicating those rules. Input is lowercased, normalised to Unicode NFC and stripped of excess whitespace. Accents, punctuation and word boundaries still matter. For example, the British grammar accepts *one hundred and five* and rejects *one hundred five*.
+Each phrase must reproduce the complete input. This checks *and*, hyphens, agreement and sound changes using the same rules as the writer.
+
+Input is lowercased, normalised to Unicode NFC and stripped of excess whitespace. Accents, punctuation and word boundaries still matter. For example, the British grammar accepts *one hundred and five* and rejects *one hundred five*.
 
 ## Scope and tests
 

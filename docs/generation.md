@@ -65,9 +65,22 @@ accept the same options and return the text of the corresponding
 
 ```
 
-Each package also exposes `decompositions()` for inspecting the arithmetic
-trees available to its grammar. Pass a chosen tree directly to `spell()`
-or `analyse()` to preserve it.
+Each language's `generate(n)` yields phrases in the grammar's default
+order. Call `realise(phrase)` for the wording, `interpret(phrase)` for
+the arithmetic expression or `denote(phrase)` for its integer value.
+Japanese `realise` returns a surface reading with a `.hiragana` property.
+
+```pycon
+>>> phrases = list(spanish.generate(10**9))
+>>> [(spanish.realise(p), spanish.denote(p)) for p in phrases]
+[('mil millones', 1000000000), ('un millardo', 1000000000)]
+>>> list(map(spanish.interpret, phrases)) == list(spanish.decompositions(10**9))
+True
+
+```
+
+`decompositions()` yields the distinct arithmetic interpretations. Pass a
+chosen tree to `spell()` or `analyse()` to preserve its grouping.
 
 ```pycon
 >>> ordinary, hundreds, mixed = english.decompositions(1500)
@@ -302,10 +315,17 @@ See the [English scale example](english.md#customise-the-scale) and
 `prefer_fewest_syllables`. These functions are also available
 directly from `numerals`. The [language registry](../numerals/_languages.py)
 connects them to the [English](../numerals/english/), [Spanish](../numerals/spanish/)
-and [Japanese](../numerals/japanese/) grammars and writers.
+and [Japanese](../numerals/japanese/) grammars. Each language can generate,
+recognise and realise a phrase without loading the arithmetic modules.
 
-[Parsing](../numerals/parsing/) checks candidate trees with the forward
-grammar. Generation works independently. Each language’s `parsing.py`
+The [interpreters](../numerals/interpretation/) map those phrases to
+arithmetic expressions. The [writers](../numerals/writers/) combine the
+grammar and its interpreter when an explicit expression or an arithmetic
+ranking is supplied. The language packages re-export these operations
+for convenience.
+
+[Parsing](../numerals/parsing/) recovers a phrase and checks its wording
+before returning its arithmetic interpretation. Generation works independently. Each language’s `parsing.py`
 loads only when you request a parse in that language.
 
 Run `python3 -m numerals` with integers to compare languages or
@@ -315,7 +335,7 @@ The [tests](../tests/) cover the Python interfaces and both command-line tools.
 The [guides and design notes](./) include the [style guide](style.md).
 The [experiments](../experiments/) explore alternative representations of integers.
 
-- [Expressions](../numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. `Neg` scopes over the whole magnitude. Zero remainders are omitted. The coefficient one survives until lexicalisation.
+- [Expressions](../numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. `Neg` scopes over the whole magnitude. Zero remainders are omitted. For bare *mil*, the interpreter supplies the one in 1 × 1,000.
 - [Analysis](../numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. The Japanese analysis also exposes `.kanji` and `.hiragana`.
 - [Scales](../numerals/scales.py) computes short- and long-scale exponents and selects units by magnitude. [English](../numerals/english/scales.py) supplies scale names and [Spanish](../numerals/spanish/scales.py) supplies singular and plural forms.
 

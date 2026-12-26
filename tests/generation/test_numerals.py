@@ -35,7 +35,7 @@ from numerals.japanese.realisation import analyse as analyse_japanese
 
 
 class PackageLayout(unittest.TestCase):
-    def test_generation_runs_without_the_inverse_grammars(self):
+    def test_generation_runs_without_parsing_modules(self):
         root = Path(__file__).resolve().parents[2]
         with TemporaryDirectory() as directory:
             shutil.copytree(root / "numerals", Path(directory) / "numerals",

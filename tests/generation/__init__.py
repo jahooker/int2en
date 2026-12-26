@@ -1,1 +1,1 @@
-"""Tests for generation, independent of the inverse grammars."""
+"""Tests for generation, independent of the parsers."""

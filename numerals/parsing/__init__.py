@@ -9,10 +9,11 @@ from unicodedata import normalize
 from .._languages import get_language
 
 if TYPE_CHECKING:
+    from .. import english, japanese, spanish
     from ..analysis import Analysis
     from ..expressions import Expr
 
-__all__ = ["AmbiguousNumeralError", "ParseError", "parse", "parse_all"]
+__all__ = ["AmbiguousNumeralError", "ParseError", "parse", "parse_all", "recognise"]
 
 
 class ParseError(ValueError):
@@ -34,6 +35,12 @@ def _matches(text: str, language: str, **options: Optional[str | bool]):
     candidates = import_module(".parsing", package.__name__).candidates
     text = " ".join(normalize("NFC", text.lower()).split())
     return candidates(text, **options)
+
+
+def recognise(text: str, language: str, **options: Optional[str | bool]) -> tuple[
+        english.Cardinal | spanish.LexicalTree | japanese.LexicalTree, ...]:
+    """Recover distinct phrases before applying any constraints on their values."""
+    return tuple(dict.fromkeys(match.phrase for match in _matches(text, language, **options)))
 
 
 def parse_all(text: str, language: str, **options: Optional[str | bool]) -> tuple[Analysis, ...]:

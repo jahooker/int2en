@@ -42,7 +42,7 @@ if TYPE_CHECKING:
         syllable_count,
     )
     from .japanese import JA
-    from .parsing import AmbiguousNumeralError, ParseError, parse, parse_all
+    from .parsing import AmbiguousNumeralError, ParseError, parse, parse_all, recognise
     from .preferences import Preference, prefer_largest_unit, select
     from .reading import (
         CardinalReading,
@@ -54,7 +54,7 @@ if TYPE_CHECKING:
     )
     from .spanish import ES, ES_MILLARDO
 
-# Keep a direct import of English syntax independent of arithmetic and parsing.
+# Keep all three grammars usable without loading arithmetic.
 _EXPORTS = {
     "analysis": ("Analysis",),
     "english": (
@@ -67,7 +67,7 @@ _EXPORTS = {
         "readings", "spell", "syllable_count",
     ),
     "japanese": ("JA",),
-    "parsing": ("AmbiguousNumeralError", "ParseError", "parse", "parse_all",),
+    "parsing": ("AmbiguousNumeralError", "ParseError", "parse", "parse_all", "recognise",),
     "preferences": ("Preference", "prefer_largest_unit", "select",),
     "reading": (
         "CardinalReading", "DigitReading", "Reading", "ReadingPreference", "SequenceReading", "digits",

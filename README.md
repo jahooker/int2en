@@ -1,8 +1,23 @@
 # Numerals
 
-Write integers in English, Spanish and Japanese, or parse written numerals
-back into arithmetic trees. Inspect how each language groups the same
-number and how a writer chooses among possible readings.
+English *twenty-one* combines two lexemes. Spanish *veintiuno* is one
+lexeme. Both denote 21. The grammar of each language determines which
+phrases it recognises and how to write them. A separate
+[interpreter](numerals/interpretation/) assigns an arithmetic meaning
+to a phrase.
+
+```pycon
+>>> from numerals import english, recognise, spanish
+>>> en, = recognise("twenty-one", "en")
+>>> es, = recognise("veintiuno", "es")
+>>> en, es
+(TensCompound(tens=Lexeme(lemma='twenty'), units=Lexeme(lemma='one')), Lexeme(lemma='veintiuno'))
+>>> english.realise(en), spanish.realise(es)
+('twenty-one', 'veintiuno')
+>>> english.denote(en), spanish.denote(es)
+(21, 21)
+
+```
 
 ## Quick start
 
@@ -52,7 +67,7 @@ python3 -m numerals -l ja --context age --explain 20 21
 | [English](docs/english.md) | Ordinals, [years and digit strings](docs/english.md#read-english-digit-strings-and-years), [counting groups](docs/english.md#count-things), halves and formatting |
 | [Spanish](docs/spanish.md) | Gender agreement, shortened forms, negative numbers and scale choices |
 | [Japanese](docs/japanese.md) | Kanji, hiragana, [counters and their ranges](docs/japanese.md#supported-contexts) and sound changes |
-| [Parsing](docs/parsing.md) | Recover arithmetic trees from words and resolve ambiguous readings |
+| [Parsing](docs/parsing.md) | Recognise phrases, interpret them and resolve ambiguous readings |
 
 All three languages support ordinary cardinals with absolute value below
 10¹⁶. English and Spanish also support larger values within their scales.
@@ -91,6 +106,6 @@ for more specific checks.
 
 - [Repository layout and implementation](docs/generation.md#repository-layout)
 - [Cardinal and collective-noun constructions](docs/cardinal-and-collective-noun-constructions.md)
-- [Proposed Spanish refactor](docs/spanish-linguistic-structure.md)
+- [Spanish phrase structure and interpretation](docs/spanish-linguistic-structure.md)
 - [Should `LexicalTree` be `Tree[Lexeme]`?](docs/lexical-trees.md)
 - [Style guide](docs/style.md)
