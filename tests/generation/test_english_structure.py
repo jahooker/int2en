@@ -39,7 +39,7 @@ phrase = NumeralPhrase(Lexeme('fifteen'), Lexeme('hundred'))
 assert realise(phrase) == 'fifteen hundred'
 assert realise(HalfPhrase(Lexeme('score'))) == 'half a score'
 for name in ('expressions', 'analysis', 'reading', 'generation', 'english.generation',
-             'english.semantics', 'english.writer', 'parsing', 'english.parsing'):
+             'interpretation.english', 'writers.english', 'parsing', 'english.parsing'):
     assert 'numerals.' + name not in sys.modules, name
 """)
 
@@ -49,12 +49,12 @@ import sys
 from numerals.english import NumeralPhrase, denote
 from numerals.english.lexicon import ELEVEN, HUNDRED
 assert denote(NumeralPhrase(ELEVEN, HUNDRED)) == 1100
-for name in ('english.realisation', 'english.generation', 'english.writer', 'parsing', 'english.parsing'):
+for name in ('english.realisation', 'english.generation', 'writers.english', 'parsing', 'english.parsing'):
     assert 'numerals.' + name not in sys.modules, name
 """)
 
     def test_default_generation_and_spelling_do_not_build_expressions(self):
-        with patch("numerals.english.semantics._interpret", side_effect=AssertionError):
+        with patch("numerals.interpretation.english._interpret", side_effect=AssertionError):
             self.assertEqual(next(generate(11)), ELEVEN)
             self.assertEqual(english.spell(1500), "one thousand five hundred")
             self.assertEqual(Writer(inverted=True).spell(121), "one hundred and one and twenty")

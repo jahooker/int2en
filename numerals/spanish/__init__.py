@@ -23,6 +23,8 @@ from .grammar import (
     UnsignedNumeral,
     WordForm,
     decompositions,
+    fewest_lexemes,
+    fewest_syllables,
     inflect,
     inflect_one,
     lexeme_count,

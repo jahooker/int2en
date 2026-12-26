@@ -23,7 +23,7 @@ the collective phrase, *ten hundreds men*, is ungrammatical.
 
 ## What the arithmetic leaves open
 
-The [English grammar](../numerals/english/grammar.py) already offers two
+The [English grammar](../numerals/english/generation.py) already offers two
 decompositions of 1,000. The default gives *one thousand*. Choosing
 `prefer_hundreds` gives *ten hundred* from `(1 × 10) × 100`.
 
@@ -64,8 +64,8 @@ intact. The [counting context](english.md#count-things) makes both
 readings available. A speaker can favour the grouping with `prefer_dozens`.
 
 In *two dozen eggs*, *dozen* stays singular in form. The expression
-`2 × 12` records the grouping. The coefficient has its ordinary reading
-even in *twelve dozen*. The grammar models exact counts and leaves
+`2 × 12` records the grouping. The pre-head dependent retains its ordinary
+reading even in *twelve dozen*. The grammar models exact counts and leaves
 expressions such as *dozens of eggs* outside its scope.
 
 ## A Spanish comparison

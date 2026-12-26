@@ -71,6 +71,15 @@ class WriterInterfaces(unittest.TestCase):
 
 
 class EnglishWriter(unittest.TestCase):
+    def test_explicit_reading_preference_for_an_integer(self):
+        writer = english.Writer(reading_preference=english.prefer_year)
+        result = writer.analyse_reading(1900)
+        self.assertEqual(result, english.analyse(1900, reading_preference=english.prefer_year))
+        self.assertEqual(result.text, "nineteen hundred")
+        self.assertEqual(writer.analyse(1900).text, "one thousand nine hundred")
+        with self.assertRaises(ValueError):
+            writer.analyse_reading("001", context="things")
+
     def test_rankings_are_independent(self):
         writer = english.Writer(preference=prefer_hundreds, reading_preference=prefer_sequence)
         self.assertEqual(writer.spell(2000), "twenty hundred")

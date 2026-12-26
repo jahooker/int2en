@@ -1,33 +1,48 @@
 """Configurable English number writing using the shared numeral grammar."""
 
-from collections.abc import Generator, Iterable
+from collections.abc import Callable, Generator, Iterable, Iterator
 from dataclasses import replace
 from operator import index
 from typing import ClassVar, Optional
 
-from ..analysis import prepare
+import numerals.english.generation as generation
+import numerals.english.realisation as realisation
+
+from .._validation import check_integer
+from ..analysis import EnglishAnalysis, prepare
+from ..english.lexicon import DIGIT_NAMES, DIGITS, MINUS, NEGATIVE, TEENS, TENS, Lexeme
+from ..english.scales import Scale, ShortScale, check_scale
+from ..english.syntax import Cardinal as CardinalPhrase
+from ..english.syntax import (
+    HalfPhrase,
+    LexicalTree,
+    NegativePhrase,
+    PostposedHalfPhrase,
+    SequencePhrase,
+    UnsignedNumeral,
+)
 from ..expressions import Expr
+from ..interpretation.english import counting_unit
 from ..preferences import Preference, select
 from ..reading import (
     CardinalReading,
     DigitReading,
     Reading,
     ReadingPreference,
+    S,
     SequenceReading,
     digit_reading,
     grouped_reading,
 )
 from ..reading import bunches as _bunches
-from . import generation, grammar, realisation
-from .lexicon import MINUS, NEGATIVE, Lexeme
-from .scales import Scale, ShortScale, check_scale
-from .semantics import DIGITS, TEENS, TENS
-from .syntax import Cardinal as CardinalPhrase
-from .syntax import LexicalTree, NegativePhrase, SequencePhrase
+from . import english_readings as readings
 
-Source = int | Expr | str | Reading
-Result = grammar.EnglishAnalysis | grammar.ReadingAnalysis
+ReadingSource = int | str | Reading
+Source = Expr | ReadingSource
+Result = EnglishAnalysis | readings.ReadingAnalysis
 Phrases = dict[Expr, CardinalPhrase]
+TwoPartStrategy = Callable[[str, Optional[str]], Iterable[str]]
+JoinStrategy = Callable[[tuple[str, ...]], Iterable[str]]
 
 Cardinal, Ordinal = 0, 1
 
@@ -83,7 +98,7 @@ def minus(x: str) -> str:
     return f'minus {x}'
 
 
-def nwise_from_back(xs: str | list[str], *, step: int):
+def nwise_from_back(xs: S, *, step: int) -> Generator[S, None, None]:
     if step <= 0:
         raise ValueError('step must be positive')
     yield from _bunches(xs, step=step, start=len(xs) % step)
@@ -99,9 +114,9 @@ class Writer:
                  scale: type[Scale] = ShortScale,
                  inverted: bool = False,
                  fuse_score: bool = False,
-                 two_part_strategy=None,
-                 join_strategy=None,
-                 negative_strategy=negative,
+                 two_part_strategy: Optional[TwoPartStrategy] = None,
+                 join_strategy: Optional[JoinStrategy] = None,
+                 negative_strategy: Callable[[str], str] = negative,
                  preference: Optional[Preference] = None,
                  reading_preference: Optional[ReadingPreference] = None):
         '''
@@ -169,18 +184,20 @@ class Writer:
             raise TypeError("ordinal must be a boolean")
         if ordinal and self.inverted:
             raise ValueError("inverted order is supported for cardinals only")
-        if context == "things" and (ordinal or isinstance(source, (str, DigitReading, SequenceReading))):
+        if context == "things" and ordinal:
             raise ValueError("counting things requires a cardinal count")
-        if isinstance(source, (str, Reading)) or context not in (None, "number", "things"):
+        if isinstance(source, str | Reading) or context not in (None, "number", "things"):
             if ordinal:
                 raise ValueError("ordinal requires an ordinary English numeral")
-            return self._analyse_reading(source, context)
+            if not isinstance(source, str | Reading):
+                source = check_integer(source)
+            return self.analyse_reading(source, context=context)
 
-        phrases = {}
+        phrases: Phrases = {}
         tree = self._choose(source, phrases, context=context, allow_halves=not ordinal)
         phrase = phrases[tree]
         lexemes, text, changes = self._realise(phrase, ordinal=ordinal)
-        return grammar.EnglishAnalysis(tree, lexemes, text, changes, lexical_tree=phrase)
+        return EnglishAnalysis(tree, lexemes, text, changes, lexical_tree=phrase)
 
     def _realise(self, phrase: LexicalTree, *, ordinal: bool = False,
                  omit_initial_one: bool = False) -> tuple[tuple[str, ...], str, tuple[str, ...]]:
@@ -212,7 +229,7 @@ class Writer:
         """Write an ordinal, optionally omitting the initial one in 'one hundredth'."""
         if not omit_initial_one:
             return self.spell(index(i), ordinal=True)
-        phrases = {}
+        phrases: Phrases = {}
         tree = self._choose(index(i), phrases, allow_halves=False)
         return self._realise(phrases[tree], ordinal=True, omit_initial_one=True)[1]
 
@@ -227,7 +244,7 @@ class Writer:
         digits = text.removeprefix('-')
         if not digits.isascii() or not digits.isdecimal():
             raise ValueError('expected decimal digits with an optional minus sign')
-        phrases = {}
+        phrases: Phrases = {}
         reading = grouped_reading(digits, lambda n: self._choose(n, phrases, allow_halves=False),
                                   step=step, start=start)
         words = self._write_reading(reading, phrases)
@@ -236,7 +253,7 @@ class Writer:
     def digitwise(self, i: int, step: int = 1) -> str:
         ''' Retain the original positional step and cardinal readings of groups. '''
         groups = _bunches(str(abs(i)), step=step)
-        phrases = {}
+        phrases: Phrases = {}
         reading = SequenceReading(tuple(
             CardinalReading(self._choose(int(g), phrases, allow_halves=False)) for g in groups))
         words = self._write_reading(reading, phrases)
@@ -259,7 +276,7 @@ class Writer:
 
     def _choices(self, value: int, phrases: Phrases, *, context: str = "number") -> Iterable[Expr]:
         """Keep the actual constituent tree for each arithmetic projection."""
-        for phrase, tree in generation.analyses(
+        for phrase, tree in readings.analyses(
                 value, scale=self.scale, marker=self._marker, divide=self.divmod,
                 choose=self.default_choice_function, context=context):
             phrases[tree] = phrase
@@ -268,22 +285,26 @@ class Writer:
     def _choose(self, value: int | Expr, phrases: Phrases, *, context: Optional[str] = None,
                 allow_halves: bool = True) -> Expr:
         if context is None:
-            unit = grammar.counting_unit(value)
+            unit = counting_unit(value)
             grouped = unit is not None and unit not in self.scale.vocabulary()
             context = "things" if grouped else "number"
 
         def choices(n: int):
             for tree in self._choices(n, phrases, context=context):
-                if allow_halves or not grammar.has_half(tree):
+                phrase = phrases[tree]
+                if isinstance(phrase, NegativePhrase):
+                    phrase = phrase.complement
+                if allow_halves or not isinstance(phrase, (HalfPhrase, PostposedHalfPhrase)):
                     yield tree
 
         preference = self.preference
-        if isinstance(preference, grammar._LengthPreference) and preference.read is grammar.lexicalise:
+        if isinstance(preference, readings.LengthPreference) and preference.read is readings.lexicalise:
             preference = replace(preference, read=phrases.__getitem__,
                                  inverted=self.two_part_strategy is Writer.tens_last)
         return prepare(value, choices, preference)
 
-    def lexicalise(self, i: int, *, vocabulary_item_choice_function=None) -> CardinalPhrase:
+    def lexicalise(self, i: int, *,
+                   vocabulary_item_choice_function: Optional[generation.ChooseUnit] = None) -> CardinalPhrase:
         """Select a lexical tree using this writer's scale and optional initial unit."""
         i = index(i)
         magnitude = abs(i)
@@ -296,36 +317,37 @@ class Writer:
                 i, scale=self.scale, marker=self._marker, divide=self.divmod,
                 choose=self.default_choice_function, initial=initial)
 
-        phrases = {}
+        phrases: Phrases = {}
         tree = self._choose(i, phrases)
         return phrases[tree]
 
     def parts(self, i: int, *,
               omit_initial_one: bool = False,
-              vocabulary_item_choice_function=None,
+              vocabulary_item_choice_function: Optional[generation.ChooseUnit] = None,
               ) -> Generator[str, None, None]:
         """Yield the groups passed to the joining strategy, e.g. 'one hundred', 'two'."""
         tree = self.lexicalise(i, vocabulary_item_choice_function=vocabulary_item_choice_function)
 
         yield from self._parts(tree, omit_initial_one=omit_initial_one)
 
-    def _parts(self, tree: LexicalTree, *, omit_initial_one: bool = False):
-        def compound(tens, units):
+    def _parts(self, tree: LexicalTree, *, omit_initial_one: bool = False) -> Iterator[str]:
+        def compound(tens: Lexeme, units: Optional[Lexeme]) -> tuple[str, ...]:
             return tuple(self.two_part_strategy(tens.lemma, units.lemma if units else None))
 
-        def headed(coefficient, head, _tail):
-            if not coefficient:
+        def headed(pre_head: tuple[str, ...], head: Lexeme,
+                   _post_head: Optional[UnsignedNumeral]) -> tuple[str, ...]:
+            if not pre_head:
                 return (head.lemma,)
-            prefix = ' '.join(self.join_strategy(coefficient))
+            prefix = ' '.join(self.join_strategy(pre_head))
             sep = realisation.head_separator(prefix, head, fuse_score=self.fuse_score)
-            return (f'{prefix}{sep}{realisation.head_form(head, coefficient)}',)
+            return (f'{prefix}{sep}{realisation.head_form(head, pre_head)}',)
 
-        def group(whole, ending):
+        def group(whole: tuple[str, ...], ending: tuple[str, ...]) -> tuple[str, ...]:
             # Apply the writer's joins inside the whole part. The ending has its own 'and'.
             prefix = self.join_strategy(whole) if whole else ()
             return (' '.join((*prefix, *ending)),)
 
-        def signed(marker, complement):
+        def signed(marker: Lexeme, complement: tuple[str, ...]) -> tuple[str, ...]:
             words = ' '.join(self.join_strategy(complement))
             if self.negative_strategy in (negative, minus):
                 return (f"{marker.lemma} {words}",)
@@ -350,19 +372,22 @@ class Writer:
                 return Lexeme(self.write_digit(digit))
             case CardinalReading(expression):
                 if explicit:
-                    positional = context in grammar.DIGIT_CONTEXTS
+                    positional = context in readings.DIGIT_CONTEXTS
                     self._choose(expression, phrases, context="number" if positional else context,
                                  allow_halves=not positional)
-                return phrases[expression] if expression in phrases else grammar.lexicalise(expression)
+                return phrases[expression] if expression in phrases else readings.lexicalise(expression)
             case SequenceReading(parts):
                 return SequencePhrase(tuple(
                     self._reading_tree(part, phrases, explicit=explicit, context="digits") for part in parts))
 
-    def _analyse_reading(self, source: int | str | Reading, context: Optional[str]) -> grammar.ReadingAnalysis:
-        phrases = {}
+    def analyse_reading(self, source: ReadingSource, *, context: Optional[str] = None) -> readings.ReadingAnalysis:
+        """Select a reading even when an integer also has a cardinal analysis."""
+        if context == "things" and isinstance(source, (str, DigitReading, SequenceReading)):
+            raise ValueError("counting things requires a cardinal count")
+        phrases: Phrases = {}
         cardinal_context = "things" if context == "things" else "number"
 
-        def trees(n: int):
+        def trees(n: int) -> Iterator[Expr]:
             # Whole thousands traditionally follow the writer's cardinal preference.
             if (context == "year" and n % 1000 == 0 and self.preference is not None
                     and self.reading_preference is None):
@@ -376,13 +401,13 @@ class Writer:
         else:
             ranking = self.reading_preference
             if ranking is None and context == "year":
-                ranking = grammar.prefer_year
-            reading = select(grammar.readings(source, context=context, decompose=trees), ranking)
+                ranking = readings.prefer_year
+            reading = select(readings.readings(source, context=context, decompose=trees), ranking)
             phrase = self._reading_tree(reading, phrases)
         groups = [self._realise(part) for part in realisation.segments(phrase)]
         lexemes = tuple(word for words, _, _ in groups for word in words)
         text = " ".join(text for _, text, _ in groups)
-        return grammar.ReadingAnalysis(reading, phrase, lexemes, text)
+        return readings.ReadingAnalysis(reading, phrase, lexemes, text)
 
     def _write_reading(self, reading: Reading, phrases: Phrases) -> str:
         phrase = self._reading_tree(reading, phrases)
@@ -438,10 +463,11 @@ class Writer:
         for n, word in TEENS.items()
     }
     tens = {1: TEENS[0].lemma, **{n: word.lemma for n, word in TENS.items()}}
-    digit_names = {digit: word.lemma for digit, word in grammar.DIGIT_NAMES.items()}
+    digit_names = {digit: word.lemma for digit, word in DIGIT_NAMES.items()}
 
+    @staticmethod
     def tens_first(tens_part: str, ones_part: Optional[str], *,
-                linker: str = '-') -> Generator[str, None, None]:
+                   linker: str = '-') -> Generator[str, None, None]:
         ''' Given an integer `i = 10 * q + r`,
             and with `tens_part` and `ones_part` the written forms of `q` and `r` respectively,
             represent `i` with `tens_part` first.
@@ -458,6 +484,7 @@ class Writer:
             return
         yield linker.join((tens_part, ones_part))
 
+    @staticmethod
     def tens_last(tens_part: str, ones_part: Optional[str]) -> Generator[str, None, None]:
         ''' Given an integer `i = 10 * q + r`,
             and with `tens_part` and `ones_part` the written forms of `q` and `r`, respectively,
@@ -479,7 +506,7 @@ def analyse(source: Source, *, ordinal: bool = False, inverted: bool = False,
                     reading_preference=reading_preference)
     if not isinstance(ordinal, bool):
         raise TypeError("ordinal must be a boolean")
-    reading = isinstance(source, (str, Reading)) or context not in (None, "number", "things")
+    reading = isinstance(source, str | Reading) or context not in (None, "number", "things")
     if reading or reading_preference is not None:
         if ordinal or inverted:
             raise ValueError("ordinal and inverted require an ordinary English numeral")
@@ -487,7 +514,7 @@ def analyse(source: Source, *, ordinal: bool = False, inverted: bool = False,
             raise ValueError("use reading_preference to rank readings across constructions")
         if not reading:
             # A one-off reading preference explicitly requests a reading analysis.
-            return writer._analyse_reading(source, context)
+            return writer.analyse_reading(check_integer(source), context=context)
     return writer.analyse(source, ordinal=ordinal, context=context)
 
 

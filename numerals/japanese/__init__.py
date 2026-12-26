@@ -4,6 +4,8 @@ from .grammar import (
     JA,
     JapaneseAnalysis,
     decompositions,
+    fewest_lexemes,
+    fewest_syllables,
     lexeme_count,
     lexicalise,
     syllable_count,

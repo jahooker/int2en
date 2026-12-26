@@ -85,7 +85,7 @@ the text and the second shows how the writer chose it.
 
 | Language | Preferences on the writer | Context on each call |
 | --- | --- | --- |
-| [English](../numerals/english/writer.py) | Arithmetic and reading preferences, scale, word order and punctuation | `ordinal` and `context` (number, things, digits, pairs or year) |
+| [English](../numerals/writers/english.py) | Arithmetic and reading preferences, scale, word order and punctuation | `ordinal` and `context` (number, things, digits, pairs or year) |
 | [Spanish](../numerals/spanish/writer.py) | Scale inventory, arithmetic preference and negative marking | `gender` (standalone, masculine or feminine) |
 | [Japanese](../numerals/japanese/writer.py) | Script (`kanji`) | `context` (number, people, month, day and other counters) |
 

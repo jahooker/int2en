@@ -120,10 +120,14 @@ NINETY = _cardinal("ninety", syllables=2, value=90)
 DIGIT_WORDS = tuple(_CARDINALS[n] for n in range(10))
 TEEN_WORDS = tuple(_CARDINALS[n] for n in range(10, 20))
 TENS_WORDS = tuple(_CARDINALS[n] for n in range(20, 100, 10))
+DIGITS = dict(enumerate(DIGIT_WORDS))
+TEENS = dict(enumerate(TEEN_WORDS))
+TENS = dict(enumerate(TENS_WORDS, start=2))
 CARDINAL_WORDS = (*DIGIT_WORDS, *TEEN_WORDS, *TENS_WORDS)
 STANDALONE_WORDS = VALUES.keys() - set(CARDINAL_WORDS)
 DIGIT_NAMES = {str(n): word for n, word in enumerate(DIGIT_WORDS)} | _DIGIT_NAMES
 COUNTING_HEADS = tuple(GROUP_HEADS.values())
+GROUP_SIZES = {word: n for n, word in GROUP_HEADS.items()}
 SCORE_REMAINDERS = (*DIGIT_WORDS[1:], *TEEN_WORDS)
 
 # Both scale endings have the same syllable count for a given prefix.

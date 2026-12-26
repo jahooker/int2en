@@ -2,8 +2,9 @@
 
 from typing import ClassVar
 
-from .. import scales
-from .lexicon import SCALE_PREFIXES, SCALE_UNITS
+import numerals.scales as scales
+
+from .lexicon import GROUP_SIZES, SCALE_PREFIXES, SCALE_UNITS, Lexeme
 
 
 class Scale(scales.Scale[str]):
@@ -40,3 +41,27 @@ class LongScale(Scale, scales.LongScale):
             10 ** cls.illiard(n): f"{prefix}illiard"
             for n, prefix in cls.prefixes.items()
         }
+
+
+SCALE = {n: Lexeme(name) for n, name in ShortScale.vocabulary().items()}
+EN = (10, *sorted(SCALE))
+
+
+def scale_heads(scale: type[Scale]) -> dict[int, Lexeme]:
+    """Give generation and interpretation the same unambiguous scale inventory."""
+    check_scale(scale)
+    if scale is ShortScale:
+        return SCALE
+    heads: dict[int, Lexeme] = {}
+    seen: set[Lexeme] = set()
+    for n, name in scale.vocabulary().items():
+        if type(n) is not int or n <= 1:
+            raise ValueError(f"invalid scale unit {n!r}")
+        head = Lexeme(name)
+        if head in GROUP_SIZES and n != GROUP_SIZES[head]:
+            raise ValueError(f"a {name} must denote {GROUP_SIZES[head]}")
+        if head in seen:
+            raise ValueError(f"ambiguous scale head {name!r}")
+        seen.add(head)
+        heads[n] = head
+    return heads

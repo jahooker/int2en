@@ -1,11 +1,16 @@
 """Normalise numeral strings and resolve readings from the selected grammar."""
 
+from __future__ import annotations
+
 from importlib import import_module
+from typing import TYPE_CHECKING, Optional
 from unicodedata import normalize
 
 from .._languages import get_language
-from ..analysis import Analysis
-from ..expressions import Expr
+
+if TYPE_CHECKING:
+    from ..analysis import Analysis
+    from ..expressions import Expr
 
 __all__ = ["AmbiguousNumeralError", "ParseError", "parse", "parse_all"]
 
@@ -22,21 +27,27 @@ class AmbiguousNumeralError(ParseError):
         super().__init__("multiple numeral trees, use parse_all() or specify the context")
 
 
-def parse_all(text: str, language: str, **options) -> tuple[Analysis, ...]:
-    """Return all distinct complete analyses, or () for an invalid numeral.
-
-    Omitted grammatical options are inferred. Explicit ones restrict the search.
-    """
+def _matches(text: str, language: str, **options: Optional[str | bool]):
     if not isinstance(text, str):
         raise TypeError("expected a numeral string")
-    # Resolve only a registered package and load only its inverse grammar.
     package = get_language(language)
     candidates = import_module(".parsing", package.__name__).candidates
     text = " ".join(normalize("NFC", text.lower()).split())
-    return tuple(dict.fromkeys(candidates(text, **options)))
+    return candidates(text, **options)
 
 
-def parse(text: str, language: str, **options) -> Expr:
+def parse_all(text: str, language: str, **options: Optional[str | bool]) -> tuple[Analysis, ...]:
+    """Interpret complete matches, keeping only readings within the supported range."""
+    matches = _matches(text, language, **options)
+    if language in ("es", "ja"):
+        return tuple(dict.fromkeys(matches))
+    name = get_language(language).__name__.split(".")[-1]
+    interpreter = import_module(f"..interpretation.{name}", __name__)
+    results = (interpreter.analyse_match(match) for match in matches)
+    return tuple(dict.fromkeys(result for result in results if result is not None))
+
+
+def parse(text: str, language: str, **options: Optional[str | bool]) -> Expr:
     """Require one distinct tree. Different readings can share a tree."""
     analyses = parse_all(text, language, **options)
     if not analyses:

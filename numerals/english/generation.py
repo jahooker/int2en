@@ -4,10 +4,18 @@ from collections.abc import Callable, Iterator
 from typing import Optional
 
 from .._validation import check_integer, check_magnitude
-from ..expressions import Expr
-from .lexicon import DOZEN, NEGATIVE, ONE, SCORE, Lexeme
-from .scales import Scale, ShortScale
-from .semantics import DIGITS, EN, GROUP_HEADS, TEENS, TENS, interpret, scale_heads
+from .lexicon import (
+    DIGITS,
+    DOZEN,
+    GROUP_HEADS,
+    NEGATIVE,
+    ONE,
+    SCORE,
+    TEENS,
+    TENS,
+    Lexeme,
+)
+from .scales import EN, Scale, ShortScale, scale_heads
 from .syntax import (
     Cardinal,
     HalfPhrase,
@@ -20,6 +28,7 @@ from .syntax import (
 
 Unit = tuple[int, str]
 ChooseUnit = Callable[[type[Scale], int], Unit]
+Divide = Callable[[int, int], tuple[int, int]]
 
 
 class MissingUnit(ValueError):
@@ -63,10 +72,10 @@ def mixed_dozen_phrases(count: UnsignedNumeral) -> tuple[UnsignedNumeral, Unsign
     return (postposed, mixed) if count == ONE else (mixed, postposed)
 
 
-def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
+def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Divide,
                 choose: ChooseUnit, initial: Optional[Unit] = None, *,
                 context: str = "number", variants: bool = False) -> Iterator[Cardinal]:
-    """Build one phrase per arithmetic reading unless wording variants are requested."""
+    """Offer the preferred wording of each construction unless variants are requested."""
     heads = scale_heads(scale)
     if scale is ShortScale:
         check_magnitude(n, max(EN) * 1000)
@@ -114,11 +123,11 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
     def groups(value: int, size: int, head: Lexeme) -> Iterator[UnsignedNumeral]:
         whole, remainder = divmod(value, size)
         if whole and (not remainder or head == SCORE):
-            tail = _small(remainder) if remainder else None
+            post_head = _small(remainder) if remainder else None
             for count in unsigned(whole):
-                yield NumeralPhrase.grouped(count, head, tail)
+                yield NumeralPhrase.grouped(count, head, post_head)
                 if variants and count == ONE:
-                    yield NumeralPhrase(ONE, head, tail)
+                    yield NumeralPhrase(ONE, head, post_head)
         elif head == DOZEN and 2 * remainder == size:
             if not whole:
                 yield HalfPhrase(DOZEN)
@@ -134,7 +143,7 @@ def _candidates(n: int, scale: type[Scale], marker: Lexeme, divide: Callable,
         if not value or initial is not None:
             return
 
-        # Group only the whole count, never a coefficient or tail.
+        # Group only the whole count, never a dependent.
         if context == "things":
             for size, head in GROUP_HEADS.items():
                 yield from groups(value, size, head)
@@ -158,17 +167,9 @@ def generate(n: int, *, scale: type[Scale] = ShortScale, context: str = "number"
     yield from _candidates(n, scale, NEGATIVE, divmod, largest_unit, context=context, variants=True)
 
 
-def analyses(n: int, *, scale: type[Scale] = ShortScale, marker: Lexeme = NEGATIVE,
-             divide: Callable = divmod, choose: ChooseUnit = largest_unit,
-             context: str = "number") -> Iterator[tuple[Cardinal, Expr]]:
-    """Project each generated phrase for callers that inspect or rank arithmetic."""
-    for phrase in _candidates(n, scale, marker, divide, choose, context=context):
-        yield phrase, interpret(phrase, scale=scale)
-
-
-def first_phrase(n: int, *, scale: type[Scale], marker: Lexeme, divide: Callable,
+def first_phrase(n: int, *, scale: type[Scale], marker: Lexeme, divide: Divide,
                  choose: ChooseUnit, initial: Optional[Unit] = None) -> Cardinal:
-    """Use the default or a caller-supplied head without projecting arithmetic."""
+    """Use the default or a caller-supplied head."""
     result = next(_candidates(n, scale, marker, divide, choose, initial), None)
     if result is None:
         raise MissingUnit(f"no scale unit available for {n}")

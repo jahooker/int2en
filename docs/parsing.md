@@ -94,7 +94,7 @@ python3 -m numerals --parse -l ja --context age はたち 二十一歳
 
 [The shared parser](../numerals/parsing/__init__.py) normalises the input and asks the selected language to recognise a complete numeral. A negative marker applies to the entire tree, including when it follows a Spanish numeral.
 
-[English](../numerals/english/parsing.py) recovers the cardinal lemma of a final ordinal and tries the permissible word orders. Both *twenty-one* and *one and twenty* give the same `TensCompound`. The parser splits larger phrases at their highest scale head. It [interprets](../numerals/english/semantics.py) the resulting phrase, checks that the English generator licenses that structure for the value and verifies that writing it reproduces the input.
+[English](../numerals/english/parsing.py) recovers the cardinal lemma of a final ordinal and tries the permissible word orders. Both *twenty-one* and *one and twenty* give the same `TensCompound`. The parser splits larger phrases at their highest scale head. It [interprets](../numerals/interpretation/english.py) the resulting phrase, checks that the English generator licenses that structure for the value and verifies that writing it reproduces the input.
 
 ```pycon
 >>> from numerals import english, parse_all

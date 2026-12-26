@@ -3,18 +3,16 @@
 import argparse
 
 from .._cli import Arguments, Converter, Options
-from ..expressions import compose
 from ..preferences import Preference
-from .grammar import (
+from ..writers.english_readings import (
     DIGIT_CONTEXTS,
-    as_hundreds,
+    hundreds,
     prefer_dozens,
     prefer_gross,
     prefer_halves,
     prefer_myriad,
     prefer_score,
 )
-from .semantics import EN
 
 _COUNTING_OPTIONS: dict[Preference, tuple[str, str]] = {
     prefer_dozens: ("--prefer-dozens", "readings in dozens"),
@@ -45,7 +43,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> tuple[argparse.Action, ...
 
 
 def _hundreds(raw: str):
-    return as_hundreds(compose(int(raw), EN))
+    return hundreds(int(raw))
 
 
 def configure(args: Arguments) -> tuple[Converter, Options]:

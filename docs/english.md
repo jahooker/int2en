@@ -225,7 +225,7 @@ without a remainder.
 
 The parser accepts *four score* and *fourscore* as spellings of the
 same phrase. The writer leaves a space by default. Set `fuse_score=True`
-to join *score* to the last word of any numerical coefficient. This keeps
+to join *score* to the last word of the preceding numeral. This keeps
 the hyphen in *twenty-onescore* and the space in *a score*.
 
 ```pycon
@@ -310,13 +310,18 @@ python3 -m numerals -l en --prefer-halves --explain 2500 500000
 
 An English phrase can stand on its own. Build one from lexemes, then ask
 what integer it denotes or how to write it. A scale word such as *hundred*
-heads a `NumeralPhrase`. Its coefficient is another numeral, here the single
-lexeme *fifteen*.
+heads a `NumeralPhrase`. In *fifteen hundred and five*, *fifteen* is the
+pre-head dependent and *five* is the post-head dependent. Linearisation
+supplies *and*.
 
 ```pycon
 >>> from numerals import english
 >>> from numerals.english import Lexeme, NumeralPhrase
->>> hundreds = NumeralPhrase(Lexeme("fifteen"), Lexeme("hundred"))
+>>> fifteen, hundred, five = Lexeme("fifteen"), Lexeme("hundred"), Lexeme("five")
+>>> phrase = NumeralPhrase(pre_head=fifteen, head=hundred, post_head=five)
+>>> english.realise(phrase)
+'fifteen hundred and five'
+>>> hundreds = NumeralPhrase(fifteen, hundred)
 >>> english.denote(hundreds)
 1500
 >>> english.realise(hundreds)
@@ -401,7 +406,7 @@ strings. Use `.lexical_tree` to inspect their roles before ordering.
 
 ## Configure a writer
 
-[Writer](../numerals/english/writer.py) and `numerals` use the same [English phrase generator](../numerals/english/generation.py).
+[Writer](../numerals/writers/english.py) and `numerals` use the same [English phrase generator](../numerals/english/generation.py).
 Use `Writer` to customise the scale, word order, punctuation and negative
 marker, or to read years and digit strings. Use `english.analyse()` to
 inspect a complete analysis.
@@ -409,7 +414,7 @@ inspect a complete analysis.
 By default, `Writer()` follows the British grammar used by `english.spell()`.
 Supplying a `two_part_strategy` or `join_strategy` selects grouped formatting.
 Both styles can select the same lexical tree and punctuate it differently.
-`Writer.parts()` groups each coefficient with its scale word before the
+`Writer.parts()` groups each pre-head dependent with its head before the
 joining strategy supplies punctuation and conjunctions.
 
 ```pycon
@@ -520,8 +525,8 @@ leaving it out of `vocabulary()`.
 
 ## How the grammar works
 
-- [English syntax](../numerals/english/syntax.py) combines [lexemes](../numerals/english/lexicon.py) into phrases. [Semantics](../numerals/english/semantics.py) assigns cardinal values. [Realisation](../numerals/english/realisation.py) orders, inflects and spells the constituents. Each can operate independently of the other.
-- The [English generator](../numerals/english/generation.py) builds phrases for an integer. [Writer](../numerals/english/writer.py) supplies preferences and formatting. The [reading and expression interface](../numerals/english/grammar.py) connects phrases to the shared arithmetic trees and digit-string readings.
+- [English syntax](../numerals/english/syntax.py) combines [lexemes](../numerals/english/lexicon.py) into phrases. [Semantics](../numerals/interpretation/english.py) assigns cardinal values. [Realisation](../numerals/english/realisation.py) orders, inflects and spells the constituents. Each can operate independently of the other.
+- The [English generator](../numerals/english/generation.py) builds phrases for an integer. [Writer](../numerals/writers/english.py) supplies preferences and formatting. The [reading and expression interface](../numerals/writers/english_readings.py) connects phrases to the shared arithmetic trees and digit-string readings.
 
 ## Adding a word to the English lexicon
 
@@ -561,10 +566,9 @@ Each string in the language of English cardinals corresponds to an integer (an e
 "Six" corresponds to 6, "one hundred" to 100, "three thousand and forty six" to 3,046, "seven hundred million, nine thousand, and two" to 700,009,002, and "negative fifteen" to -15.
 There is therefore a function `f` which takes strings in the language of English cardinals to elements of $\mathbb Z$.
 
-It might be thought that there should be a function `g` that is the inverse of `f`, taking integers to their English-language form.
-However, that would be to assume that there is just one way of pronouncing each integer.
-That is not so, as can be demonstrated with cases like 1,500, which one may pronounce either as "one thousand, five hundred", or as "fifteen hundred".
-Still, it is probably worth writing a function that takes integers to a "standard" pronunciation, or to a choice of pronunciations.
+Can a function `g` recover the original wording from the integer alone?
+Both "one thousand five hundred" and "fifteen hundred" give 1,500 under `f`, so `g(1500)` cannot tell us which expression the speaker used.
+A generator can offer both expressions or choose one according to a speaker's preference.
 
 ## Decomposing an integer
 

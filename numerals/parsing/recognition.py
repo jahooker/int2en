@@ -1,10 +1,22 @@
 """Reconstruct arithmetic trees from tokens and verify candidate readings."""
 
 from collections.abc import Callable, Iterator
-from typing import Optional, cast
+from dataclasses import dataclass
+from typing import Generic, Optional, TypeVar, cast
 
 from ..analysis import Analysis
 from ..expressions import Add, Atom, Expr, Mul
+
+Phrase = TypeVar("Phrase")
+
+
+@dataclass(frozen=True)
+class Match(Generic[Phrase]):
+    phrase: Phrase
+    lexemes: tuple[str, ...]
+    text: str
+    changes: tuple[str, ...]
+
 
 # A token is either a complete subtree or a unit awaiting its coefficient.
 Token = Expr | int
