@@ -1,6 +1,10 @@
 """English options for the multilingual command line."""
 
+import argparse
+
+from .._cli import Arguments, Converter, Options
 from ..expressions import compose
+from ..preferences import Preference
 from .grammar import (
     DIGIT_CONTEXTS,
     as_hundreds,
@@ -12,7 +16,7 @@ from .grammar import (
 )
 from .semantics import EN
 
-_COUNTING_OPTIONS = {
+_COUNTING_OPTIONS: dict[Preference, tuple[str, str]] = {
     prefer_dozens: ("--prefer-dozens", "readings in dozens"),
     prefer_score: ("--prefer-score", "groups of 20 with an optional remainder"),
     prefer_gross: ("--prefer-gross", "groups of 144"),
@@ -24,7 +28,7 @@ def contexts():
     return ("number", "things", *DIGIT_CONTEXTS)
 
 
-def add_arguments(parser):
+def add_arguments(parser: argparse.ArgumentParser) -> tuple[argparse.Action, ...]:
     group = parser.add_argument_group("English (-l en)")
     preferences = group.add_mutually_exclusive_group()
     return (
@@ -44,15 +48,14 @@ def _hundreds(raw: str):
     return as_hundreds(compose(int(raw), EN))
 
 
-def configure(args):
-    options = {"ordinal": args.ordinal, "inverted": args.inverted, "fuse_score": args.fuse_score}
+def configure(args: Arguments) -> tuple[Converter, Options]:
+    options: Options = {"ordinal": args.ordinal, "inverted": args.inverted, "fuse_score": args.fuse_score}
     if args.preference:
         if args.parse or args.hundreds or args.context in DIGIT_CONTEXTS or args.ordinal:
             raise ValueError("these preferences require cardinal generation without --hundreds")
         if args.preference in _COUNTING_OPTIONS and args.context != "things":
             flag, _ = _COUNTING_OPTIONS[args.preference]
             raise ValueError(f"{flag} requires --context things")
-        options["preference"] = args.preference
     if args.context in DIGIT_CONTEXTS:
         if args.parse or args.hundreds:
             raise ValueError("digits, pairs and year require -l en without --parse or --hundreds")

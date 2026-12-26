@@ -1,6 +1,8 @@
 """The language packages available to all shared entry points."""
 
-from . import english, japanese, spanish
+import numerals.english as english
+import numerals.japanese as japanese
+import numerals.spanish as spanish
 
 LANGUAGES = {"en": english, "es": spanish, "ja": japanese}
 

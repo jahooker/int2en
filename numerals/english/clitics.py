@@ -9,7 +9,7 @@ class Clitic:
 
 class Enclitic(Clitic):
 
-    def __radd__(self, phrase: tuple[str]) -> tuple[str]:
+    def __radd__(self, phrase: tuple[str, ...]) -> tuple[str, ...]:
         *init, last = phrase
         return (*init, f'{last}{self}')
 
@@ -22,7 +22,7 @@ class Ordinal(Enclitic):
     def __str__(self) -> str:
         return str(th())
 
-    def __radd__(self, phrase: tuple[str]) -> tuple[str]:
+    def __radd__(self, phrase: tuple[str, ...]) -> tuple[str, ...]:
 
         assert isinstance(phrase, tuple), phrase
         assert all(isinstance(x, str) for x in phrase), phrase

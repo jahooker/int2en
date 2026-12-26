@@ -1,5 +1,8 @@
 """Spanish options for the multilingual command line."""
 
+import argparse
+
+from .._cli import Arguments, Converter, Options
 from .grammar import GENDERS
 
 
@@ -7,7 +10,7 @@ def contexts():
     return ()
 
 
-def add_arguments(parser):
+def add_arguments(parser: argparse.ArgumentParser) -> tuple[argparse.Action, ...]:
     group = parser.add_argument_group("Spanish (-l es)")
     return (
         group.add_argument("--gender", choices=GENDERS),
@@ -15,5 +18,5 @@ def add_arguments(parser):
     )
 
 
-def configure(args):
+def configure(args: Arguments) -> tuple[Converter, Options]:
     return int, {"gender": args.gender, "millardo": args.millardo}

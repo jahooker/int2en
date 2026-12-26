@@ -1,10 +1,14 @@
 """Display the analyses or distinct trees of complete numeral expressions."""
 
+import argparse
+
+from .._cli import Arguments, Options
 from ..expressions import evaluate, formula
 from . import parse_all
 
 
-def run(args, parser, options):
+def run(args: Arguments, parser: argparse.ArgumentParser, options: Options) -> None:
+    assert args.language is not None
     for text in args.numbers:
         try:
             matches = parse_all(text, args.language, **options)

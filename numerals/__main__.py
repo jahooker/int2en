@@ -3,15 +3,18 @@
 import argparse
 import re
 import sys
+from collections.abc import Mapping
 from importlib import import_module
 
+from ._cli import Arguments, Converter, Options
 from ._languages import LANGUAGES
 from .generation import analyse
 
 _CLI = {code: import_module(".cli", lang.__name__) for code, lang in LANGUAGES.items()}
 
 
-def _configure(args, parser, actions):
+def _configure(args: Arguments, parser: argparse.ArgumentParser,
+               actions: Mapping[str, tuple[argparse.Action, ...]]) -> tuple[Converter, Options]:
     """Check ownership of flags before interpreting the selected language's input."""
     if args.parse and not args.language:
         parser.error("--parse requires a language selected with -l")
@@ -48,7 +51,7 @@ def main():
     args = parser.parse_args([
         arg.replace("_", "") if re.fullmatch(r"-\d+(?:_\d+)+", arg) else arg
         for arg in sys.argv[1:]
-    ])
+    ], namespace=Arguments())
 
     convert, options = _configure(args, parser, actions)
     if args.parse:
@@ -62,7 +65,7 @@ def main():
         parser.error(str(error))
     for n in numbers:
         try:
-            results = {lang: analyse(n, lang, **options) for lang in languages}
+            results = {lang: analyse(n, lang, preference=args.preference, **options) for lang in languages}
         except ValueError as error:
             parser.error(f"{n}: {error}")
         for lang, result in results.items():
