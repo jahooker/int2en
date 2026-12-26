@@ -7,7 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 
-from numerals.japanese import spell
+from numerals.japanese import Writer, analyse_all, spell
 from numerals.japanese.realisation import (
     LIMIT,
     CounterPhrase,
@@ -264,6 +264,31 @@ class Contexts(unittest.TestCase):
         self.assertEqual(spell(20, context="age", kanji=True), "二十歳")
         self.assertFalse(analyse(20, context="age").surface.changes)
 
+    def test_long_object_variants(self):
+        for n, expected in [
+            (6, ("ろっぽん",)), (7, ("ななほん", "しちほん")),
+            (8, ("はっぽん", "はちほん")), (10, ("じゅっぽん", "じっぽん")),
+            (100, ("ひゃっぽん", "ひゃくほん")), (17, ("じゅうななほん", "じゅうしちほん")),
+            (18, ("じゅうはっぽん", "じゅうはちほん")), (20, ("にじゅっぽん", "にじっぽん")),
+            (600, ("ろっぴゃっぽん", "ろっぴゃくほん")),
+            (608, ("ろっぴゃくはっぽん", "ろっぴゃくはちほん")),
+            (610, ("ろっぴゃくじゅっぽん", "ろっぴゃくじっぽん")),
+        ]:
+            with self.subTest(n=n):
+                results = analyse_all(n, context="long_objects")
+                self.assertEqual(tuple(a.text for a in results), expected)
+                self.assertEqual(spell(n, context="long_objects"), expected[0])
+
+    def test_lexical_and_surface_variation(self):
+        writer = Writer(kanji=True)
+        nana, shichi = writer.analyse_all(7, context="long_objects")
+        self.assertEqual((nana.lexemes[0], shichi.lexemes[0]), ("なな", "しち"))
+        short, full = writer.analyse_all(600, context="long_objects")
+        self.assertEqual(short.text, full.text)
+        self.assertEqual(short.lexical_tree, full.lexical_tree)
+        self.assertEqual(len(short.changes), 2)
+        self.assertEqual(full.changes, short.changes[:1])
+
     def test_context_limits(self):
         for context, n in [("things", 11), ("people", -1), ("age", 0),
                            ("long_objects", 0), ("long_objects", -1),
@@ -295,6 +320,8 @@ class CommandLine(unittest.TestCase):
             (["-8", "0"], "まいなすはち\nれい"),
             (["--kanji", "300"], "三百"),
             (["--both", "600"], "六百  ろっぴゃく"),
+            (["--context", "long_objects", "--all", "10"], "じゅっぽん\nじっぽん"),
+            (["--context", "long_objects", "--all", "--kanji", "10"], "十本"),
             (["--context", "day", "--both", "20"], "二十日  はつか"),
         ]:
             proc = self.cli(*args)

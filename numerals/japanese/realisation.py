@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import itertools
+from collections.abc import Iterator
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -162,7 +163,12 @@ class Context:
     maximum: int
     suffix: Lexeme
     whole: dict[int, str]
-    final: dict[int, str]
+    final: dict[int, str | tuple[Optional[str], ...]]
+
+    def final_readings(self, n: int) -> tuple[Optional[str], ...]:
+        """None leaves the ordinary numeral reading in place."""
+        choice = self.final.get(n % 10)
+        return choice if isinstance(choice, tuple) else (choice,)
 
 
 CONTEXTS = {
@@ -170,7 +176,7 @@ CONTEXTS = {
         1: "ひとつ", 2: "ふたつ", 3: "みっつ", 4: "よっつ", 5: "いつつ",
         6: "むっつ", 7: "ななつ", 8: "やっつ", 9: "ここのつ", 10: "とお",
     }, {}),
-    "long_objects": Context(LIMIT - 1, Lexeme("本", "ほん"), {}, {}),
+    "long_objects": Context(LIMIT - 1, Lexeme("本", "ほん"), {}, {7: (None, "しち")}),
     "people": Context(LIMIT - 1, Lexeme("人", "にん"),
                       {1: "ひとり", 2: "ふたり"}, {4: "よ"}),
     "age": Context(LIMIT - 1, Lexeme("歳", "さい"), {20: "はたち"}, {}),
@@ -186,13 +192,18 @@ CONTEXTS = {
 
 
 def lexicalise(tree: Composition, *, context: str = "number") -> LexicalTree:
-    """Choose the expressed units, context-specific readings and any suffix."""
+    """Choose the default lexical tree for this context."""
+    return next(_lexicalisations(tree, context=context))
+
+
+def _lexicalisations(tree: Composition, *, context: str) -> Iterator[LexicalTree]:
     if not isinstance(context, str):
         raise TypeError("context must be a string")
     n = tree.value
     if context == "number":
         numeral = _numeral(tree.magnitude)
-        return NegativePhrase(MINUS, numeral) if n < 0 else numeral
+        yield NegativePhrase(MINUS, numeral) if n < 0 else numeral
+        return
     if context not in CONTEXTS:
         raise ValueError(f"unknown context {context!r}")
     spec = CONTEXTS[context]
@@ -203,16 +214,17 @@ def lexicalise(tree: Composition, *, context: str = "number") -> LexicalTree:
         ending = "" if (context, n) == ("things", 10) else spec.suffix.kanji
         spelling = _numeral(tree.magnitude).kanji + ending
         reading = spec.whole[n]
-        return Lexeme(spelling, reading, note=f"{spelling} has the whole-word reading {reading}.")
-    final = spec.final.get(n % 10)
-    numeral = _numeral(tree.magnitude, final=final)
-    note = ""
-    if final is not None:
-        last = numeral
-        while isinstance(last, NumeralPhrase):
-            last = last.tail or last.head
-        note = f"Final {last.kanji} takes {final} before {spec.suffix.kanji}."
-    return CounterPhrase(numeral, spec.suffix, note=note)
+        yield Lexeme(spelling, reading, note=f"{spelling} has the whole-word reading {reading}.")
+        return
+    for final in spec.final_readings(n):
+        numeral = _numeral(tree.magnitude, final=final)
+        note = ""
+        if final is not None:
+            last = numeral
+            while isinstance(last, NumeralPhrase):
+                last = last.tail or last.head
+            note = f"Final {last.kanji} takes {final} before {spec.suffix.kanji}."
+        yield CounterPhrase(numeral, spec.suffix, note=note)
 
 
 # 3. Linearisation and spelling. Sound changes leave the kanji untouched.
@@ -313,13 +325,30 @@ def realise(selection: tuple[Lexeme, ...] | Selection | LexicalTree) -> Surface:
     parts = [word.kana for word in words]
     changes = []
     for i, (left, right) in enumerate(itertools.pairwise(words)):
-        # Keep lexical identities but feed each change into the next boundary.
-        # In 六百本 the second rule sees ぴゃく, already changed by 六.
+        # The two edits to 百 in 六百本 affect opposite ends. Updating the
+        # current parts left to right is one way to preserve both edits.
         change = _boundary(i, left.kanji, right.kanji, (parts[i], parts[i + 1]))
         if change:
             parts[i:i + 2] = change.after
             changes.append(change)
     return Surface(tuple(parts), tuple(changes))
+
+
+def realise_all(words: tuple[Lexeme, ...]) -> Iterator[Surface]:
+    """Yield the default surface and any alternatives at the counter boundary."""
+    yield realise(words)
+    if len(words) < 2 or words[-1].kanji != "本":
+        return
+    final = words[-2].kanji
+    if final in ("八", "百"):
+        # Gemination is optional here. Keep all numeral-internal changes.
+        numeral = realise(words[:-1])
+        yield Surface((*numeral.parts, words[-1].kana), numeral.changes)
+    elif final == "十":
+        numeral = realise(words[:-1])
+        change = Change(len(words) - 2, (numeral.parts[-1], words[-1].kana),
+                        ("じっ", "ぽん"), "十 also takes じっ before 本")
+        yield Surface((*numeral.parts[:-1], *change.after), (*numeral.changes, change))
 
 
 # 5. Public API.
@@ -350,9 +379,14 @@ class Analysis:
         return "\n".join(lines)
 
 
+def analyses(tree: Composition, *, context: str) -> Iterator[Analysis]:
+    """Enumerate lexical choices, then the pronunciations of each choice."""
+    for phrase in _lexicalisations(tree, context=context):
+        selection = Selection(linearise(phrase), phrase.note)
+        for surface in realise_all(selection.words):
+            yield Analysis(tree, phrase, selection, surface)
+
+
 def analyse(n: int, *, context: str = "number") -> Analysis:
     """Expose the composition, lexical tree, ordered lexemes and surface reading."""
-    tree = compose(n)
-    lexical_tree = lexicalise(tree, context=context)
-    words = linearise(lexical_tree)
-    return Analysis(tree, lexical_tree, Selection(words, lexical_tree.note), realise(words))
+    return next(analyses(compose(n), context=context))

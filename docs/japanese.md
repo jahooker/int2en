@@ -20,6 +20,7 @@ python3 -m numerals.japanese --explain 3608
 python3 -m numerals.japanese --both --context age 20 21
 python3 -m numerals.japanese --context age --explain 20 21
 python3 -m numerals.japanese --context long_objects --explain 6 60 600
+python3 -m numerals.japanese --context long_objects --all --both 7 8 10 100 600
 ```
 
 Use plain integers or underscores as digit separators, e.g. `1_2345_6789`. The default output is unspaced hiragana, one reading per line. Use `--help` for the complete command syntax.
@@ -153,7 +154,7 @@ In 四時 and 四月 the context selects a reading of 四. In 四分, 四 keeps 
 - `hour` means a clock hour from 1 to 12. `minute` covers the minute component from 1 to 59. Omit this component for an exact hour.
 - `month` means a calendar month from 1 to 12. `day` means a day of the month from 1 to 31. The two are independent. 一日 here is ついたち, the first of the month.
 
-Each context gives one conventional reading. For instance, 七人 is ななにん here, though しちにん is also common. Kanji mode includes kana where the ordinary spelling needs it, as in 四つ. Fractions, decimals, digit strings, arbitrary counters, pitch accent and phonetic transcription are outside this converter's scope.
+Each context has a default reading. Use `japanese.analyse_all()` or the Japanese command’s `--all` option for all supported pronunciations. For instance, 七人 is ななにん here, though しちにん is also common. Kanji mode includes kana where the ordinary spelling needs it, as in 四つ. Fractions, decimals, digit strings, arbitrary counters, pitch accent and phonetic transcription are outside this converter's scope.
 
 The Python API requires an integer for `n` (excluding booleans), a boolean for `kanji` and a string for `context`. Passing the wrong type raises `TypeError`. Out-of-range values and unknown context names raise `ValueError`.
 
@@ -256,13 +257,52 @@ for the final nasal in isolation.
   [ɾopːoɴ], っ contributes one mora to the long [pː]. In ろくじゅっぽん
   it is 十 that changes before 本, so 六 keeps its ordinary reading.
 
-The [reading table from Tofugu](https://www.tofugu.com/japanese/japanese-counter-hon/)
-also lists alternatives. Generation and parsing here use ななほん, はっぽん,
-じゅっぽん and ひゃっぽん for 7, 8, 10 and 100. You may also hear しちほん,
-はちほん, じっぽん and ひゃくほん.
+### Alternative readings
 
-In 六百本, 百 participates in **both** changes. The rules run from left to
-right, and the second rule starts with the result of the first.
+The [reading table from Tofugu](https://www.tofugu.com/japanese/japanese-counter-hon/)
+lists four choices modelled here. 七 can select なな or しち. 八 and 百
+can keep their final mora before ほん. 十 can give either じゅっ or じっ
+before ぽん. The choice is local, so the 十 in 十八本 stays じゅう.
+
+```pycon
+>>> from numerals import parse_all
+>>> for n in (7, 8, 10, 100, 18, 20, 600):
+...     print(n, [a.hiragana for a in japanese.analyse_all(n, context="long_objects")])
+7 ['ななほん', 'しちほん']
+8 ['はっぽん', 'はちほん']
+10 ['じゅっぽん', 'じっぽん']
+100 ['ひゃっぽん', 'ひゃくほん']
+18 ['じゅうはっぽん', 'じゅうはちほん']
+20 ['にじゅっぽん', 'にじっぽん']
+600 ['ろっぴゃっぽん', 'ろっぴゃくほん']
+
+```
+
+`spell()` and `analyse()` select the first reading. The parser checks every
+licensed reading. Kanji leaves the pronunciation open, while hiragana
+selects one. All these forms recover the same arithmetic tree.
+
+```pycon
+>>> [a.hiragana for a in parse_all("十本", "ja")]
+['じゅっぽん', 'じっぽん']
+>>> [a.hiragana for a in parse_all("じっぽん", "ja")]
+['じっぽん']
+>>> parse("十本", "ja") == parse("じっぽん", "ja") == parse("じゅっぽん", "ja")
+True
+
+```
+
+### Do the changes in 六百本 need to be ordered?
+
+In ろっぴゃっぽん, the 六–百 boundary changes ろく to ろっ and the
+initial ひゃ of 百 to ぴゃ. The 百–本 boundary changes the final く of
+百 to っ and ほん to ぽん. The edits to 百 affect opposite ends, and
+neither creates or removes the conditions for the other.
+
+The implementation records changes from left to right. A parallel
+implementation could combine the same edits to give ぴゃっ. Replacing
+the whole of 百 twice would lose one edit. The trace shows how the
+program avoids this, without establishing an order in Japanese phonology.
 
 ```pycon
 >>> a = japanese.analyse(600, context="long_objects")

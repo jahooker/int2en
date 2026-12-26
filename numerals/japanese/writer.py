@@ -6,7 +6,7 @@ from typing import Optional
 from ..analysis import prepare
 from ..expressions import Expr
 from ..preferences import Preference
-from .grammar import JapaneseAnalysis, analyse_tree, decompositions
+from .grammar import JapaneseAnalysis, analyse_tree, analyses, decompositions
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -26,6 +26,10 @@ class Writer:
         tree = prepare(source, decompositions, self.preference)
         return analyse_tree(tree, context=context, kanji=self.kanji)
 
+    def analyse_all(self, source: int | Expr, *, context: str = "number") -> tuple[JapaneseAnalysis, ...]:
+        tree = prepare(source, decompositions, self.preference)
+        return tuple(analyses(tree, context=context, kanji=self.kanji))
+
     def spell(self, source: int | Expr, *, context: str = "number") -> str:
         return self.analyse(source, context=context).text
 
@@ -34,6 +38,12 @@ def analyse(source: int | Expr, *, context: str = "number", kanji: bool = False,
             preference: Optional[Preference] = None) -> JapaneseAnalysis:
     """Analyse one numeral with the requested script and counter context."""
     return Writer(kanji=kanji, preference=preference).analyse(source, context=context)
+
+
+def analyse_all(source: int | Expr, *, context: str = "number", kanji: bool = False,
+                preference: Optional[Preference] = None) -> tuple[JapaneseAnalysis, ...]:
+    """Return every pronunciation of one numeral, default first."""
+    return Writer(kanji=kanji, preference=preference).analyse_all(source, context=context)
 
 
 def spell(source: int | Expr, *, context: str = "number", kanji: bool = False,

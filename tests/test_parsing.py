@@ -280,18 +280,33 @@ assert 'numerals.japanese.parsing' not in sys.modules
                 self.assertEqual(result.changes, expected.changes)
 
     def test_long_objects_in_both_scripts(self):
-        for n, kanji, kana in [
-            (1, "一本", "いっぽん"), (3, "三本", "さんぼん"), (4, "四本", "よんほん"),
-            (21, "二十一本", "にじゅういっぽん"), (300, "三百本", "さんびゃっぽん"),
-            (600, "六百本", "ろっぴゃっぽん"), (800, "八百本", "はっぴゃっぽん"),
-            (3_000, "三千本", "さんぜんぼん"), (10_000, "一万本", "いちまんぼん"),
+        for n, kanji, readings in [
+            (1, "一本", ("いっぽん",)), (3, "三本", ("さんぼん",)), (4, "四本", ("よんほん",)),
+            (7, "七本", ("ななほん", "しちほん")), (8, "八本", ("はっぽん", "はちほん")),
+            (10, "十本", ("じゅっぽん", "じっぽん")), (100, "百本", ("ひゃっぽん", "ひゃくほん")),
+            (18, "十八本", ("じゅうはっぽん", "じゅうはちほん")),
+            (20, "二十本", ("にじゅっぽん", "にじっぽん")), (21, "二十一本", ("にじゅういっぽん",)),
+            (300, "三百本", ("さんびゃっぽん", "さんびゃくほん")),
+            (600, "六百本", ("ろっぴゃっぽん", "ろっぴゃくほん")),
+            (800, "八百本", ("はっぴゃっぽん", "はっぴゃくほん")),
+            (3_000, "三千本", ("さんぜんぼん",)), (10_000, "一万本", ("いちまんぼん",)),
         ]:
-            for text in (kanji, kana):
-                with self.subTest(text=text):
-                    result, = parse_all(text, "ja")
-                    self.assertEqual(result.tree, compose(n, JA))
+            with self.subTest(kanji=kanji):
+                tree = compose(n, JA)
+                self.assertEqual(parse(kanji, "ja"), tree)
+                matches = parse_all(kanji, "ja")
+                self.assertEqual(tuple(a.hiragana for a in matches), readings)
+                for kana in readings:
+                    result, = parse_all(kana, "ja")
                     self.assertEqual((result.kanji, result.hiragana), (kanji, kana))
-                    self.assertEqual(parse(text, "ja", context="long_objects"), result.tree)
+                    self.assertEqual(parse(kana, "ja", context="long_objects"), tree)
+
+    def test_counter_variants_are_local(self):
+        for text in ("じっ", "じっほん", "じゅうぽん", "はちぽん", "ひゃくぽん",
+                     "ろくほん", "ろくひゃくほん", "ろっひゃくほん", "じっいっぽん"):
+            self.assertEqual(parse_all(text, "ja"), (), text)
+        self.assertFalse(parse_all("じっぽん", "ja", context="minute"))
+        self.assertFalse(parse_all("はちほん", "ja", kanji=True))
 
     def test_reading_ambiguity_and_redundant_options(self):
         readings = parse_all("十", "ja")

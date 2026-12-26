@@ -5,10 +5,19 @@ from typing import Optional
 
 from ..analysis import Analysis
 from ..expressions import Atom, Neg, compose
-from ..parsing.recognition import Token, build, flags, match_text
+from ..parsing.recognition import Token, build, flags
 from .grammar import JA
-from .realisation import CONTEXTS, LARGE_UNITS, LEXICON, MINUS, Context, Lexeme, realise
-from .writer import analyse
+from .realisation import (
+    CONTEXTS,
+    LARGE_UNITS,
+    LEXICON,
+    MINUS,
+    Context,
+    Lexeme,
+    realise,
+    realise_all,
+)
+from .writer import analyse_all
 
 
 def _numeral_forms():
@@ -52,20 +61,17 @@ def _counter_readings(text: str, spec: Context) -> Iterator[list[Token]]:
         if reading == text:
             yield [compose(n, JA)]
 
-    if text.endswith(spec.suffix.kana):
-        yield from _segments(text.removesuffix(spec.suffix.kana), _KANA)
-
     # Only the final numeral touches the counter. Keep alternative readings
     # here so they cannot overwrite ordinary forms or affect other contexts.
     for kana, n in _FINAL_KANA.items():
-        left = Lexeme(LEXICON[n].kanji, spec.final.get(n % 10, kana))
-        stem, ending = realise((left, spec.suffix)).parts
-        if stem == kana and ending == spec.suffix.kana:
-            continue
-        if text.endswith(stem + ending):
-            prefix = text.removesuffix(stem + ending)
-            for tokens in _segments(prefix, _KANA, _MAX_PARTS - 1):
-                yield [*tokens, Atom(n) if n < 10 else n]
+        for final in spec.final_readings(n):
+            left = Lexeme(LEXICON[n].kanji, final if final is not None else kana)
+            for surface in realise_all((left, spec.suffix)):
+                ending = surface.hiragana
+                if text.endswith(ending):
+                    prefix = text.removesuffix(ending)
+                    for tokens in _segments(prefix, _KANA, _MAX_PARTS - 1):
+                        yield [*tokens, Atom(n) if n < 10 else n]
 
 
 def _readings(text: str, contexts: tuple[str, ...],
@@ -101,6 +107,10 @@ def candidates(text: str, *, context: Optional[str] = None,
     for written in flags(kanji, "kanji"):
         for name, negative, tokens in _readings(text, contexts, written):
             tree = build(tokens, implicit=(10, 100, 1000))
-            if tree is not None:
-                yield from match_text(text, analyse, Neg(tree) if negative else tree,
-                                      context=name, kanji=written)
+            if tree is None:
+                continue
+            try:
+                results = analyse_all(Neg(tree) if negative else tree, context=name, kanji=written)
+            except ValueError:
+                continue  # The proposed tree or its value is outside this context.
+            yield from (result for result in results if result.text == text)

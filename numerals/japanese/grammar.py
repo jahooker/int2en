@@ -15,7 +15,6 @@ from .realisation import (
     LexicalTree,
     Place,
     linearise,
-    orthography,
     realise,
 )
 
@@ -53,8 +52,11 @@ def _place(tree: Expr) -> int | Place:
 
 def lexicalise(tree: Expr, *, context: str = "number") -> LexicalTree:
     """Select Japanese constituents directly from the shared arithmetic tree."""
-    composition = Composition(evaluate(tree), _place(magnitude(tree)))
-    return realisation.lexicalise(composition, context=context)
+    return realisation.lexicalise(_composition(tree), context=context)
+
+
+def _composition(tree: Expr) -> Composition:
+    return Composition(evaluate(tree), _place(magnitude(tree)))
 
 
 def lexeme_count(phrase: LexicalTree) -> int:
@@ -79,15 +81,18 @@ def fewest_syllables(tree: Expr | LexicalTree) -> int:
     return -syllable_count(lexicalise(tree) if isinstance(tree, Expr) else tree)
 
 
+def analyses(tree: Expr, *, context: str, kanji: bool) -> Iterator[JapaneseAnalysis]:
+    """Realise each pronunciation of a selected tree, retaining both scripts."""
+    for result in realisation.analyses(_composition(tree), context=context):
+        selection = result.selection
+        notes = (selection.note,) if selection.note else ()
+        changes = notes + tuple(map(str, result.surface.changes))
+        spelling, reading = result.kanji, result.hiragana
+        yield JapaneseAnalysis(tree, tuple(w.kana for w in selection.words),
+                               spelling if kanji else reading, changes,
+                               kanji=spelling, hiragana=reading, lexical_tree=result.lexical_tree)
+
+
 def analyse_tree(tree: Expr, *, context: str, kanji: bool) -> JapaneseAnalysis:
-    """Realise a selected tree in its counter context, retaining both scripts."""
-    lexical_tree = lexicalise(tree, context=context)
-    words = linearise(lexical_tree)
-    spelling = orthography(words)
-    surface = realise(words)
-    notes = (lexical_tree.note,) if lexical_tree.note else ()
-    changes = notes + tuple(map(str, surface.changes))
-    return JapaneseAnalysis(tree, tuple(w.kana for w in words),
-                            spelling if kanji else surface.hiragana,
-                            changes, kanji=spelling, hiragana=surface.hiragana,
-                            lexical_tree=lexical_tree)
+    """Realise the default pronunciation of a selected tree."""
+    return next(analyses(tree, context=context, kanji=kanji))

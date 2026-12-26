@@ -27,11 +27,11 @@ from .realisation import (
     orthography,
     realise,
 )
-from .writer import Writer, analyse, spell
+from .writer import Writer, analyse, analyse_all, spell
 
 __all__ = [
     "CONTEXTS", "JA", "LIMIT", "UNITS", "Change", "Composition", "Context",
     "CounterPhrase", "JapaneseAnalysis", "Lexeme", "LexicalTree", "NegativePhrase",
-    "NumeralPhrase", "Place", "Selection", "Surface", "Writer", "analyse", "decompositions",
+    "NumeralPhrase", "Place", "Selection", "Surface", "Writer", "analyse", "analyse_all", "decompositions",
     "lexeme_count", "lexicalise", "linearise", "orthography", "realise", "spell", "syllable_count",
 ]
