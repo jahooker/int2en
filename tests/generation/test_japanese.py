@@ -124,9 +124,9 @@ class Lexicalisation(unittest.TestCase):
         expected = NegativePhrase(
             Lexeme("−", "まいなす"),
             NumeralPhrase(
-                coefficient=Lexeme("三", "さん"),
+                pre_head=Lexeme("三", "さん"),
                 head=Lexeme("千", "せん"),
-                tail=NumeralPhrase(Lexeme("六", "ろく"), Lexeme("百", "ひゃく"),
+                post_head=NumeralPhrase(Lexeme("六", "ろく"), Lexeme("百", "ひゃく"),
                                    Lexeme("八", "はち")),
             ),
         )
@@ -140,9 +140,9 @@ class Lexicalisation(unittest.TestCase):
         thousand = Lexeme("千", "せん")
         tree = lexicalise(compose(10_001_000))
         self.assertEqual(tree, NumeralPhrase(
-            coefficient=NumeralPhrase(Lexeme("一", "いち"), thousand),
+            pre_head=NumeralPhrase(Lexeme("一", "いち"), thousand),
             head=Lexeme("万", "まん"),
-            tail=NumeralPhrase(None, thousand),
+            post_head=NumeralPhrase(None, thousand),
         ))
         words = linearise(tree)
         self.assertEqual(orthography(words), "一千万千")
@@ -173,13 +173,13 @@ class Lexicalisation(unittest.TestCase):
 
     def test_only_the_final_digit_takes_the_counter_reading(self):
         tree = lexicalise(compose(44), context="people")
-        self.assertEqual(tree.numeral.coefficient, Lexeme("四", "よん"))
-        self.assertEqual(tree.numeral.tail, Lexeme("四", "よ"))
+        self.assertEqual(tree.numeral.pre_head, Lexeme("四", "よん"))
+        self.assertEqual(tree.numeral.post_head, Lexeme("四", "よ"))
         self.assertEqual(tree.counter, Lexeme("人", "にん"))
         self.assertEqual(tree.note, "Final 四 takes よ before 人.")
         self.assertEqual(realise(linearise(tree)).hiragana, "よんじゅうよにん")
-        self.assertEqual(lexicalise(compose(14), context="people").numeral.tail,
-                         tree.numeral.tail)
+        self.assertEqual(lexicalise(compose(14), context="people").numeral.post_head,
+                         tree.numeral.post_head)
 
 
 class Stages(unittest.TestCase):

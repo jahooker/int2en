@@ -96,7 +96,7 @@ class SharedEnglishGrammar(unittest.TestCase):
             writer = Writer(two_part_strategy=Writer.tens_first, join_strategy=join)
             self.assertEqual(writer.cardinal(1501), expected)
 
-    def test_custom_strategies_apply_inside_coefficients(self):
+    def test_custom_strategies_apply_inside_pre_head_dependents(self):
         writer = Writer(two_part_strategy=partial(Writer.tens_first, linker=" "),
                         join_strategy=asyndeton, negative_strategy=minus)
         self.assertEqual(writer.ordinal(-121_021), "minus one hundred twenty one thousand twenty first")

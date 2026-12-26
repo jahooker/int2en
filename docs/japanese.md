@@ -193,7 +193,7 @@ Lexeme(kanji='二十歳', kana='はたち')
 >>> phrase = analyse(21, "ja", context="age").lexical_tree
 >>> phrase.numeral == japanese.lexicalise(compose(21, JA))
 True
->>> phrase.numeral.tail, phrase.counter
+>>> phrase.numeral.post_head, phrase.counter
 (Lexeme(kanji='一', kana='いち'), Lexeme(kanji='歳', kana='さい'))
 
 ```

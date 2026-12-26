@@ -55,19 +55,19 @@ class HalfPhrase:
 
 @dataclass(frozen=True)
 class NumeralPhrase:
-    """e.g. "five hundred and six", whose head is "hundred" and whose tail is "six"."""
+    """In "five hundred and six", "five" and "six" depend on the head "hundred"."""
 
-    coefficient: UnsignedNumeral
+    pre_head: UnsignedNumeral
     head: Lexeme
-    tail: Optional[UnsignedNumeral] = None
+    post_head: Optional[UnsignedNumeral] = None
 
     @classmethod
     def grouped(cls, count: UnsignedNumeral, head: Lexeme,
-                tail: Optional[UnsignedNumeral] = None) -> NumeralPhrase:
+                post_head: Optional[UnsignedNumeral] = None) -> NumeralPhrase:
         """Use the article for a single group by default."""
         if head not in COUNTING_HEADS:
             raise ValueError("expected a counting unit")
-        return cls(A if count == ONE else count, head, tail)
+        return cls(A if count == ONE else count, head, post_head)
 
     @classmethod
     def dozens(cls, count: UnsignedNumeral) -> NumeralPhrase:
@@ -76,13 +76,13 @@ class NumeralPhrase:
     def __post_init__(self):
         _require_head(self.head)
         if self.head in COUNTING_HEADS:
-            if self.tail is not None and (self.head != SCORE or self.tail not in SCORE_REMAINDERS):
+            if self.post_head is not None and (self.head != SCORE or self.post_head not in SCORE_REMAINDERS):
                 raise ValueError("only score accepts a remainder from one to nineteen")
-            if self.coefficient == A:
+            if self.pre_head == A:
                 return
-        _require_positive(self.coefficient)
-        if self.tail is not None:
-            _require_positive(self.tail)
+        _require_positive(self.pre_head)
+        if self.post_head is not None:
+            _require_positive(self.post_head)
 
 
 @dataclass(frozen=True)
@@ -92,7 +92,7 @@ class PostposedHalfPhrase:
     whole: NumeralPhrase
 
     def __post_init__(self):
-        if not isinstance(self.whole, NumeralPhrase) or self.whole.tail is not None:
+        if not isinstance(self.whole, NumeralPhrase) or self.whole.post_head is not None:
             raise ValueError("expected a whole number of units before 'and a half'")
 
     @property

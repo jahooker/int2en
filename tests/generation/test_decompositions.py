@@ -171,7 +171,7 @@ class WriterPreferences(unittest.TestCase):
         self.assertEqual(seen, [1501])
         negative = writer.lexicalise(-2000, vocabulary_item_choice_function=Writer.prefer_hundreds)
         self.assertEqual(negative.complement.head.lemma, "hundred")
-        self.assertEqual(negative.complement.coefficient.lemma, "twenty")
+        self.assertEqual(negative.complement.pre_head.lemma, "twenty")
 
     def test_hundreds_must_be_available_for_the_current_magnitude(self):
         class Restricted(Scale):

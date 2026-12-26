@@ -206,12 +206,12 @@ class EnglishLexicalisation(unittest.TestCase):
         expected = english.NegativePhrase(
             lex("negative"),
             english.NumeralPhrase(
-                coefficient=lex("one"),
+                pre_head=lex("one"),
                 head=lex("thousand"),
-                tail=english.NumeralPhrase(
-                    coefficient=lex("five"),
+                post_head=english.NumeralPhrase(
+                    pre_head=lex("five"),
                     head=lex("hundred"),
-                    tail=english.TensCompound(lex("twenty"), lex("one")),
+                    post_head=english.TensCompound(lex("twenty"), lex("one")),
                 ),
             ),
         )
@@ -225,7 +225,7 @@ class EnglishLexicalisation(unittest.TestCase):
         thousands = english.lexicalise(tree)
         hundreds = english.lexicalise(as_hundreds(tree))
         self.assertEqual(thousands.head, english.Lexeme("thousand"))
-        self.assertEqual(thousands.tail.head, english.Lexeme("hundred"))
+        self.assertEqual(thousands.post_head.head, english.Lexeme("hundred"))
         self.assertEqual(hundreds, english.NumeralPhrase(
             english.Lexeme("fifteen"), english.Lexeme("hundred")))
 
@@ -298,12 +298,12 @@ class SpanishLexicalisation(unittest.TestCase):
         expected = spanish.NegativePhrase(
             lex("menos"),
             spanish.NumeralPhrase(
-                coefficient=None,
+                pre_head=None,
                 head=lex("mil"),
-                tail=spanish.NumeralPhrase(
-                    coefficient=None,
+                post_head=spanish.NumeralPhrase(
+                    pre_head=None,
                     head=lex("quinientos"),
-                    tail=spanish.TensCompound(lex("treinta"), lex("uno")),
+                    post_head=spanish.TensCompound(lex("treinta"), lex("uno")),
                 ),
             ),
         )
@@ -315,7 +315,7 @@ class SpanishLexicalisation(unittest.TestCase):
 
     def test_agreement_is_local_to_each_occurrence(self):
         tree = spanish.lexicalise(compose(21_021, ES))
-        self.assertEqual(tree.coefficient, tree.tail)
+        self.assertEqual(tree.pre_head, tree.post_head)
         self.assertEqual(tree.head, spanish.Lexeme("mil"))
         for gender, expected in [("standalone", "veintiún mil veintiuno"),
                                  ("masculine", "veintiún mil veintiún"),
@@ -328,9 +328,9 @@ class SpanishLexicalisation(unittest.TestCase):
             self.assertEqual(spanish.orthography(forms), expected)
             self.assertEqual(result.text, expected)
 
-    def test_exact_hundred_depends_on_its_own_tail(self):
+    def test_exact_hundred_depends_on_its_own_post_head(self):
         tree = spanish.lexicalise(compose(100_101, ES))
-        self.assertEqual(tree.coefficient, tree.tail.head)
+        self.assertEqual(tree.pre_head, tree.post_head.head)
         forms = spanish.inflect(spanish.linearise(tree))
         self.assertEqual(tuple(w.form for w in forms), ("cien", "mil", "ciento", "uno"))
 

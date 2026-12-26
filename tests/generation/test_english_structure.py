@@ -95,9 +95,9 @@ class Constituents(unittest.TestCase):
         self.assertEqual(Writer(join_strategy=english.asyndeton).realise(phrase), "a score and eleven")
         with self.assertRaises(ValueError):
             realise(phrase, ordinal=True)
-        for tail in (ZERO, Lexeme("twenty"), NumeralPhrase(ONE, HUNDRED)):
+        for post_head in (ZERO, Lexeme("twenty"), NumeralPhrase(ONE, HUNDRED)):
             with self.assertRaises(ValueError):
-                NumeralPhrase(english.A, english.SCORE, tail)
+                NumeralPhrase(english.A, english.SCORE, post_head)
 
     def test_a_gross_and_one_gross_share_an_interpretation(self):
         article, numeral = (p for p in generate(144, context="things") if p.head == english.GROSS)
@@ -204,7 +204,7 @@ class Constituents(unittest.TestCase):
         ordinary, hundreds, mixed = generate(1500, scale=Restricted)
         self.assertEqual(half_thousand, english.HalfPhrase(THOUSAND))
         self.assertEqual(mixed, english.HalfPhrase(THOUSAND, ONE))
-        self.assertEqual(ordinary.tail, five_hundred)
+        self.assertEqual(ordinary.post_head, five_hundred)
         self.assertEqual(realise(ordinary), "one thousand five hundred")
         self.assertEqual(realise(hundreds), "fifteen hundred")
         for phrase in (ordinary, hundreds, mixed):

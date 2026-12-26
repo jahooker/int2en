@@ -43,9 +43,9 @@ class TensCompound:
 class NumeralPhrase:
     """Bare mil and lexical hundreds such as quinientos have no overt coefficient."""
 
-    coefficient: Optional[UnsignedNumeral]
+    pre_head: Optional[UnsignedNumeral]
     head: Lexeme
-    tail: Optional[UnsignedNumeral] = None
+    post_head: Optional[UnsignedNumeral] = None
 
 
 UnsignedNumeral = Lexeme | TensCompound | NumeralPhrase

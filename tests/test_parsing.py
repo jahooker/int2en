@@ -111,13 +111,13 @@ assert 'numerals.japanese.parsing' not in sys.modules
                     self.assertFalse(parse_all(text, "en", context="number"))
 
     def test_fused_and_spaced_score_share_a_reading(self):
-        for coefficient, ending, n in [
+        for pre_head, ending, n in [
             ("one", "", 20), ("four", " and seven", 87), ("twelve", "", 240),
             ("twenty-one", " and eleven", 431), ("one and twenty", " and eleven", 431),
             ("one hundred and one", " and nineteen", 2039), ("fifteen hundred", "", 30_000),
         ]:
-            spaced = f"{coefficient} score{ending}"
-            fused = f"{coefficient}score{ending}"
+            spaced = f"{pre_head} score{ending}"
+            fused = f"{pre_head}score{ending}"
             with self.subTest(fused=fused):
                 ordinary, = parse_all(spaced, "en")
                 joined, = parse_all(fused, "en")

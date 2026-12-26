@@ -14,7 +14,7 @@ those relationships intact?
 Consider *twenty-one* and *two hundred*. Both have two leaves. A tree
 whose branches record only a sequence of children would lose the
 distinction between tens and units in the first expression and a
-coefficient and head in the second. We could retain those roles by
+pre-head dependent and head in the second. We could retain those roles by
 parameterising the grammatical constructors themselves.
 
 ## A possible representation
@@ -26,9 +26,9 @@ material at each leaf.
 UnsignedNumeral[T] =
     T
   | TensCompound(tens: T, units: T)
-  | NumeralPhrase(coefficient: UnsignedNumeral[T],
+  | NumeralPhrase(pre_head: UnsignedNumeral[T],
                   head: T,
-                  tail: Optional[UnsignedNumeral[T]])
+                  post_head: Optional[UnsignedNumeral[T]])
 
 Tree[T] =
     UnsignedNumeral[T]
@@ -40,7 +40,7 @@ InflectedTree = Tree[WordForm]
 
 The unsigned complement keeps a negative marker from appearing inside
 another numeral. Each language could still constrain its own trees. Bare
-Spanish *mil* and Japanese 千 allow an absent coefficient. Japanese also
+Spanish *mil* and Japanese 千 can occur without a pre-head dependent. Japanese also
 has a `CounterPhrase`, as in 二十一歳, whereas 二十歳 is a single lexeme.
 
 The [arithmetic expression](../numerals/expressions.py) would remain separate.
@@ -52,7 +52,7 @@ Lexicalisation can change the shape of a tree. For example, English
 A function `map_tree(f, tree)` could apply `f` to every leaf and preserve
 the constructors and grammatical roles. Spanish illustrates both the
 appeal and the limit of this idea. In *veintiún mil veintiuno*, the
-coefficient and tail start as the same lexeme. A function of the lexeme
+pre-head and post-head dependents start as the same lexeme. A function of the lexeme
 alone cannot choose two different forms.
 
 One experiment would be to record agreement on each occurrence before

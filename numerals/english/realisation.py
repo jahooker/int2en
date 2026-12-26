@@ -61,23 +61,23 @@ class Lineariser(Generic[T]):
                 ending = (HALF, A, head) if whole is None else (AND, A, HALF, head)
                 return self.group(() if whole is None else self(whole),
                                   tuple(item for word in ending for item in self.word(word)))
-            case NumeralPhrase(coefficient, head, tail):
-                omit = omit_initial_one and coefficient == ONE
-                count = () if omit else self(coefficient)
-                if head == SCORE and tail is not None:
-                    return self.group(self.headed(count, head, None), (*self.word(AND), *self(tail)))
-                prefix = self.headed(count, head, tail)
-                return prefix if tail is None else (*prefix, *self(tail))
+            case NumeralPhrase(pre_head, head, post_head):
+                omit = omit_initial_one and pre_head == ONE
+                count = () if omit else self(pre_head)
+                if head == SCORE and post_head is not None:
+                    return self.group(self.headed(count, head, None), (*self.word(AND), *self(post_head)))
+                prefix = self.headed(count, head, post_head)
+                return prefix if post_head is None else (*prefix, *self(post_head))
             case _:
                 raise TypeError("expected an English lexical tree")
 
 
-def _headed(coefficient: tuple[Lexeme, ...], head: Lexeme,
-            tail: Optional[UnsignedNumeral]) -> tuple[Lexeme, ...]:
+def _headed(pre_head: tuple[Lexeme, ...], head: Lexeme,
+            post_head: Optional[UnsignedNumeral]) -> tuple[Lexeme, ...]:
     # 'one thousand and five', but 'one thousand five hundred'.
-    if isinstance(tail, (Lexeme, TensCompound)):
-        return (*coefficient, head, AND)
-    return (*coefficient, head)
+    if isinstance(post_head, (Lexeme, TensCompound)):
+        return (*pre_head, head, AND)
+    return (*pre_head, head)
 
 
 def linearise(tree: LexicalTree, *, inverted: bool = False,
@@ -119,9 +119,9 @@ class WordForm:
     form: str
 
 
-def head_form(head: Lexeme, coefficient: tuple[str, ...]) -> str:
-    """Use the head's plural form after a plural coefficient, if it has one."""
-    if coefficient in ((), ("a",), ("one",), ("half", "a")):
+def head_form(head: Lexeme, pre_head: tuple[str, ...]) -> str:
+    """Use the head's plural form, if available, after a plural pre-head dependent."""
+    if pre_head in ((), ("a",), ("one",), ("half", "a")):
         return head.lemma
     return PLURALS.get(head, head.lemma)
 
@@ -136,21 +136,21 @@ def inflect(lexemes: tuple[Lexeme, ...], *, ordinal: bool = False) -> tuple[Word
         forms[-1] = WordForm(last, ordinal_form(last.lemma))
     elif lexemes and lexemes[-1] in PLURALS:
         last = lexemes[-1]
-        coefficient = tuple(word.lemma for word in lexemes[:-1])
-        forms[-1] = WordForm(last, head_form(last, coefficient))
+        pre_head = tuple(word.lemma for word in lexemes[:-1])
+        forms[-1] = WordForm(last, head_form(last, pre_head))
     return tuple(forms)
 
 
 def head_separator(prefix: str, head: Lexeme, *, fuse_score: bool) -> str:
-    """Join score to a numerical coefficient, keeping the article in 'a score' separate."""
+    """Join score to the preceding numeral, keeping the article in 'a score' separate."""
     return "" if fuse_score and head == SCORE and prefix != A.lemma else " "
 
 
 def orthography(words: tuple[WordForm, ...], *, fuse_score: bool = False) -> str:
-    """Hyphenate tens and units and optionally join score to its coefficient."""
+    """Hyphenate tens and units and optionally join score to its pre-head dependent."""
     if not isinstance(fuse_score, bool):
         raise TypeError("fuse_score must be a boolean")
-    pieces = []
+    pieces: list[str] = []
     for i, word in enumerate(words):
         if i:
             previous = words[i - 1]

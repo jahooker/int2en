@@ -368,9 +368,9 @@ expression for eleven to one lexeme.
 >>> english.lexicalise(compose(11, EN))
 Lexeme(lemma='eleven')
 >>> phrase = analyse(121, "en").lexical_tree
->>> phrase.coefficient, phrase.head
+>>> phrase.pre_head, phrase.head
 (Lexeme(lemma='one'), Lexeme(lemma='hundred'))
->>> phrase.tail
+>>> phrase.post_head
 TensCompound(tens=Lexeme(lemma='twenty'), units=Lexeme(lemma='one'))
 
 ```
@@ -381,7 +381,7 @@ Inflection selects the final word form. Orthography supplies spaces and
 hyphens.
 
 ```pycon
->>> compound = phrase.tail
+>>> compound = phrase.post_head
 >>> lexemes = english.linearise(compound)
 >>> lexemes
 (Lexeme(lemma='twenty'), Lexeme(lemma='one'))

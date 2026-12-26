@@ -81,7 +81,7 @@ occurrence. Inflection then shortens the first *veintiuno* to *veintiún*.
 ```pycon
 >>> from numerals import analyse, spanish
 >>> phrase = analyse(21_021, "es").lexical_tree
->>> phrase.coefficient, phrase.head, phrase.tail
+>>> phrase.pre_head, phrase.head, phrase.post_head
 (Lexeme(lemma='veintiuno'), Lexeme(lemma='mil'), Lexeme(lemma='veintiuno'))
 >>> items = spanish.linearise(phrase)
 >>> items[0].gender, items[2].gender
@@ -101,11 +101,11 @@ coefficient.
 
 ```pycon
 >>> phrase = analyse(531, "es").lexical_tree
->>> phrase.coefficient, phrase.head
+>>> phrase.pre_head, phrase.head
 (None, Lexeme(lemma='quinientos'))
->>> phrase.tail
+>>> phrase.post_head
 TensCompound(tens=Lexeme(lemma='treinta'), units=Lexeme(lemma='uno'))
->>> tuple(item.lexeme.lemma for item in spanish.linearise(phrase.tail))
+>>> tuple(item.lexeme.lemma for item in spanish.linearise(phrase.post_head))
 ('treinta', 'y', 'uno')
 
 ```

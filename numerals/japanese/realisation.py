@@ -92,9 +92,9 @@ class _Phrase(_LexicalNode):
 class NumeralPhrase(_Phrase):
     """In 十二 the head is 十, the tail is 二 and the coefficient is silent."""
 
-    coefficient: Optional[UnsignedNumeral]
+    pre_head: Optional[UnsignedNumeral]
     head: Lexeme
-    tail: Optional[UnsignedNumeral] = None
+    post_head: Optional[UnsignedNumeral] = None
 
 
 UnsignedNumeral = Lexeme | NumeralPhrase
@@ -209,7 +209,7 @@ def lexicalise(tree: Composition, *, context: str = "number") -> LexicalTree:
     if final is not None:
         last = numeral
         while isinstance(last, NumeralPhrase):
-            last = last.tail or last.head
+            last = last.post_head or last.head
         note = f"Final {last.kanji} takes {final} before {spec.suffix.kanji}."
     return CounterPhrase(numeral, spec.suffix, note=note)
 
