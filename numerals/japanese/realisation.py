@@ -1,5 +1,6 @@
 """Japanese integer readings, with an inspectable derivation. Python 3.10+.
 
+>>> from numerals.japanese.realisation import analyse
 >>> analyse(3_608).hiragana
 'さんぜんろっぴゃくはち'
 >>> analyse(3_608).kanji
@@ -11,10 +12,21 @@
 from __future__ import annotations
 
 import itertools
-from dataclasses import dataclass, field
-from typing import Optional
+from collections.abc import Iterator
+from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING, Optional
 
-# 1. Composition. No spellings or pronunciation decisions here.
+if TYPE_CHECKING:
+    from ..interpretation.japanese_composition import (
+        Analysis,
+        Composition,
+        Place,
+        analyse,
+        compose,
+        lexicalise,
+    )
+
+# 1. Japanese units and the range of the vocabulary.
 
 GROUP = 10**4
 LARGE_UNITS = (GROUP**3, GROUP**2, GROUP)
@@ -22,45 +34,17 @@ UNITS = LARGE_UNITS + (1000, 100, 10)
 LIMIT = LARGE_UNITS[0] * GROUP  # exclusive
 
 
-@dataclass(frozen=True)
-class Place:
-    """A product plus an optional lower-order part. Leaves are single digits."""
-
-    coefficient: int | Place
-    unit: int
-    remainder: int | Place
-
-    def __str__(self) -> str:
-        left = self.coefficient
-        factor = f"({left})" if isinstance(left, Place) else str(left)
-        product = f"{factor} × {self.unit:,}"
-        return f"{product} + {self.remainder}" if self.remainder else product
-
-
-@dataclass(frozen=True)
-class Composition:
-    value: int
-    magnitude: int | Place
-
-    def __str__(self) -> str:
-        return f"−({self.magnitude})" if self.value < 0 else str(self.magnitude)
-
-
-def _decompose(n: int) -> int | Place:
-    if n < 10:
-        return n
+def _split(n: int) -> tuple[int, int, int]:
     unit = next(u for u in UNITS if u <= n)
     q, r = divmod(n, unit)
-    return Place(_decompose(q), unit, _decompose(r))
+    return q, unit, r
 
 
-def compose(n: int) -> Composition:
-    """Split at the largest applicable Japanese unit."""
+def _check(n: int) -> None:
     if isinstance(n, bool) or not isinstance(n, int):
         raise TypeError("expected an integer, excluding bool")
     if abs(n) >= LIMIT:
         raise ValueError(f"magnitude must be below {LIMIT:,} (京)")
-    return Composition(n, _decompose(abs(n)))
 
 
 # 2. Lexical selection. Store the ordinary reading alongside its spelling.
@@ -90,7 +74,7 @@ class _Phrase(_LexicalNode):
 
 @dataclass(frozen=True)
 class NumeralPhrase(_Phrase):
-    """In 十二 the head is 十, the tail is 二 and the coefficient is silent."""
+    """In 十二, 十 is the head and 二 is its post-head dependent."""
 
     pre_head: Optional[UnsignedNumeral]
     head: Lexeme
@@ -134,25 +118,23 @@ LEXICON = {
     GROUP**2: Lexeme("億", "おく"),
     GROUP**3: Lexeme("兆", "ちょう"),
 }
+_FINAL_DIGITS = {word.kanji: n % 10 for n, word in LEXICON.items()}
 
 
-def _numeral(node: int | Place, *, high: bool = False,
-             final: Optional[str] = None) -> UnsignedNumeral:
-    """Only the rightmost lexeme can take a counter-specific reading."""
-    if isinstance(node, int):
-        digit = LEXICON[node]
-        return digit if final is None else Lexeme(digit.kanji, final)
-    q, unit, r = node.coefficient, node.unit, node.remainder
-    # The arithmetic still contains 1 × 10, 1 × 100 and 1 × 1000.
-    # In a higher four-digit block we choose explicit 一千, as in 一千万.
-    large = unit in LARGE_UNITS
-    say_one = large or (high and unit == 1000)
-    coefficient = _numeral(q, high=large) if q != 1 or say_one else None
-    head = LEXICON[unit]
-    tail = _numeral(r, high=high, final=final) if r else None
-    if tail is None and final is not None:
-        head = Lexeme(head.kanji, final)
-    return NumeralPhrase(coefficient, head, tail)
+def express_one(unit: int, high: bool) -> bool:
+    """Use 一 before large units and before 千 within a higher block, as in 一千万."""
+    return unit in LARGE_UNITS or (high and unit == 1000)
+
+
+def _numeral(n: int, *, high: bool = False) -> UnsignedNumeral:
+    if n < 10:
+        return LEXICON[n]
+    q, unit, r = _split(n)
+    pre_head = None
+    if q != 1 or express_one(unit, high):
+        pre_head = _numeral(q, high=unit in LARGE_UNITS)
+    post_head = _numeral(r, high=high) if r else None
+    return NumeralPhrase(pre_head, LEXICON[unit], post_head)
 
 
 # A context can select a whole word (二十歳) or just a final digit (十四人).
@@ -184,39 +166,66 @@ CONTEXTS = {
 }
 
 
-def lexicalise(tree: Composition, *, context: str = "number") -> LexicalTree:
-    """Choose the expressed units, context-specific readings and any suffix."""
+def _with_final(phrase: UnsignedNumeral, kana: str) -> UnsignedNumeral:
+    """Only the rightmost lexeme takes the counter-specific reading."""
+    if isinstance(phrase, Lexeme):
+        return replace(phrase, kana=kana)
+    if phrase.post_head is None:
+        return replace(phrase, head=replace(phrase.head, kana=kana))
+    return replace(phrase, post_head=_with_final(phrase.post_head, kana))
+
+
+def has_whole_reading(numeral: UnsignedNumeral, spec: Context) -> bool:
+    """A whole-word entry blocks the regular counter reading for the same numeral."""
+    spelling = numeral.kanji
+    return any(_numeral(n).kanji == spelling for n in spec.whole)
+
+
+def whole_word(n: int, context: str) -> Lexeme:
+    """Look up an indivisible counter reading, including 十 without つ."""
+    spec = CONTEXTS[context]
+    ending = "" if (context, n) == ("things", 10) else spec.suffix.kanji
+    spelling = _numeral(n).kanji + ending
+    reading = spec.whole[n]
+    return Lexeme(spelling, reading, note=f"{spelling} has the whole-word reading {reading}.")
+
+
+def attach_counter(numeral: UnsignedNumeral, spec: Context) -> CounterPhrase:
+    """Select the final reading from the last lexeme of a productive phrase."""
+    last = numeral
+    while isinstance(last, NumeralPhrase):
+        last = last.post_head or last.head
+    final = spec.final.get(_FINAL_DIGITS[last.kanji])
+    note = ""
+    if final is not None:
+        numeral = _with_final(numeral, final)
+        note = f"Final {last.kanji} takes {final} before {spec.suffix.kanji}."
+    return CounterPhrase(numeral, spec.suffix, note=note)
+
+
+def generate(n: int, *, context: str = "number") -> Iterator[LexicalTree]:
+    """Select a whole word or attach the counter to a numeral."""
+    _check(n)
     if not isinstance(context, str):
         raise TypeError("context must be a string")
-    n = tree.value
     if context == "number":
-        numeral = _numeral(tree.magnitude)
-        return NegativePhrase(MINUS, numeral) if n < 0 else numeral
+        numeral = _numeral(abs(n))
+        yield NegativePhrase(MINUS, numeral) if n < 0 else numeral
+        return
     if context not in CONTEXTS:
         raise ValueError(f"unknown context {context!r}")
     spec = CONTEXTS[context]
     if not 1 <= n <= spec.maximum:
         raise ValueError(f"{context} requires 1 to {spec.maximum:,}")
     if n in spec.whole:
-        # Native ten things is 十 (とお), with no つ.
-        ending = "" if (context, n) == ("things", 10) else spec.suffix.kanji
-        spelling = _numeral(tree.magnitude).kanji + ending
-        reading = spec.whole[n]
-        return Lexeme(spelling, reading, note=f"{spelling} has the whole-word reading {reading}.")
-    final = spec.final.get(n % 10)
-    numeral = _numeral(tree.magnitude, final=final)
-    note = ""
-    if final is not None:
-        last = numeral
-        while isinstance(last, NumeralPhrase):
-            last = last.post_head or last.head
-        note = f"Final {last.kanji} takes {final} before {spec.suffix.kanji}."
-    return CounterPhrase(numeral, spec.suffix, note=note)
+        yield whole_word(n, context)
+    else:
+        yield attach_counter(_numeral(n), spec)
 
 
 # 3. Linearisation and spelling. Sound changes leave the kanji untouched.
 
-def linearise(tree: LexicalTree) -> tuple[Lexeme, ...]:
+def linearise(tree: _LexicalNode) -> tuple[Lexeme, ...]:
     """Order the selected lexemes before applying any sound rules."""
     match tree:
         case Lexeme():
@@ -225,9 +234,9 @@ def linearise(tree: LexicalTree) -> tuple[Lexeme, ...]:
             return (marker, *linearise(complement))
         case CounterPhrase(numeral, counter):
             return (*linearise(numeral), counter)
-        case NumeralPhrase(coefficient, head, tail):
-            prefix = linearise(coefficient) if coefficient is not None else ()
-            suffix = linearise(tail) if tail is not None else ()
+        case NumeralPhrase(pre_head, head, post_head):
+            prefix = linearise(pre_head) if pre_head is not None else ()
+            suffix = linearise(post_head) if post_head is not None else ()
             return (*prefix, head, *suffix)
         case _:
             raise TypeError("expected a Japanese lexical tree")
@@ -307,7 +316,7 @@ def realise(selection: tuple[Lexeme, ...] | Selection | LexicalTree) -> Surface:
     """Return surface kana and a record of the licensed boundary changes."""
     words = selection if isinstance(selection, tuple) else selection.words
     parts = [word.kana for word in words]
-    changes = []
+    changes: list[Change] = []
     for i, (left, right) in enumerate(itertools.pairwise(words)):
         change = _boundary(i, left, right)
         if change:
@@ -316,37 +325,23 @@ def realise(selection: tuple[Lexeme, ...] | Selection | LexicalTree) -> Surface:
     return Surface(tuple(parts), tuple(changes))
 
 
-# 5. Public API.
-
-@dataclass(frozen=True)
-class Analysis:
-    tree: Composition
-    lexical_tree: LexicalTree
-    selection: Selection
-    surface: Surface
-
-    @property
-    def hiragana(self) -> str:
-        return self.surface.hiragana
-
-    @property
-    def kanji(self) -> str:
-        return self.selection.kanji
-
-    def explain(self) -> str:
-        words = " + ".join(w.kana for w in self.selection.words)
-        lines = [f"Composition  {self.tree}", f"Spelling     {self.kanji}"]
-        if self.selection.note:
-            lines.append(f"Selection    {self.selection.note}")
-        lines.append(f"Lexemes      {words}")
-        lines.extend(f"Sound rule   {c}" for c in self.surface.changes)
-        lines.append(f"Reading      {self.hiragana}")
-        return "\n".join(lines)
+def lexeme_count(phrase: LexicalTree) -> int:
+    """Count the expressed lexemes before sound changes."""
+    return len(linearise(phrase))
 
 
-def analyse(n: int, *, context: str = "number") -> Analysis:
-    """Expose the composition, lexical tree, ordered lexemes and surface reading."""
-    tree = compose(n)
-    lexical_tree = lexicalise(tree, context=context)
-    words = linearise(lexical_tree)
-    return Analysis(tree, lexical_tree, Selection(words, lexical_tree.note), realise(words))
+def syllable_count(phrase: LexicalTree) -> int:
+    """Count syllables within each realised numeral or counter part."""
+    # Within this vocabulary, small glides, ん, っ and vowel extensions
+    # belong to the preceding syllable. Initial vowels start a new part,
+    # e.g. the お in じゅう + おく.
+    return sum(1 + sum(kana not in "ゃゅょんっいうお" for kana in part[1:])
+               for part in realise(phrase).parts)
+
+
+def __getattr__(name: str):
+    """Keep the standalone explanation API available at its original import path."""
+    if name in ("Place", "Composition", "compose", "lexicalise", "Analysis", "analyse"):
+        from numerals.interpretation import japanese_composition
+        return getattr(japanese_composition, name)
+    raise AttributeError(name)

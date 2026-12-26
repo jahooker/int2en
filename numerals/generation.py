@@ -48,7 +48,7 @@ def _phrase(source: Countable, lang: ModuleType) -> LexicalTree:
         return source
 
     if isinstance(source, int):
-        source = next(lang.decompositions(source))
+        return next(lang.generate(source))
     return lang.lexicalise(source)
 
 

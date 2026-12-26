@@ -6,7 +6,8 @@ import sys
 from collections.abc import Sequence
 from typing import Optional
 
-from .realisation import CONTEXTS, analyse
+from ..interpretation.japanese_composition import analyse
+from .realisation import CONTEXTS
 
 
 def main(argv: Optional[Sequence[str]] = None) -> None:

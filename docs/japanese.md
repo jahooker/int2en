@@ -52,7 +52,7 @@ minutes, months and days of the month.
 
 ```
 
-The [shared analysis](../numerals/japanese/grammar.py) keeps both scripts
+The [shared analysis](../numerals/analysis.py) keeps both scripts
 and the underlying lexemes. Its `.tree` uses the same arithmetic expressions
 as the English and Spanish converters.
 
@@ -156,11 +156,14 @@ The Python API requires an integer for `n` (excluding booleans), a boolean for `
 
 ## How the four stages work
 
-### 1. Compose the value
+### 1. Choose the units
 
-The starting point is the largest-unit recursion in [the English generator](../numerals/english/generation.py). Choose the largest unit that fits, call `divmod`, then recursively compose the quotient and remainder. The result is a tree of `Place(coefficient, unit, remainder)` objects and integer leaves. Each node means *coefficient × unit + remainder*.
+`japanese.generate(n)` chooses the largest Japanese unit that fits and
+uses `divmod` to find the quotient and remainder. It builds a phrase directly.
+The standalone converter also exposes the grouping as a tree of `Place`
+objects for its `--explain` output.
 
-In English the teens and tens need special treatment. Japanese lets the same recursion run down to 十. In 12, two is the remainder (十**二**). In 20, two is the coefficient (**二**十). In 22, it occupies both positions.
+In English the teens and tens need special treatment. Japanese lets the same recursion run down to 十. In 十**二** (12), 二 is the post-head dependent of 十. In **二**十 (20), 二 is the pre-head dependent. In 二十二 (22), it occupies both positions.
 
 The large units are 万 (10⁴), 億 (10⁸) and 兆 (10¹²). Read 123,456,789 as **1 ｜ 2345 ｜ 6789** from the right.
 
@@ -172,7 +175,7 @@ An empty block disappears. Thus 100,000,003 is 一億三 (いちおくさん).
 
 ### 2. Build the lexical tree
 
-`lexicalise()` returns an immutable lexical tree. A `Lexeme` pairs a spelling with an underlying reading. A `NumeralPhrase` has an optional coefficient, a head and an optional tail. A `CounterPhrase` combines a numeral and its counter. A `NegativePhrase` places the minus marker over the entire unsigned numeral.
+The generator yields an immutable lexical tree. A `Lexeme` pairs a spelling with an underlying reading. A `NumeralPhrase` has a head with optional pre-head and post-head dependents. A `CounterPhrase` combines a numeral and its counter. A `NegativePhrase` places the minus marker over the entire unsigned numeral.
 
 The arithmetic contains a coefficient of one even when it goes unspoken. The lexicon produces 十, 百 and 千 for 10, 100 and 1,000, but 一万, 一億 and 一兆 for the large units. In a higher block the converter spells out an initial 一千. This gives 一千万 (いっせんまん) for ten million, as in the revision notes. 千万 (せんまん) is also possible.
 
@@ -180,18 +183,20 @@ A whole-word reading has priority over a final-digit choice. 一人 is ひとり
 
 ### 3. Order the lexemes and spell the numeral
 
-`linearise()` visits the coefficient, head and tail in order, placing a sign before its complement and a counter after its numeral. `orthography()` joins the spellings. Compare how the two age readings are built.
+`linearise()` visits `pre_head`, `head` and `post_head` in order, placing a sign before its complement and a counter after its numeral. `orthography()` joins the spellings. Compare how the two age readings are built.
 
 The age readings for 20 and 21 have different lexical structures.
 二十歳 (*はたち*) is a single lexeme. 二十一歳 combines a numeral with
 the counter 歳 in a `CounterPhrase`.
 
 ```pycon
->>> from numerals import JA, analyse, compose, japanese
->>> japanese.lexicalise(compose(20, JA), context="age")
+>>> from numerals import japanese
+>>> next(japanese.generate(20, context="age"))
 Lexeme(kanji='二十歳', kana='はたち')
->>> phrase = analyse(21, "ja", context="age").lexical_tree
->>> phrase.numeral == japanese.lexicalise(compose(21, JA))
+>>> phrase = next(japanese.generate(21, context="age"))
+>>> japanese.denote(phrase)
+21
+>>> phrase.numeral == next(japanese.generate(21))
 True
 >>> phrase.numeral.post_head, phrase.counter
 (Lexeme(kanji='一', kana='いち'), Lexeme(kanji='歳', kana='さい'))
@@ -213,8 +218,10 @@ ordered lexemes.
 
 ```
 
-The [Japanese realisation module](../numerals/japanese/realisation.py)
-also accepts its own `Composition` objects. Its `analyse(n)` exposes
+The [standalone explanation](../numerals/interpretation/japanese_composition.py)
+derives its `Composition` from the interpretation of the Japanese phrase.
+The original imports from `numerals.japanese.realisation` remain available.
+The standalone `analyse(n)` exposes
 `.lexical_tree` for the structure and `.selection` for the ordered lexemes
 and selection note. The result of `lexicalise()` also exposes `.words`,
 `.kanji` and `.note`.

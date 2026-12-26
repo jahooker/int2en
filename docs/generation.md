@@ -87,7 +87,7 @@ the text and the second shows how the writer chose it.
 | --- | --- | --- |
 | [English](../numerals/writers/english.py) | Arithmetic and reading preferences, scale, word order and punctuation | `ordinal` and `context` (number, things, digits, pairs or year) |
 | [Spanish](../numerals/writers/spanish.py) | Scale inventory, arithmetic preference and negative marking | `gender` (standalone, masculine or feminine) |
-| [Japanese](../numerals/japanese/writer.py) | Script (`kanji`) | `context` (number, people, month, day and other counters) |
+| [Japanese](../numerals/writers/japanese.py) | Script (`kanji`) | `context` (number, people, month, day and other counters) |
 
 The module functions configure a writer for one call. A writer instance
 keeps its preferences across calls. Try [English years](english.md#read-english-digit-strings-and-years),
@@ -316,7 +316,7 @@ The [guides and design notes](./) include the [style guide](style.md).
 The [experiments](../experiments/) explore alternative representations of integers.
 
 - [Expressions](../numerals/expressions.py) defines immutable, hashable nodes, the interpreter, recursive composition and regrouping. `Neg` scopes over the whole magnitude. Zero remainders are omitted. The coefficient one survives until lexicalisation.
-- [Analysis](../numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. The [Japanese analysis](../numerals/japanese/grammar.py) also exposes `.kanji` and `.hiragana`.
+- [Analysis](../numerals/analysis.py) exposes the tree, its value, the selected lexical forms, changes and output. `explain()` prints these stages. The Japanese analysis also exposes `.kanji` and `.hiragana`.
 - [Scales](../numerals/scales.py) computes short- and long-scale exponents and selects units by magnitude. [English](../numerals/english/scales.py) supplies scale names and [Spanish](../numerals/spanish/scales.py) supplies singular and plural forms.
 
 The shared range for unrestricted cardinals is |n| < 10¹⁶, the limit of the Japanese vocabulary. English and Spanish also accept larger magnitudes up to their respective scale limits. The existing converters and [decimal decomposition experiments](../experiments/decompose10.py) can be used independently.

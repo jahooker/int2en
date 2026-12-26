@@ -39,8 +39,6 @@ def _matches(text: str, language: str, **options: Optional[str | bool]):
 def parse_all(text: str, language: str, **options: Optional[str | bool]) -> tuple[Analysis, ...]:
     """Interpret complete matches, keeping only readings within the supported range."""
     matches = _matches(text, language, **options)
-    if language == "ja":
-        return tuple(dict.fromkeys(matches))
     name = get_language(language).__name__.split(".")[-1]
     interpreter = import_module(f"..interpretation.{name}", __name__)
     results = (interpreter.analyse_match(match) for match in matches)

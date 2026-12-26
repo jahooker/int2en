@@ -55,6 +55,21 @@ class JapaneseAnalysis(Analysis):
         return "Kanji    " + self.kanji, "Reading  " + self.hiragana
 
 
+def analyse_japanese(lexical_tree: japanese.LexicalTree, tree: Expr, *, kanji: bool) -> JapaneseAnalysis:
+    """Retain both scripts alongside the interpretation of the selected phrase."""
+    from .japanese.realisation import linearise, orthography, realise
+
+    words = linearise(lexical_tree)
+    spelling = orthography(words)
+    surface = realise(words)
+    notes = (lexical_tree.note,) if lexical_tree.note else ()
+    changes = notes + tuple(map(str, surface.changes))
+    return JapaneseAnalysis(tree, tuple(w.kana for w in words),
+                            spelling if kanji else surface.hiragana,
+                            changes, kanji=spelling, hiragana=surface.hiragana,
+                            lexical_tree=lexical_tree)
+
+
 def prepare(source: int | Expr, decompositions: Callable[[int], Iterator[Expr]],
             preference: Optional[Preference]) -> Expr:
     """Choose for an integer, or validate an explicit tree without reselecting it."""
