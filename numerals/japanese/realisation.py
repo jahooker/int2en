@@ -265,22 +265,26 @@ class Selection:
 # 4. Morphophonology. Only adjacent lexical identities license an alternation.
 # For example, both さん and よん end in ん, but only 三 voices 百.
 
+# Store only the replacement initial kana. In ひゃく → ぴゃく this leaves
+# ゃ untouched and lets the next boundary independently change く.
 VOICED = {
-    ("三", "百"): "びゃく", ("三", "千"): "ぜん",
-    ("三", "本"): "ぼん", ("千", "本"): "ぼん", ("万", "本"): "ぼん",
+    ("三", "百"): "び", ("三", "千"): "ぜ",
+    ("三", "本"): "ぼ", ("千", "本"): "ぼ", ("万", "本"): "ぼ",
 }
 GEMINATING = {
-    "百": (("六", "八"), "ぴゃく"),
-    "千": (("一", "八"), "せん"),
-    "兆": (("一", "八", "十"), "ちょう"),
-    "歳": (("一", "八", "十"), "さい"),
-    "分": (("一", "六", "八", "十"), "ぷん"),
-    "本": (("一", "六", "八", "十", "百"), "ぽん"),
+    "百": (("六", "八"), "ぴ"),
+    "千": (("一", "八"), ""),
+    "兆": (("一", "八", "十"), ""),
+    "歳": (("一", "八", "十"), ""),
+    "分": (("一", "六", "八", "十"), "ぷ"),
+    "本": (("一", "六", "八", "十", "百"), "ぽ"),
 }
 
 
 @dataclass(frozen=True)
 class Change:
+    """One boundary in isolation, with both words shown for context."""
+
     index: int  # zero-based position of the left word
     before: tuple[str, str]
     after: tuple[str, str]
@@ -290,23 +294,44 @@ class Change:
         return f"{' + '.join(self.before)} → {''.join(self.after)}  ({self.reason})"
 
 
-def _boundary(i: int, a: str, b: str, before: tuple[str, str]) -> Optional[Change]:
-    left, right = before
+@dataclass(frozen=True)
+class _Edit:
+    index: int
+    reason: str
+    geminate: int = 0  # number of final kana replaced by っ on the left
+    initial: str = ""  # replacement for the first kana on the right, if any
+
+
+def _boundary(i: int, left: Lexeme, right: Lexeme) -> tuple[Optional[_Edit], ...]:
+    """Choose local edits from the original neighbours, default first."""
+    a, b = left.kanji, right.kanji
     if (a, b) in VOICED:
-        after = (left, VOICED[a, b])
-        return Change(i, before, after, f"voicing after {a} in {a}{b}")
+        return (_Edit(i, f"voicing after {a} in {a}{b}", initial=VOICED[a, b]),)
     if b == "分" and a in ("三", "四"):
-        return Change(i, before, (left, "ぷん"), "分 takes ぷん after 三 or 四")
-    if b in GEMINATING:
-        triggers, unit_form = GEMINATING[b]
-        if a in triggers:
-            # For these stems the final kana is ち, く or う.
-            after = (left[:-1] + "っ", unit_form)
-            reason = "っ marks a long consonant"
-            if unit_form != right:
-                reason += f", with {unit_form} as the form of {b}"
-            return Change(i, before, after, reason)
-    return None
+        return (_Edit(i, "分 takes ぷん after 三 or 四", initial="ぷ"),)
+    triggers, initial = GEMINATING.get(b, ((), ""))
+    if a not in triggers:
+        return (None,)
+
+    reason = "っ marks a long consonant"
+    if initial:
+        reason += f", with {right.kana[0]} → {initial} in {b}"
+    default = _Edit(i, reason, geminate=1, initial=initial)
+    if b == "本" and a in ("八", "百"):
+        return default, None
+    if b == "本" and a == "十":
+        # じゅっ replaces う, whereas じっ replaces ゅう.
+        return default, _Edit(i, "十 also takes じっ before 本", geminate=2, initial=initial)
+    return (default,)
+
+
+def _part(kana: str, initial: str = "", geminate: int = 0) -> str:
+    """Join disjoint edits around the untouched middle of one lexeme."""
+    start = len(initial)
+    stop = len(kana) - geminate
+    if start > stop:
+        raise ValueError(f"overlapping boundary edits in {kana}")
+    return initial + kana[start:stop] + ("っ" if geminate else "")
 
 
 @dataclass(frozen=True)
@@ -319,36 +344,35 @@ class Surface:
         return "".join(self.parts)
 
 
-def realise(selection: tuple[Lexeme, ...] | Selection | LexicalTree) -> Surface:
-    """Return surface kana and a record of the licensed boundary changes."""
-    words = selection if isinstance(selection, tuple) else selection.words
-    parts = [word.kana for word in words]
+def _surface(words: tuple[Lexeme, ...], edits: tuple[_Edit, ...]) -> Surface:
+    """Combine both edges of each word once, independently of edit order."""
+    boundaries = {edit.index: edit for edit in edits}
+    parts = []
     changes = []
-    for i, (left, right) in enumerate(itertools.pairwise(words)):
-        # The two edits to 百 in 六百本 affect opposite ends. Updating the
-        # current parts left to right is one way to preserve both edits.
-        change = _boundary(i, left.kanji, right.kanji, (parts[i], parts[i + 1]))
-        if change:
-            parts[i:i + 2] = change.after
-            changes.append(change)
+    for i, word in enumerate(words):
+        left, right = boundaries.get(i - 1), boundaries.get(i)
+        initial = left.initial if left else ""
+        geminate = right.geminate if right else 0
+        parts.append(_part(word.kana, initial, geminate))
+        if right:
+            # Show only this boundary's contribution to the surface.
+            following = words[i + 1].kana
+            after = (_part(word.kana, geminate=geminate), _part(following, right.initial))
+            changes.append(Change(i, (word.kana, following), after, right.reason))
     return Surface(tuple(parts), tuple(changes))
 
 
 def realise_all(words: tuple[Lexeme, ...]) -> Iterator[Surface]:
-    """Yield the default surface and any alternatives at the counter boundary."""
-    yield realise(words)
-    if len(words) < 2 or words[-1].kanji != "本":
-        return
-    final = words[-2].kanji
-    if final in ("八", "百"):
-        # Gemination is optional here. Keep all numeral-internal changes.
-        numeral = realise(words[:-1])
-        yield Surface((*numeral.parts, words[-1].kana), numeral.changes)
-    elif final == "十":
-        numeral = realise(words[:-1])
-        change = Change(len(words) - 2, (numeral.parts[-1], words[-1].kana),
-                        ("じっ", "ぽん"), "十 also takes じっ before 本")
-        yield Surface((*numeral.parts[:-1], *change.after), (*numeral.changes, change))
+    """Choose independently at each boundary, then realise each combination."""
+    choices = (_boundary(i, a, b) for i, (a, b) in enumerate(itertools.pairwise(words)))
+    for combination in itertools.product(*choices):
+        yield _surface(words, tuple(edit for edit in combination if edit is not None))
+
+
+def realise(selection: tuple[Lexeme, ...] | Selection | LexicalTree) -> Surface:
+    """Return the default surface and its independent boundary changes."""
+    words = selection if isinstance(selection, tuple) else selection.words
+    return next(realise_all(words))
 
 
 # 5. Public API.

@@ -90,7 +90,7 @@ Composition  3 × 1,000 + 6 × 100 + 8
 Spelling     三千六百八
 Lexemes      さん + せん + ろく + ひゃく + はち
 Sound rule   さん + せん → さんぜん  (voicing after 三 in 三千)
-Sound rule   ろく + ひゃく → ろっぴゃく  (っ marks a long consonant, with ぴゃく as the form of 百)
+Sound rule   ろく + ひゃく → ろっぴゃく  (っ marks a long consonant, with ひ → ぴ in 百)
 Reading      さんぜんろっぴゃくはち
 ```
 
@@ -299,10 +299,21 @@ initial ひゃ of 百 to ぴゃ. The 百–本 boundary changes the final く of
 百 to っ and ほん to ぽん. The edits to 百 affect opposite ends, and
 neither creates or removes the conditions for the other.
 
-The implementation records changes from left to right. A parallel
-implementation could combine the same edits to give ぴゃっ. Replacing
-the whole of 百 twice would lose one edit. The trace shows how the
-program avoids this, without establishing an order in Japanese phonology.
+The converter applies the rules in parallel. Each boundary reads the
+original lexemes and proposes edits to the end of the word on its left
+and the beginning of the word on its right. For 六百本 the edits are
+
+| Boundary | Final kana of the left word | Initial kana of the right word |
+|---|---|---|
+| 六 + 百 | く → っ | ひ → ぴ |
+| 百 + 本 | く → っ | ほ → ぽ |
+
+The converter assembles each word once. In ひゃく, it takes ぴ from the
+first boundary, keeps the untouched ゃ and takes っ from the second.
+Omitting the optional second edit gives ぴゃく in ろっぴゃくほん.
+
+The trace shows each boundary in isolation. Both entries start from
+ひゃく. The order in which they appear follows the spelling.
 
 ```pycon
 >>> a = japanese.analyse(600, context="long_objects")
@@ -310,7 +321,7 @@ program avoids this, without establishing an order in Japanese phonology.
 ('ろく', 'ひゃく', 'ほん')
 >>> surface = japanese.realise(a.lexical_tree)
 >>> [(c.before, c.after) for c in surface.changes]
-[(('ろく', 'ひゃく'), ('ろっ', 'ぴゃく')), (('ぴゃく', 'ほん'), ('ぴゃっ', 'ぽん'))]
+[(('ろく', 'ひゃく'), ('ろっ', 'ぴゃく')), (('ひゃく', 'ほん'), ('ひゃっ', 'ぽん'))]
 >>> surface.parts
 ('ろっ', 'ぴゃっ', 'ぽん')
 >>> parse("ろっぴゃっぽん", "ja") == parse("六百本", "ja") == a.tree
@@ -347,7 +358,7 @@ assert japanese.spell(4, context="sheets") == "よんまい"
 assert japanese.spell(600, context="sheets") == "ろっぴゃくまい"
 ```
 
-For a counter with sound changes, test a productive form, a compound ending in the same digit, and a nearby form where the change must be absent. If two changes can affect the same unit, check both steps in the trace and parse the result in both scripts.
+For a counter with sound changes, test a productive form, a compound ending in the same digit, and a nearby form where the change must be absent. If two changes can affect the same unit, check both boundaries in the trace and parse the result in both scripts.
 
 ## Verification and reading
 

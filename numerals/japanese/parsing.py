@@ -26,8 +26,8 @@ def _numeral_forms():
     # whether each variant is licensed by its actual neighbours.
     kana = {word.kana: n for n, word in LEXICON.items()}
     kanji = {word.kanji: n for n, word in LEXICON.items()}
-    # A numeral immediately before a counter can already have been changed
-    # by its left neighbour, e.g. 百 is ぴゃく in 六百 before 本 attaches.
+    # Index possible initials of the final numeral, e.g. ひ, び and ぴ in 百.
+    # Its other edge can independently alternate at the counter boundary.
     final = kana.copy()
     for n, left in LEXICON.items():
         for m, right in LEXICON.items():

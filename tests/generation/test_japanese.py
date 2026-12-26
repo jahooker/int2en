@@ -15,6 +15,8 @@ from numerals.japanese.realisation import (
     NegativePhrase,
     NumeralPhrase,
     Place,
+    _boundary,
+    _surface,
     analyse,
     compose,
     lexicalise,
@@ -204,9 +206,36 @@ class Stages(unittest.TestCase):
         self.assertEqual(tuple(w.kana for w in result.selection.words), ("ろく", "ひゃく", "ほん"))
         self.assertEqual(result.surface.parts, ("ろっ", "ぴゃっ", "ぽん"))
         first, second = result.surface.changes
+        self.assertEqual(first.before, ("ろく", "ひゃく"))
         self.assertEqual(first.after, ("ろっ", "ぴゃく"))
-        self.assertEqual(second.before, ("ぴゃく", "ほん"))
-        self.assertEqual(second.after, ("ぴゃっ", "ぽん"))
+        self.assertEqual(second.before, ("ひゃく", "ほん"))
+        self.assertEqual(second.after, ("ひゃっ", "ぽん"))
+
+    def test_boundary_edits_commute(self):
+        for n in (300, 600, 800, 3_000, 8_600):
+            with self.subTest(n=n):
+                result = analyse(n, context="long_objects")
+                words = result.selection.words
+                choices = [_boundary(i, a, b) for i, (a, b) in enumerate(itertools.pairwise(words))]
+                for options in itertools.product(*choices):
+                    edits = tuple(edit for edit in options if edit is not None)
+                    expected = _surface(words, edits)
+                    for order in itertools.permutations(edits):
+                        self.assertEqual(_surface(words, order), expected)
+
+    def test_voicing_uses_the_original_neighbours(self):
+        surface = analyse(3_000, context="long_objects").surface
+        self.assertEqual(surface.parts, ("さん", "ぜん", "ぼん"))
+        first, second = surface.changes
+        self.assertEqual(first.after, ("さん", "ぜん"))
+        self.assertEqual(second.before, ("せん", "ほん"))
+        self.assertEqual(second.after, ("せん", "ぼん"))
+
+    def test_overlapping_edits_cannot_silently_overwrite_each_other(self):
+        # Artificial one-kana 百 leaves no room for both changes.
+        words = (Lexeme("六", "ろく"), Lexeme("百", "ひ"), Lexeme("本", "ほん"))
+        with self.assertRaisesRegex(ValueError, "overlapping"):
+            realise(words)
 
     def test_negative_controls(self):
         for n in (400, 4_000, 6_000, 80, 8 * 10**8):
